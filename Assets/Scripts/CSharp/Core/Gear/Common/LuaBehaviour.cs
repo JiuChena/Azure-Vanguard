@@ -30,7 +30,7 @@ namespace Core.Gear
 
             try
             {
-                instance = LuaScriptRuntime.LoadInstance(script);
+                instance = LuaService.Instance.LoadInstance(script);
                 instance.Set("gameObject", gameObject);
                 instance.Set("transform", transform);
                 callbacks = new LuaFunction[HookNames.Length];

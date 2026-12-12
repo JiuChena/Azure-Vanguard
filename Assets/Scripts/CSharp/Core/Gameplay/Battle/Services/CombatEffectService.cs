@@ -74,11 +74,7 @@ namespace Framework.Gameplay.Battle
         public void Tick(float deltaTime, bool runGameplay = true)
         {
             if (deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
-            if (runGameplay)
-            {
-                Elapsed += deltaTime;
-                EffectContentCatalog.TickLua(deltaTime);
-            }
+            if (runGameplay) Elapsed += deltaTime;
             int count = ordered.Count;
             iterationDepth++;
             try

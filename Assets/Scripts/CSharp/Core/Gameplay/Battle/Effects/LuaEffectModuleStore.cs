@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Core.Gear;
-using UnityEngine;
 using XLua;
 
 namespace Framework.Gameplay.Battle
@@ -15,7 +14,8 @@ namespace Framework.Gameplay.Battle
         private readonly Func<string, Task<byte[]>> loadSource; // 脚本键到内容的异步来源。
         private readonly Dictionary<string, LuaTable> modules = new Dictionary<string, LuaTable>(StringComparer.Ordinal); // 脚本键到模块表。
         private readonly HashSet<string> commonKeys = new HashSet<string>(StringComparer.Ordinal); // 常驻模块键。
-        private readonly List<ResourceLease<TextAsset>> loadingLeases = new List<ResourceLease<TextAsset>>(); // 本批加载完成前持有的租约。
+        private readonly Dictionary<string, LuaTable> pendingModules = new Dictionary<string, LuaTable>(StringComparer.Ordinal); // 尚未发布的本批模块。
+        private ResourceScope sourceScope; // 加载期间持有脚本资源，取消时立即归还。
         private bool preparing; // 阻止并发准备复用批次状态。
         private bool disposed; // 仓库释放状态。
         private int generation; // 使已清理战斗的迟到加载失效。
@@ -47,7 +47,7 @@ namespace Framework.Gameplay.Battle
         public LuaEffectModuleStore(LuaEnv environment, Func<string, Task<byte[]>> loadSource = null)
         {
             this.environment = environment ?? throw new ArgumentNullException(nameof(environment));
-            this.loadSource = loadSource ?? LoadAddressableAsync;
+            this.loadSource = loadSource;
         }
 
         /// <summary>原子准备本批脚本；任一失败时释放本批新加载的模块。</summary>
@@ -61,7 +61,7 @@ namespace Framework.Gameplay.Battle
             if (keys == null) throw new ArgumentNullException(nameof(keys));
             preparing = true;
             int expectedGeneration = generation;
-            var pending = new Dictionary<string, LuaTable>(StringComparer.Ordinal);
+            sourceScope = loadSource == null ? new ResourceScope("LuaEffectModules") : null;
             try
             {
                 var requestedCommon = common == null ? new HashSet<string>(StringComparer.Ordinal) : new HashSet<string>(common, StringComparer.Ordinal);
@@ -69,8 +69,10 @@ namespace Framework.Gameplay.Battle
                 {
                     if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("效果脚本键为空。", nameof(keys));
                     if (common == null && key.StartsWith(CommonPrefix, StringComparison.Ordinal)) requestedCommon.Add(key);
-                    if (modules.ContainsKey(key) || pending.ContainsKey(key)) continue;
-                    byte[] source = await loadSource(key);
+                    if (modules.ContainsKey(key) || pendingModules.ContainsKey(key)) continue;
+                    byte[] source = loadSource == null
+                        ? await LuaService.Instance.LoadSourceAsync(key, sourceScope)
+                        : await loadSource(key);
                     if (disposed || generation != expectedGeneration) throw new InvalidOperationException("战斗已清理，脚本准备取消。");
                     if (source == null || source.Length == 0) throw new InvalidOperationException($"效果脚本为空：{key}");
                     object[] result;
@@ -87,7 +89,7 @@ namespace Framework.Gameplay.Battle
                         using (LuaFunction activate = module.Get<LuaFunction>("activate"))
                             if (create == null || activate == null)
                                 throw new InvalidOperationException($"效果脚本缺少create或activate：{key}");
-                        pending.Add(key, module);
+                        pendingModules.Add(key, module);
                     }
                     catch
                     {
@@ -95,16 +97,14 @@ namespace Framework.Gameplay.Battle
                         throw;
                     }
                 }
-                foreach (var pair in pending) modules.Add(pair.Key, pair.Value);
-                pending.Clear();
+                foreach (var pair in pendingModules) modules.Add(pair.Key, pair.Value);
+                pendingModules.Clear();
                 foreach (string key in requestedCommon)
                     if (modules.ContainsKey(key)) commonKeys.Add(key);
             }
             finally
             {
-                foreach (var pair in pending) pair.Value.Dispose();
-                foreach (ResourceLease<TextAsset> lease in loadingLeases) lease.Dispose();
-                loadingLeases.Clear();
+                DiscardPending();
                 preparing = false;
             }
         }
@@ -129,6 +129,7 @@ namespace Framework.Gameplay.Battle
         {
             if (disposed) return;
             generation++;
+            DiscardPending();
             var removed = new List<string>();
             foreach (var pair in modules)
             {
@@ -137,8 +138,6 @@ namespace Framework.Gameplay.Battle
                 removed.Add(pair.Key);
             }
             foreach (string key in removed) modules.Remove(key);
-            environment.FullGc();
-            environment.Tick();
         }
 
         /// <summary>释放全部模块；Lua环境仍由调用方关闭。</summary>
@@ -147,21 +146,20 @@ namespace Framework.Gameplay.Battle
             if (disposed) return;
             disposed = true;
             generation++;
+            DiscardPending();
             foreach (var pair in modules) pair.Value.Dispose();
             modules.Clear();
             commonKeys.Clear();
-            environment.FullGc();
-            environment.Tick();
         }
 
-        /// <summary>通过项目资源管理器读取唯一地址并归还租约。</summary>
-        /// <param name="key">效果脚本键。</param>
-        /// <returns>脚本字节。</returns>
-        private async Task<byte[]> LoadAddressableAsync(string key)
+        /// <summary>同步释放未发布的模块和租约，确保在共享环境关闭前清空。</summary>
+        private void DiscardPending()
         {
-            ResourceLease<TextAsset> lease = await AddressableManager.Instance.AcquireAssetAsync<TextAsset>(key);
-            loadingLeases.Add(lease);
-            return lease.Asset.bytes;
+            foreach (LuaTable module in pendingModules.Values) module.Dispose();
+            pendingModules.Clear();
+            ResourceScope scope = sourceScope;
+            sourceScope = null;
+            scope?.Dispose();
         }
     }
 }

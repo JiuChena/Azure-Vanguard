@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Core.Gear;
 using Framework.Gameplay.Abilities.Buff;
 using Framework.Gameplay.Unit;
 using XLua;
@@ -12,9 +13,7 @@ namespace Framework.Gameplay.Battle
     {
         private static readonly HashSet<string> prepared = new HashSet<string>(StringComparer.Ordinal); // 本场专属脚本键。
         private static readonly Dictionary<string, LuaEffectActivate> activators = new Dictionary<string, LuaEffectActivate>(StringComparer.Ordinal); // 模块键到激活委托。
-        private static LuaEnv luaEnvironment; // 全局Lua虚拟机。
         private static LuaEffectModuleStore luaModules; // 通用及本场专属模块仓库。
-        private static float luaTickElapsed; // 桥接对象释放处理的累计秒数。
 
         /// <summary>验证已加载模块并发布当前战斗依赖。</summary>
         /// <param name="effectIds">本场角色声明的效果编号。</param>
@@ -47,8 +46,12 @@ namespace Framework.Gameplay.Battle
             }
             foreach (EffectRow row in EffectDataLibrary.Rows)
                 if (string.IsNullOrEmpty(row.OwnerId)) { keys.Add(row.ScriptKey); common.Add(row.ScriptKey); }
-            if (luaEnvironment == null) luaEnvironment = new LuaEnv();
-            if (luaModules == null) luaModules = new LuaEffectModuleStore(luaEnvironment);
+            if (luaModules == null)
+            {
+                LuaService runtime = LuaService.Instance;
+                luaModules = new LuaEffectModuleStore(runtime.Environment);
+                runtime.ReleasingEnvironment += ReleaseModules;
+            }
             await luaModules.PrepareAsync(keys, common);
             Prepare(ids);
         }
@@ -59,29 +62,23 @@ namespace Framework.Gameplay.Battle
             prepared.Clear();
             activators.Clear();
             luaModules?.ClearBattle();
-            luaTickElapsed = 0f;
         }
 
         /// <summary>在战斗外失效所有Lua模块，下一次准备时读取新资源版本。</summary>
         public static void InvalidateModules()
         {
             if (CombatService.Instance.IsBattlePreparingOrActive) throw new InvalidOperationException("战斗准备或进行中不能切换Lua模块版本。");
-            prepared.Clear();
-            activators.Clear();
-            luaModules?.Dispose();
-            luaModules = null;
-            luaTickElapsed = 0f;
+            ReleaseModules();
         }
 
-        /// <summary>定期处理XLua延迟释放队列。</summary>
-        /// <param name="deltaTime">模拟推进秒数。</param>
-        public static void TickLua(float deltaTime)
+        /// <summary>清除所有模块与激活委托，供版本失效或共享 Lua 环境关闭使用。</summary>
+        private static void ReleaseModules()
         {
-            if (luaEnvironment == null) return;
-            luaTickElapsed += deltaTime;
-            if (luaTickElapsed < 1f) return;
-            luaTickElapsed = 0f;
-            luaEnvironment.Tick();
+            prepared.Clear();
+            activators.Clear();
+            LuaService.Instance.ReleasingEnvironment -= ReleaseModules;
+            luaModules?.Dispose();
+            luaModules = null;
         }
 
         /// <summary>从已准备模块建立独立内容。</summary>

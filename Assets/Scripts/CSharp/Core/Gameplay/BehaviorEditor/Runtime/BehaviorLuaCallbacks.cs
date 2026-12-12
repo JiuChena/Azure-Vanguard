@@ -27,7 +27,7 @@ namespace BehaviorEditor
         internal LuaTable CreateContext(Transform reference, string bone, Vector3 position,
             Quaternion rotation, Vector3 scale, float triggerTime, float elapsedTime)
         {
-            LuaTable context = LuaScriptRuntime.Environment.NewTable();
+            LuaTable context = LuaService.Instance.NewTable();
             context.Set("owner", playback.OwnerGameObject);
             context.Set("ownerTransform", playback.OwnerTransform);
             context.Set("ownerContext", playback.OwnerContext);
@@ -45,7 +45,7 @@ namespace BehaviorEditor
         internal int SetHitTargets(LuaTable context, Collider[] colliders, int hitCount)
         {
             // 从查询缓冲区复制出连续的 1-based 对象列表。
-            using LuaTable targets = LuaScriptRuntime.Environment.NewTable();
+            using LuaTable targets = LuaService.Instance.NewTable();
             int targetCount = 0;
             for (int index = 0; index < hitCount; index++)
             {
@@ -68,7 +68,7 @@ namespace BehaviorEditor
                 if (!instances.TryGetValue(script, out LuaTable instance))
                 {
                     instances.Add(script, null);
-                    instance = LuaScriptRuntime.LoadInstance(script);
+                    instance = LuaService.Instance.LoadInstance(script);
                     instances[script] = instance;
                 }
 
@@ -98,7 +98,6 @@ namespace BehaviorEditor
             foreach (LuaTable instance in instances.Values) instance?.Dispose();
             callbacks.Clear();
             instances.Clear();
-            LuaScriptRuntime.Environment.Tick();
         }
     }
 }
