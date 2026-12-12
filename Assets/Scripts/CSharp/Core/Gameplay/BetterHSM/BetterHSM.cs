@@ -23,6 +23,10 @@ namespace Core.Gear
         private readonly List<StateBase<TContext>> _targetChain = new List<StateBase<TContext>>();
         // 当前处于激活状态的叶子实例。
         private StateBase<TContext> _currentState;
+        // 全局脏标志：任一状态 MarkDirty 即置位；全部层都门控且无脏时整段仲裁可跳过。
+        private bool _anyDirty;
+        // 全部已注册状态是否都启用了门控；混合图必须逐层评估，不能走全局跳过。
+        private bool _allLayersGated;
         // 状态图是否已经完成构建并封口。
         private bool _isBuilt;
         // 状态机是否已经销毁。
@@ -46,6 +50,15 @@ namespace Core.Gear
         /// 获取当前激活的状态（激活链叶子）；构建前或尚未进入初始状态时返回 null。
         /// </summary>
         public StateBase<TContext> CurrentState => _currentState;
+
+        /// <summary>
+        /// 状态标脏时由 <see cref="StateBase{TContext}.MarkDirty"/> 回调，置全局脏标志。
+        /// 内部热路径：只写一个 bool，零分配。
+        /// </summary>
+        internal void NotifyDirty()
+        {
+            _anyDirty = true;
+        }
 
         /// <summary>
         /// 开始为该状态机构建状态节点和中断边。
@@ -74,6 +87,16 @@ namespace Core.Gear
             if (!_isBuilt) throw new InvalidOperationException("HSM 必须在状态图构建完成后才能调用 Update。");
             if (_currentState == null) return;
 
+            // 全部层都启用门控且全局无脏：整段仲裁不可能产生切换，直接更新激活叶。
+            if (_allLayersGated && !_anyDirty)
+            {
+                _currentState.OnUpdate();
+                return;
+            }
+
+            // 消费全局脏标志；本轮若发生切换或命中即止，会重新置位留给下一帧。
+            _anyDirty = false;
+
             // 沿激活链 root→leaf 逐层仲裁：层级即优先序，父层命中后其余层本帧完全不评估。
             for (int depth = 0; depth < _activeChain.Count; depth++)
             {
@@ -85,10 +108,17 @@ namespace Core.Gear
 
                 // 父层边命中当前已激活叶：不算切换（叶子目标约束下这是唯一可能命中的链上目标），
                 // 本帧照常更新叶子。
-                if (ReferenceEquals(request.TargetState, _currentState)) break;
+                if (ReferenceEquals(request.TargetState, _currentState))
+                {
+                    // 本帧不再评估更深层，更深层可能仍有未消费的脏：保留全局脏让下一帧继续。
+                    _anyDirty = true;
+                    break;
+                }
 
                 // 只由状态机执行生命周期切换，本帧不再更新任何状态。
                 ExecuteTransition(request.TargetState);
+                // 新激活链上可能存在未消费的层脏（切换发生在更上层，下层未评估），保留下一帧扫描。
+                _anyDirty = true;
                 return;
             }
 
@@ -114,6 +144,8 @@ namespace Core.Gear
             _targetChain.Clear();
             _states.Clear();
             _stateList.Clear();
+            _anyDirty = false;
+            _allLayersGated = false;
             _isDisposed = true;
         }
 
@@ -150,6 +182,7 @@ namespace Core.Gear
 
             // 绑定上下文与父子关系后记录该实体专属状态实例。
             state.Attach(_context);
+            state.BindOwner(this);
             state.SetParent(parent);
             state.Interrupts.SetOwner(state);
             _states.Add(state.GetType(), state);
@@ -199,6 +232,20 @@ namespace Core.Gear
             // 先完成全部状态的一次性初始化，再封口中断容器（Seal 内完成优先级排序）。
             for (int index = 0; index < _stateList.Count; index++) _stateList[index].OnInitialize();
             for (int index = 0; index < _stateList.Count; index++) _stateList[index].Interrupts.Seal();
+
+            // 判定整图是否全部门控：只有全门控图才能用全局脏标志跳过整段仲裁；
+            // 存在未门控层时该层每帧都要评估，必须保留逐层循环。
+            _allLayersGated = true;
+            for (int index = 0; index < _stateList.Count; index++)
+            {
+                if (_stateList[index].IsInterruptGatingEnabled) continue;
+
+                _allLayersGated = false;
+                break;
+            }
+
+            // 首帧照常完整评估一次（与改造前行为一致），此后仅由 MarkDirty 置位。
+            _anyDirty = true;
 
             // 只有初始化完全完成后才允许进入运行时更新：构建初始激活链并自顶向下整链进入。
             _isBuilt = true;

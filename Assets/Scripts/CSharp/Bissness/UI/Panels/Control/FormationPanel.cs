@@ -1,11 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Core.Gear;
+using Framework.Gameplay.Battle;
 using Framework.Gameplay.Player;
+using Framework.Gameplay.Progression;
+using Framework.Gameplay.Trinket;
 using Framework.Gameplay.Unit;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.U2D;
 using UnityEngine.UI;
 
 /// <summary>
@@ -21,8 +27,14 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     [Header("View 分区")]
     //顶部状态栏分区：返回/货币/加号/设置/回主页
     [SerializeField] private GearBar gearBar;
-    //左右页切换分区：左右翻页按钮/编队索引页签/编队/战斗按钮
-    [SerializeField] private CombatReadinessOtherView otherView;
+    //左侧编队页签容器。
+    [SerializeField, Tooltip("左侧编队页签列表")] private Transform teamTabContent;
+    //左右侧操作栏及对应按钮。
+    [SerializeField, Tooltip("左侧编队操作栏")] private GameObject leftBar;
+    [SerializeField, Tooltip("右侧功能操作栏")] private GameObject rightBar;
+    [SerializeField, Tooltip("编辑队伍按钮")] private Button teamEditButton;
+    [SerializeField, Tooltip("开始战斗按钮")] private Button combatButton;
+    [SerializeField, Tooltip("切换前四个和后四个模型槽位的按钮")] private Button changePageButton;
     //左页角色列表分区：4 个角色信息栏，挂在 CHList1 页根节点上
     [SerializeField] private CHInfoList leftInfoList;
     //右页角色列表分区：4 个角色信息栏，挂在 CHList2 页根节点上
@@ -39,6 +51,48 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     [SerializeField] private Button teamEditCompleteButton;
     //编辑名单项预制体（面板内预置的 Item 实例，ObjectsPool 以名字池化复用）
     [SerializeField] private GameObject editItemTemplate;
+    [Header("编辑队伍详情")]
+    [SerializeField, Tooltip("预制体上的头像")] private Image editPortrait;
+    [SerializeField, Tooltip("姓名、等级和定位，按此顺序")] private TMP_Text[] editMemberLabels;
+    [SerializeField, Tooltip("技能、装备页签，按此顺序")] private Button[] editTabs;
+    [SerializeField, Tooltip("技能、装备页面，按此顺序")] private GameObject[] editPages;
+    [SerializeField, Tooltip("四个技能与四个装备的按钮，按页排列")] private Button[] editCards;
+    [SerializeField, Tooltip("卡片按钮对应的文本")] private TMP_Text[] editCardLabels;
+    [Header("编辑队伍操作")]
+    [SerializeField, Tooltip("固定八槽的按钮，按画面从左到右")] private Button[] editSlotButtons;
+    [SerializeField, Tooltip("固定八槽对应的头像")] private Image[] editSlotFaces;
+    [SerializeField, Tooltip("候选名单排序按钮")] private Button editSortButton;
+    [SerializeField, Tooltip("候选名单排序文本")] private TMP_Text editSortLabel;
+    [SerializeField, Tooltip("预制体上的排序选项容器")] private GameObject editSortOptions;
+    [SerializeField, Tooltip("依次为队伍顺序、等级、稀有度、姓名")] private Button[] editSortChoices;
+    [SerializeField, Tooltip("预制体上的详情小窗")] private GameObject editPopup;
+    [SerializeField, Tooltip("小窗标题和正文，按此顺序")] private TMP_Text[] editPopupLabels;
+    [SerializeField, Tooltip("关闭详情小窗")] private Button editPopupClose;
+
+    private static readonly string[] EditSkillTypes =
+    {
+        CharacterSkillRow.SkillTypes.Normal, CharacterSkillRow.SkillTypes.Talent,
+        CharacterSkillRow.SkillTypes.E, CharacterSkillRow.SkillTypes.Burst
+    };
+    private readonly (string title, string body)[] editCardDetails = new (string, string)[EditSkillTypes.Length + 1 + TrinketManager.MaxWornCount];
+    private string[] currentEditSlots = Array.Empty<string>();
+    private Sprite emptySlotSprite;
+    private string editMemberId;
+    private int editMemberRequest;
+    private int editLineupRequest;
+    private int editSortMode;
+
+    [Header("另一组角色预览")]
+    //另一组角色的四个头像卡片。
+    [SerializeField, Tooltip("底部另一组角色的预览容器")] private Transform teamOtherList;
+    //编队页签按容器内的顺序排列。
+    private readonly List<Toggle> teamToggles = new List<Toggle>();
+    //预览卡片按固定槽序缓存，角色 ID 用于防止异步图标串位。
+    private readonly (GameObject display, GameObject empty, Image avatar, TMP_Text level, TMP_Text stars, Image role, string unitId)[]
+        previewCards = new (GameObject, GameObject, Image, TMP_Text, TMP_Text, Image, string)[FormationTeamData.TeamSlotCount / 2];
+    //定位图集随面板加载，避免每张卡片重复获取租约。
+    private Task<SpriteAtlas> roleAtlasTask;
+    private readonly Dictionary<string, Sprite> roleSprites = new Dictionary<string, Sprite>();
 
     //当前是否显示左页（true=左页 false=右页）
     private bool isLeftPage = true;
@@ -49,6 +103,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     //当前选中的编队索引（0 = 第 1 套配队）
     private int currentTeamIndex;
+    private bool startingBattle;
 
     //角色表缓存：槽位信息与编辑名单填充用（主键 unitId，如 CH0221）
     private DataTable<CharacterRow, string> characterTable;
@@ -74,16 +129,13 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     protected override void EventInit()
     {
         //返回按钮为本面板语义，手动注册返回回调（货币刷新/默认按钮由 GearBar 自管理，面板零接线）
-        gearBar.RegisterGoBack(CloseSelf);
+        gearBar.RegisterReback(Reback);
 
-        //左右翻页：循环切换（最左再往左绕到最右，最右再往右绕回最左）
-        otherView.leftButton.onClick.AddListener(SwitchCharacterPage);
-        otherView.RightButton.onClick.AddListener(SwitchCharacterPage);
-
-        //编队/战斗按钮（Bot 分区，引用由 Inspector 拖好）
-        if (otherView.teamEditButton != null) otherView.teamEditButton.onClick.AddListener(OpenTeamEdit);
-        if (otherView.combatButton != null) otherView.combatButton.onClick.AddListener(StartBattle);
-        if (teamEditCompleteButton != null) teamEditCompleteButton.onClick.AddListener(CloseTeamEdit);
+        //右侧编辑按钮和底部进战按钮各自归属独立分区。
+        if (teamEditButton != null) teamEditButton.onClick.AddListener(OpenTeamEdit);
+        if (combatButton != null) combatButton.onClick.AddListener(StartBattle);
+        if (changePageButton != null) changePageButton.onClick.AddListener(SwitchCharacterPage);
+        InitOtherTeamPreview();
 
         //8 槽信息栏缓存建立后初始化编队页签（建组+绑切队回调；定选在 ComponentInit 做）
         BuildSlotInfos();
@@ -97,18 +149,19 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
         //底部操作分区与翻页分区默认激活（预制体默认失活，操作按钮都藏在这两处）
         if (botRoot != null) botRoot.SetActive(true);
-        if (otherView != null) otherView.gameObject.SetActive(true);
+        if (leftBar != null) leftBar.SetActive(true);
+        if (rightBar != null) rightBar.SetActive(true);
 
         //默认显示左页，右页整页隐藏
         ShowLeftPage();
 
         //定选第 1 套配队（Start 晚于全部 Toggle.OnEnable，页签此时才真正注册进 ToggleGroup；
         //Awake 阶段置 isOn 会被序列化 isOn=1 的页签在 OnEnable 重放时反杀，故定选放这里）
-        if (otherView.toggles != null && otherView.toggles.Count > 0
-            && otherView.toggles[0] != null && !otherView.toggles[0].isOn)
+        if (teamToggles.Count > 0)
         {
-            otherView.toggles[0].isOn = true; //触发 SwitchTeam(0) 首刷
+            teamToggles[0].isOn = true;
         }
+        SwitchTeam(0);
 
         //角色表异步就绪后首刷；事件先于表就绪时刷新以空表安全跳过
         InitTableAsync();
@@ -122,13 +175,13 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         try
         {
             characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            if (this == null) return;
             if (characterTable == null)
             {
                 Debug.LogError("[FormationPanel] 角色表加载失败，槽位信息为空");
                 return;
             }
             RefreshTeamSlots();
-            if (teamEditPanelRoot != null && teamEditPanelRoot.activeSelf) RefreshTeamEditList();
         }
         catch (Exception e)
         {
@@ -142,6 +195,11 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     protected override void OnDestroy()
     {
         ReleaseAllSlotModels();
+        foreach (Sprite sprite in roleSprites.Values)
+        {
+            if (sprite != null) Destroy(sprite);
+        }
+        roleSprites.Clear();
         if (editToggleGroup != null) editToggleGroup.SelectionChanged -= OnEditSelectionChanged;
         base.OnDestroy();
     }
@@ -153,18 +211,34 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     /// </summary>
     private void InitTeamToggles()
     {
-        if (otherView.toggles == null || otherView.toggles.Count == 0) return;
+        if (teamTabContent == null) return;
+        foreach (Transform child in teamTabContent)
+        {
+            if (child.TryGetComponent(out Toggle toggle)) teamToggles.Add(toggle);
+        }
+        if (teamToggles.Count == 0) return;
 
-        //索引栏要求始终有且只有一个选中；场景未配置 ToggleGroup 时补建到页签容器节点上
-        ToggleGroup group = otherView.toggles[0].GetComponentInParent<ToggleGroup>();
-        if (group == null) group = otherView.toggles[0].transform.parent.gameObject.AddComponent<ToggleGroup>();
+        //页签数量以原有编队数据为准，使用新布局中的页签样式补齐缺少的项。
+        while (teamToggles.Count < FormationTeamData.TeamCount)
+        {
+            Toggle toggle = Instantiate(teamToggles[0], teamTabContent, false);
+            toggle.SetIsOnWithoutNotify(false);
+            teamToggles.Add(toggle);
+        }
+        ToggleGroup group = teamTabContent.GetComponent<ToggleGroup>();
+        if (group == null) group = teamTabContent.gameObject.AddComponent<ToggleGroup>();
         group.allowSwitchOff = false;
 
-        for (int i = 0; i < otherView.toggles.Count; i++)
+        for (int i = 0; i < teamToggles.Count; i++)
         {
-            Toggle toggle = otherView.toggles[i];
+            Toggle toggle = teamToggles[i];
             if (toggle == null) continue;
+            toggle.gameObject.SetActive(i < FormationTeamData.TeamCount);
+            if (i >= FormationTeamData.TeamCount) continue;
             toggle.group = group;
+            toggle.name = $"Team {i + 1}";
+            TMP_Text label = toggle.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = $"Team - {i + 1}";
 
             //闭包捕获局部索引，避免循环变量陷阱
             int teamIndex = i;
@@ -234,25 +308,25 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         for (int i = 0; i < slotInfos.Length; i++)
         {
             string unitId = i < slots.Length ? slots[i] : string.Empty;
-            RefreshSlotInfo(slotInfos[i], unitId);
-            _ = ShowSlotModelAsync(i, unitId);
+            bool occupied = RefreshSlotInfo(slotInfos[i], unitId);
+            _ = ShowSlotModelAsync(i, occupied ? unitId : string.Empty);
         }
+        RefreshOtherTeamPreview();
     }
 
-    //填充单个槽位信息栏（名字/等级/星级，取角色表行与仓库养成条目）；空槽清空展示。
-    private void RefreshSlotInfo(CharacterInformation info, string unitId)
+    /// <summary>更新固定模型槽位的角色信息与空位占位，不改变槽位本身的显隐。</summary>
+    /// <param name="info">槽位视图。</param>
+    /// <param name="unitId">编队角色 ID；空值表示空位。</param>
+    /// <returns>此槽是否有可展示的角色。</returns>
+    private bool RefreshSlotInfo(CharacterInformation info, string unitId)
     {
-        if (info == null) return;
+        if (info == null || info.displayRoot == null || info.emptyRoot == null) return false;
 
-        if (string.IsNullOrEmpty(unitId) || characterTable == null
-            || !characterTable.TryGet(unitId, out CharacterRow row))
-        {
-            //空槽：格子与信息面板整组隐藏（角色未编队时该槽位不做任何展示）
-            info.gameObject.SetActive(false);
-            return;
-        }
-
-        info.gameObject.SetActive(true);
+        CharacterRow row = null;
+        bool occupied = !string.IsNullOrEmpty(unitId) && characterTable != null && characterTable.TryGet(unitId, out row);
+        info.displayRoot.SetActive(occupied);
+        info.emptyRoot.SetActive(!occupied);
+        if (!occupied) return false;
         //名字随表走；等级/星级取仓库养成条目（表行 Rarity 即星数，与 CharacterListPanel 同口径）
         if (info.chNameText != null) info.chNameText.text = row.Name;
         if (info.chLevelText != null)
@@ -263,6 +337,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
             info.chLevelText.text = $"Lv.{level}";
         }
         if (info.chStarNumberText != null) info.chStarNumberText.text = $"{row.Rarity}";
+        return true;
     }
 
     /// <summary>
@@ -358,33 +433,47 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     #region 编辑队伍
 
-    /// <summary>打开编辑队伍面板：激活并按当前编队刷新候选名单（多选组首次补建）。</summary>
+    /// <summary>打开独立编队编辑面板，加载成功后才隐藏战备页。</summary>
     private void OpenTeamEdit()
     {
-        if (teamEditPanelRoot == null)
-        {
-            Debug.LogError("[FormationPanel] 编辑队伍面板根引用缺失（Inspector 未拖）");
-            return;
-        }
+        int teamIndex = currentTeamIndex;
+        PanelManager.Instance.OpenPanel<TeamEditPanel>(
+            UIPath.TEAMEDITPANEL,
+            UILayer.Top,
+            10,
+            panel =>
+            {
+                if (this == null || !isActiveAndEnabled)
+                {
+                    PanelManager.Instance.ClosePanel(panel);
+                    return;
+                }
+                panel.Initialize(teamIndex);
+                gameObject.SetActive(false);
+            },
+            this);
+    }
 
-        teamEditPanelRoot.SetActive(true);
-        //编辑期间隐藏底部操作按钮（TeamEdit/Finish 与编辑面板互斥）
-        if (botRoot != null) botRoot.SetActive(false);
-        //左右翻页按钮与编辑面板互斥（CHListSwitch 整节点，编辑时操作对象已被收起）
-        if (otherView != null) otherView.gameObject.SetActive(false);
-        //编辑期间两页槽位列表整根收起（与翻页同一显隐口径，槽位模型随子树一并隐藏）
-        if (leftInfoList != null) leftInfoList.gameObject.SetActive(false);
-        if (rightInfoList != null) rightInfoList.gameObject.SetActive(false);
-        EnsureEditToggleGroup();
-        RefreshTeamEditList();
+    /// <summary>独立编队编辑面板关闭后恢复战备页的实时显示。</summary>
+    public void OnTeamEditPanelClosed()
+    {
+        RefreshTeamSlots();
+        if (isLeftPage) ShowLeftPage();
+        else ShowRightPage();
     }
 
     /// <summary>完成编辑：收起面板（编队变更已实时写编队管理器）。</summary>
     private void CloseTeamEdit()
     {
+        editMemberId = null;
+        editMemberRequest++;
+        editLineupRequest++;
+        editSortOptions.SetActive(false);
+        editPopup.SetActive(false);
         if (teamEditPanelRoot != null) teamEditPanelRoot.SetActive(false);
         if (botRoot != null) botRoot.SetActive(true);
-        if (otherView != null) otherView.gameObject.SetActive(true);
+        if (leftBar != null) leftBar.SetActive(true);
+        if (rightBar != null) rightBar.SetActive(true);
         //恢复编辑前的角色页（isLeftPage 仍记录开编辑时的页，翻页函数内部幂等回写）
         if (isLeftPage) ShowLeftPage();
         else ShowRightPage();
@@ -460,12 +549,18 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
             go.transform.localScale = Vector3.one;
             go.transform.localPosition = Vector3.zero;
 
-            FillEditItem(go.GetComponent<TeamEditItemView>(), entry, slotOfUnit);
+            FillEditItem(go.GetComponent<TeamEditItemView>(), entry, row, slotOfUnit);
         }
+
+        ApplyTeamEditSort();
+        currentEditSlots = slots;
+        _ = RefreshTeamEditLineupAsync(++editLineupRequest);
+        if (string.IsNullOrEmpty(editMemberId) && editDisplayList.Count != 0)
+            InspectTeamEditMember(editDisplayList[0].entry.unitId);
     }
 
     //填充单个编辑名单项：绑定数据、静默置选中态后注册进多选组、刷新角标与数字、异步头像。
-    private void FillEditItem(TeamEditItemView cell, CharacterEntry entry, Dictionary<string, int> slotOfUnit)
+    private void FillEditItem(TeamEditItemView cell, CharacterEntry entry, CharacterRow row, Dictionary<string, int> slotOfUnit)
     {
         if (cell == null) return;
 
@@ -476,12 +571,220 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         if (cell.toggle != null)
         {
             cell.toggle.SetIsOnWithoutNotify(slotOfUnit.ContainsKey(entry.unitId));
+            cell.BindInspection(InspectTeamEditMember);
             if (editToggleGroup != null) editToggleGroup.Register(cell.toggle);
         }
         RefreshEditItemVisual(cell, slotOfUnit);
 
         //头像：单图按需（Collection 变体）；未命中保留默认图
-        if (cell.iconImg != null) _ = FillEditAvatarAsync(cell, entry.unitId);
+        if (cell.iconImg != null)
+        {
+            cell.ResetAvatar();
+            _ = FillEditAvatarAsync(cell, entry.unitId);
+        }
+    }
+
+    /// <summary>编辑时先退出队伍编辑，再允许返回上一面板。</summary>
+    public override void Reback()
+    {
+        if (editPopup != null && editPopup.activeInHierarchy) editPopup.SetActive(false);
+        else if (editSortOptions != null && editSortOptions.activeInHierarchy) editSortOptions.SetActive(false);
+        else if (teamEditPanelRoot != null && teamEditPanelRoot.activeInHierarchy) CloseTeamEdit();
+        else base.Reback();
+    }
+
+    /// <summary>给预制体上已有的页签、卡片和弹层绑定交互。</summary>
+    private void InitTeamEditView()
+    {
+        if (editPortrait == null) return;
+
+        emptySlotSprite = editSlotFaces[0].sprite;
+        editSortButton.onClick.AddListener(() => editSortOptions.SetActive(!editSortOptions.activeSelf));
+        editPopupClose.onClick.AddListener(() => editPopup.SetActive(false));
+
+        for (int i = 0; i < editTabs.Length; i++)
+        {
+            int index = i;
+            editTabs[i].onClick.AddListener(() => ShowTeamEditPage(index));
+        }
+        for (int i = 0; i < editCards.Length; i++)
+        {
+            int index = i;
+            editCards[i].interactable = false;
+            editCards[i].onClick.AddListener(() =>
+            {
+                var detail = editCardDetails[index];
+                if (string.IsNullOrEmpty(detail.title)) return;
+                editPopupLabels[0].text = detail.title;
+                editPopupLabels[1].text = detail.body;
+                editSortOptions.SetActive(false);
+                editPopup.SetActive(true);
+            });
+        }
+        for (int i = 0; i < editSlotButtons.Length; i++)
+        {
+            int index = i;
+            editSlotButtons[i].onClick.AddListener(() =>
+            {
+                if (index < currentEditSlots.Length) InspectTeamEditMember(currentEditSlots[index]);
+            });
+        }
+        for (int i = 0; i < editSortChoices.Length; i++)
+        {
+            int index = i;
+            string caption = editSortChoices[i].GetComponent<TMP_Text>().text;
+            editSortChoices[i].onClick.AddListener(() =>
+            {
+                editSortMode = index;
+                editSortLabel.text = $"Sort: {caption}   v";
+                editSortOptions.SetActive(false);
+                ApplyTeamEditSort();
+            });
+        }
+    }
+
+    /// <summary>切换已经序列化的技能页和装备页。</summary>
+    private void ShowTeamEditPage(int page)
+    {
+        for (int i = 0; i < editPages.Length; i++)
+        {
+            editPages[i].SetActive(i == page);
+            editTabs[i].GetComponent<TMP_Text>().color =
+                i == page ? new Color32(10, 102, 173, 255) : new Color32(92, 122, 153, 255);
+        }
+    }
+
+    /// <summary>只重排候选卡的显示层级，选中集合仍按存档槽位顺序注册。</summary>
+    private void ApplyTeamEditSort()
+    {
+        var cells = new Dictionary<string, Transform>(teamEditContent.childCount);
+        for (int i = 0; i < teamEditContent.childCount; i++)
+        {
+            var cell = teamEditContent.GetChild(i).GetComponent<TeamEditItemView>();
+            if (cell != null && !string.IsNullOrEmpty(cell.unitId)) cells[cell.unitId] = cell.transform;
+        }
+
+        IEnumerable<(CharacterEntry entry, CharacterRow row)> ordered = editSortMode switch
+        {
+            1 => editDisplayList.OrderByDescending(member => member.entry.level),
+            2 => editDisplayList.OrderByDescending(member => member.row.Rarity),
+            3 => editDisplayList.OrderBy(member => member.row.Name, StringComparer.OrdinalIgnoreCase),
+            _ => editDisplayList
+        };
+        foreach (var member in ordered)
+            if (cells.TryGetValue(member.entry.unitId, out var cell)) cell.SetAsLastSibling();
+    }
+
+    /// <summary>将现有的八个固定槽绑定到存档顺序，空位复用战备空槽图。</summary>
+    private async Task RefreshTeamEditLineupAsync(int request)
+    {
+        var scope = ResourceScope;
+        if (scope == null || scope.IsDisposed) return;
+
+        for (int i = 0; i < editSlotFaces.Length; i++)
+        {
+            bool occupied = i < currentEditSlots.Length && !string.IsNullOrEmpty(currentEditSlots[i]);
+            editSlotButtons[i].interactable = occupied;
+            editSlotFaces[i].sprite = occupied ? null : emptySlotSprite;
+            editSlotFaces[i].enabled = !occupied;
+        }
+
+        var slots = currentEditSlots;
+        var iconTasks = new Task<Sprite>[editSlotFaces.Length];
+        for (int i = 0; i < iconTasks.Length; i++)
+        {
+            string unitId = i < slots.Length ? slots[i] : null;
+            iconTasks[i] = string.IsNullOrEmpty(unitId)
+                ? Task.FromResult(emptySlotSprite) : IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, scope);
+        }
+        try
+        {
+            Sprite[] icons = await Task.WhenAll(iconTasks);
+            if (this == null || scope.IsDisposed || request != editLineupRequest) return;
+            for (int i = 0; i < icons.Length; i++)
+            {
+                editSlotFaces[i].sprite = icons[i];
+                editSlotFaces[i].enabled = icons[i] != null;
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[FormationPanel] 编辑槽头像加载失败：{e.Message}");
+        }
+    }
+
+    /// <summary>从仓库和配置表填充编辑资料，不改变编队。</summary>
+    private void InspectTeamEditMember(string unitId)
+    {
+        if (string.IsNullOrEmpty(unitId) || unitId == editMemberId || characterTable == null
+            || !characterTable.TryGet(unitId, out var row)
+            || !CharacterWarehouseManager.Instance.TryGetEntry(unitId, out var entry)) return;
+
+        editMemberId = unitId;
+        editMemberLabels[0].text = row.Name;
+        editMemberLabels[1].text = $"Lv.{entry.level}";
+        editMemberLabels[2].text = row.Archetype;
+        editPortrait.enabled = false;
+        editPopup.SetActive(false);
+        for (int i = 0; i < editCards.Length; i++)
+        {
+            editCardLabels[i].text = editCards[i].name;
+            editCards[i].interactable = false;
+            editCardDetails[i] = default;
+        }
+        _ = LoadTeamEditMemberAsync(++editMemberRequest, entry);
+    }
+
+    /// <summary>填充角色头像、四个技能和已装备的物品，切换角色后丢弃旧结果。</summary>
+    private async Task LoadTeamEditMemberAsync(int request, CharacterEntry entry)
+    {
+        var scope = ResourceScope;
+        if (scope == null || scope.IsDisposed) return;
+
+        try
+        {
+            var portrait = IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantCollection, entry.unitId, scope);
+            var skills = SkillDataLibrary.EnsureLoadedAsync();
+            var weapons = DataTableManager.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable");
+            var trinkets = DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
+            await Task.WhenAll(portrait, skills, weapons, trinkets);
+            if (this == null || scope.IsDisposed || request != editMemberRequest) return;
+
+            editPortrait.sprite = portrait.Result;
+            editPortrait.enabled = portrait.Result != null;
+            int[] levels = { entry.skillLevelNormal, entry.skillLevelTalent, entry.skillLevelE, entry.skillLevelQ };
+            for (int i = 0; i < EditSkillTypes.Length; i++)
+            {
+                if (!SkillDataLibrary.TryGetSkillRow(entry.unitId, EditSkillTypes[i], out var row)) continue;
+                int level = Mathf.Clamp(levels[i], 1, Mathf.Max(row.MaxLevel, 1));
+                string caption = levels[i] == 0 ? "Locked" : $"Lv.{level}";
+                SetTeamEditCard(i, row.Name, caption, SkillDataLibrary.FormatDesc(row, level));
+            }
+
+            int equipmentStart = EditSkillTypes.Length;
+            if (weapons.Result != null && weapons.Result.TryGet(entry.unitId, out var weapon))
+                SetTeamEditCard(equipmentStart, weapon.Name, $"Lv.{Math.Max(1, entry.weaponLevel)}", $"{weapon.Desc}\n\n{weapon.SpecialDesc}");
+            var worn = TrinketManager.Instance.GetWornBy(entry.unitId);
+            for (int i = 0; i < TrinketManager.MaxWornCount; i++)
+            {
+                int card = equipmentStart + 1 + i;
+                if (i < worn.Count && trinkets.Result != null && trinkets.Result.TryGet(worn[i].itemId, out var item))
+                    SetTeamEditCard(card, item.Name, $"Quality {item.Quality}", item.Desc);
+                else editCardLabels[card].text = $"Trinket {i + 1}\n<size=80%>Empty</size>";
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[FormationPanel] 编辑角色资料加载失败：{e.Message}");
+        }
+    }
+
+    /// <summary>更新已经存在的卡片文本和对应详情。</summary>
+    private void SetTeamEditCard(int index, string title, string subtitle, string body)
+    {
+        editCardDetails[index] = (title, $"{subtitle}\n\n{body}");
+        editCardLabels[index].text = $"{title}\n<size=80%>{subtitle}</size>";
+        editCards[index].interactable = true;
     }
 
     //刷新单个列表项的编队标记：选中显示 Mark/NumBG/Num，Num 切对应槽位数字切片。
@@ -534,24 +837,135 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     #region 战斗流程
 
     /// <summary>
-    /// 战斗按钮：校验当前编队非空后进入战斗测试场景（编队变更已实时保存，无需再提交）。
+    /// 战斗按钮：校验编队并等待面板打开完成后进入战斗测试场景。
     /// </summary>
-    private void StartBattle()
+    private async void StartBattle()
     {
-        if (FormationTeamManager.Instance.GetTeamUnitIds(currentTeamIndex).Count == 0)
+        if (startingBattle) return;
+        List<string> roster = FormationTeamManager.Instance.GetTeamUnitIds(currentTeamIndex);
+        if (roster.Count == 0)
         {
             EventCenter.Instance.SetEventTrigger(EventNames.NoticeRequested, "Team is empty");
             return;
         }
 
-        //清空面板栈：主城/选关/编队等栈内面板随进战斗整体关闭（NoticePanel 常驻不入栈不受影响）
-        PanelManager.Instance.CloseAllPanels();
-        LoadSceneManager.Instance.LoadSceneAsync(SceneNames.CombatTest);
+        startingBattle = true;
+        CombatService combat = CombatService.Instance;
+        string stageId = combat.PendingStageId;
+        string[] unitIds = roster.ToArray();
+        var request = new LoadingPanel.Request(
+            () => combat.EnterSceneBattleAsync(stageId, unitIds),
+            combat.ReturnToHomeAsync,
+            combat.StartSceneBattle);
+        while (PanelManager.Instance.HasPendingPanelOpens)
+        {
+            await Task.Yield();
+            if (this == null) return;
+        }
+
+        if (!await LoadingPanel.TrySubmitAsync(request) && this != null) startingBattle = false;
     }
 
     #endregion
 
     #region 角色页切换
+
+    /// <summary>布局从右向左排版，按画面从左到右缓存底部四张固定卡片。</summary>
+    private void InitOtherTeamPreview()
+    {
+        if (teamOtherList == null) return;
+        for (int index = 0; index < previewCards.Length && index < teamOtherList.childCount; index++)
+        {
+            Transform card = teamOtherList.GetChild(teamOtherList.childCount - 1 - index);
+            Transform display = card.Find("Display");
+            previewCards[index] = (
+                display?.gameObject, card.Find("Empty")?.gameObject,
+                display?.Find("AvatarBG/Avatar")?.GetComponent<Image>(),
+                display?.Find("InfoBG/Level")?.GetComponent<TMP_Text>(),
+                display?.Find("InfoBG/Star/Text (TMP)")?.GetComponent<TMP_Text>(),
+                display?.Find("Labels/Icon")?.GetComponent<Image>(), null);
+        }
+    }
+
+    /// <summary>刷新没有展示模型的另一组角色，空位只切换子节点。</summary>
+    private void RefreshOtherTeamPreview()
+    {
+        string[] slots = FormationTeamManager.Instance.GetTeamSlots(currentTeamIndex);
+        int offset = isLeftPage ? previewCards.Length : 0;
+        for (int index = 0; index < previewCards.Length; index++)
+        {
+            var card = previewCards[index];
+            if (card.display == null || card.empty == null) continue;
+
+            string unitId = slots[offset + index];
+            CharacterRow row = null;
+            bool occupied = !string.IsNullOrEmpty(unitId) && characterTable != null && characterTable.TryGet(unitId, out row);
+            card.display.SetActive(occupied);
+            card.empty.SetActive(!occupied);
+            if (occupied && card.level != null)
+            {
+                int level = CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry) ? entry.level : 1;
+                card.level.text = $"Lv.{level}";
+            }
+            if (occupied && card.stars != null) card.stars.text = $"{row.Rarity}";
+
+            string boundId = occupied ? unitId : null;
+            if (card.unitId == boundId) continue;
+            previewCards[index].unitId = boundId;
+            if (card.avatar != null) { card.avatar.sprite = null; card.avatar.enabled = false; }
+            if (card.role != null) { card.role.sprite = null; card.role.enabled = false; }
+            if (!occupied) continue;
+            if (card.avatar != null) _ = FillOtherTeamAvatarAsync(index, unitId);
+            if (card.role != null) _ = FillOtherTeamRoleAsync(index, unitId, row.Archetype);
+        }
+    }
+
+    /// <summary>加载当前的预览头像，仅在角色绑定未变化时应用结果。</summary>
+    private async Task FillOtherTeamAvatarAsync(int index, string unitId)
+    {
+        Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, ResourceScope);
+        if (this == null || previewCards[index].unitId != unitId || previewCards[index].avatar == null) return;
+        previewCards[index].avatar.sprite = avatar;
+        previewCards[index].avatar.enabled = avatar != null;
+    }
+
+    /// <summary>从既有 Tag 图集填入角色定位，异步回包不写入已换人的槽位。</summary>
+    private async Task FillOtherTeamRoleAsync(int index, string unitId, string archetype)
+    {
+        ResourceScope scope = ResourceScope;
+        if (scope == null || scope.IsDisposed) return;
+        roleAtlasTask ??= LoadRoleAtlasAsync(scope);
+        SpriteAtlas atlas = await roleAtlasTask;
+        if (this == null || scope.IsDisposed || atlas == null || previewCards[index].unitId != unitId) return;
+
+        string role = string.IsNullOrWhiteSpace(archetype) ? "DPS" : archetype.Trim();
+        string spriteName = role.StartsWith("Tag_Small_", StringComparison.OrdinalIgnoreCase) ? role : $"Tag_Small_{role}";
+        if (!roleSprites.TryGetValue(spriteName, out Sprite sprite))
+        {
+            sprite = atlas.GetSprite(spriteName);
+            roleSprites.Add(spriteName, sprite);
+        }
+        Image icon = previewCards[index].role;
+        if (icon == null) return;
+        icon.sprite = sprite;
+        icon.enabled = sprite != null;
+    }
+
+    /// <summary>获取随面板回收的定位图集租约。</summary>
+    private async Task<SpriteAtlas> LoadRoleAtlasAsync(ResourceScope scope)
+    {
+        try
+        {
+            ResourceLease<SpriteAtlas> lease = await AddressableManager.Instance.AcquireAssetAsync<SpriteAtlas>("Tag", scope);
+            if (!scope.IsDisposed) return lease?.Asset;
+            lease?.Dispose();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[FormationPanel] 定位图集加载失败：{e.Message}");
+        }
+        return null;
+    }
 
     /// <summary>
     /// 左右角色页循环切换：左页时切到右页，右页时切回左页（wrap 模式）。
@@ -572,6 +986,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         leftInfoList.gameObject.SetActive(true);
         rightInfoList.gameObject.SetActive(false);
         isLeftPage = true;
+        RefreshOtherTeamPreview();
         ReplayPageStatTimelines(0); //左页 4 槽
     }
 
@@ -583,6 +998,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         leftInfoList.gameObject.SetActive(false);
         rightInfoList.gameObject.SetActive(true);
         isLeftPage = false;
+        RefreshOtherTeamPreview();
         ReplayPageStatTimelines(FormationTeamData.TeamSlotCount / 2); //右页 4 槽
     }
 
@@ -677,11 +1093,4 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     #endregion
 
-    /// <summary>
-    /// 返回上级：关闭本面板；面板尚未纳入 PanelManager 管理时（场景常驻阶段）关闭会被忽略。
-    /// </summary>
-    private void CloseSelf()
-    {
-        PanelManager.Instance.ClosePanel(this);
-    }
 }

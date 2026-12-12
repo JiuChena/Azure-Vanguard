@@ -1,0 +1,7 @@
+fileFormatVersion: 2
+guid: f0a1c30bc3934378a4a83a956b8e5af2
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}

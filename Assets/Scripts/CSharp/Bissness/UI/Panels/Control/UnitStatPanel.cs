@@ -15,27 +15,7 @@ using UnityEngine.U2D;
 using UnityEngine.UI;
 
 /// <summary>
-/// UnitStatPanel 副面板控制（嵌入 CombatPanel 的副面板，非 PanelBase——不占用
-/// PanelManager 的 ESC 栈/ResourceScope/延迟销毁；显隐由本组件直接驱动 SetActive）。
-///
-/// 交互语义（用户拍板 2026-10-23）：
-/// - 显示时失活 CombatPanel 的 CharacterList/Status/Pause 三兄弟，关闭时重新激活；
-/// - 打开 = 左键点击战场单位选中（点击探针宿主 = CombatPanel.OnUpdate 调 <see cref="PollOpenClick"/>，
-///   副面板自身关闭时组件不跑 Update，探针必须挂在恒活的 CombatPanel 上）；
-/// - 关闭 = CloseBtn / 点空白（清选中）；ESC 本轮不接（PanelManager ESC 栈冲突，挂账）；
-/// - 三页 Tab（Stat/Skills/Effect）Toggle 互斥切换；
-/// - 打开即暂停战斗（③ 停推 + timeScale 冻结），关闭即恢复（打开前已手动暂停则保持不抢恢复）。
-///
-/// 数据链（对齐 DisplayAbility 交付）：
-/// - 头部 + 字段：BattleSelection.SelectedView → GAS → OwnerContext.TryGet(Display) →
-///   DisplayRuntimeData.BuildModel()（纯函数逐帧产全新模型）→ 渲染；选中单位变化时
-///   技能页/头像刷新一次（技能走 SkillDataLibrary + 仓库技能等级，敌人 v1 技能页隐藏）；
-/// - StatPage 定位 + 标签：静态角色表数据（CharacterRow），单位变化时刷新一次
-///   （定位文本 = Archetype ?? Profession + Tag 图集 Tag_Small_* 图标；标签 = CHTagView 池化，
-///   敌人 v1 无角色表行整块隐藏 + 清空标签）；
-/// - EffectPage buff 行：同 Display 路径读 Buff 键 → BuffRuntimeData.Buffs（逐帧 BuildEffectSignature
-///   签名门控 reconcile）→ BattleDataModule 查 SkillEffectTable 效果行（name/desc/icon）+ IconLibrary
-///   异步图标，行池化克隆 EffectRowTemplate；表由战斗预热加载（PreloadAsync 已覆盖）。
+/// Controls the selected unit's details page within CombatPanel.
 /// </summary>
 public class UnitStatPanel : MonoBehaviour
 {
@@ -46,7 +26,7 @@ public class UnitStatPanel : MonoBehaviour
     [Tooltip("副面板视图（SetupUnitStatPanel 接线；缺 View 停摆不报错刷屏）")]
     [SerializeField] private UnitStatPanelView view;
 
-    [Header("StatPage 定位与标签")]
+    [Header("Shared Unit Details")]
     [Tooltip("角色标签单元格预制体（培养面板 chTagPrefab 同款 TagItem.prefab，SetupUnitStatPanel 抄引用）")]
     [SerializeField] private GameObject chTagPrefab;
 
@@ -59,22 +39,23 @@ public class UnitStatPanel : MonoBehaviour
     // Tag 图集常驻租约：本面板非 PanelBase 无 ResourceScope，无作用域获取、OnDestroy 手动释放
     private ResourceLease<SpriteAtlas> tagAtlasLease;
 
-    // 打开状态（open 与 gameObject.activeSelf 由 Close/Open 同步维护；CombatPanel 关闭副面板时
-    // 本组件 Update 停跑，重开 CombatPanel 后状态仍在）
+    // Tracks whether the details page owns the current open interaction.
     private bool open;
 
-    // 本面板打开前的暂停状态：打开时暂停战斗、关闭时恢复；打开前已暂停（玩家先按了暂停键）
-    // 则关闭不抢恢复（保存之前的状态）
-    private bool wasPausedBeforeOpen;
+    // Battle session paused by this page, or zero if the page did not change the pause state.
+    private int pausedBattleSession;
 
     // 已渲染技能的选中单位 id（技能/头像仅在单位变化时刷新一次；null = 未刷新过）
     private string lastUnitId;
 
-    // 字段行数值的原始颜色（Modified 高亮前后切换用；首次写入时捕获）
-    private readonly Color[] rowNormalColors = new Color[7];
+    // Warehouse level of the selected character. Other units use a plain name.
+    private int selectedCharacterLevel;
 
-    // 行颜色是否已捕获
-    private readonly bool[] rowColorsCaptured = new bool[7];
+    // The regular HUD page shown when the unit details are closed.
+    private GameObject normalPage;
+
+    // Original text colors for the bound stat rows, used to restore non-modified values.
+    private Color[] rowNormalColors;
 
     // 已渲染的 Effect 页签名（当前 active buffs 的 BuffId 序列含叠层；变化才 reconcile）
     private string lastEffectSignature;
@@ -90,6 +71,8 @@ public class UnitStatPanel : MonoBehaviour
 
     /// <summary>面板当前是否打开（CombatPanel 探针据此决定是否接点击）。</summary>
     public bool IsOpen => open;
+    private static UnitStatPanel visibleDetails;
+    internal static bool HasVisibleDetails => visibleDetails != null;
 
     #region 生命周期
 
@@ -103,8 +86,37 @@ public class UnitStatPanel : MonoBehaviour
             return;
         }
         view.EnsureBindings();
+
+        // Capture each bound row's prefab color before rendering any modifiers.
+        rowNormalColors = new Color[view.StatRowValues.Length];
+        for (int i = 0; i < rowNormalColors.Length; i++)
+        {
+            rowNormalColors[i] = view.StatRowValues[i].color;
+        }
+
         WireTabs();
         if (view.CloseBtn != null) view.CloseBtn.onClick.AddListener(Close);
+    }
+
+    private void OnEnable()
+    {
+        if (open) SuppressHud();
+    }
+
+    private void OnDisable()
+    {
+        // The parent panel can be hidden or destroyed without calling the details close button.
+        if (open) Close();
+        if (visibleDetails != this) return;
+        visibleDetails = null;
+        if (StatPanel.Current != null) StatPanel.Current.SetHudVisible(true);
+    }
+
+    private void SuppressHud()
+    {
+        if (visibleDetails == this) return;
+        visibleDetails = this;
+        if (StatPanel.Current != null) StatPanel.Current.SetHudVisible(false);
     }
 
     private void OnDestroy()
@@ -164,57 +176,54 @@ public class UnitStatPanel : MonoBehaviour
         Open();
     }
 
-    /// <summary>打开：激活本面板 + 失活三兄弟 + 全量刷新（技能强制重刷）+ 暂停战斗。</summary>
+    /// <summary>Binds the sibling HUD page and starts with details closed.</summary>
+    /// <param name="hudPage">The NormalPage under CombatPanel.</param>
+    internal void InitializePages(GameObject hudPage)
+    {
+        normalPage = hudPage;
+        gameObject.SetActive(false);
+    }
+
+    /// <summary>Shows details in place of the regular HUD and pauses combat.</summary>
     public void Open()
     {
         if (open) return;
         open = true;
+        if (normalPage != null) normalPage.SetActive(false);
         gameObject.SetActive(true);
-        SetSiblingsActive(false);
+        if (isActiveAndEnabled)
+        {
+            SuppressHud();
+            CombatService battle = CombatService.Instance;
+            if (battle.IsBattleActive && !battle.SimulationPaused)
+            {
+                pausedBattleSession = battle.BattleSessionId;
+                battle.TogglePause();
+            }
+        }
         lastUnitId = null;
         SynchronizeTabs();
         RefreshSelection();
         RefreshReadout();
-        SetPauseForPanel(true);
     }
 
-    /// <summary>关闭：失活本面板 + 重新激活三兄弟（选中保留，面板可重开）+ 恢复战斗。</summary>
+    /// <summary>Restores the regular HUD and the previous pause state, keeping the selected unit.</summary>
     public void Close()
     {
         if (!open) return;
         open = false;
+
+        // Restore only a pause owned by this page in the same battle session.
+        if (pausedBattleSession != 0)
+        {
+            CombatService battle = CombatService.Instance;
+            int session = pausedBattleSession;
+            pausedBattleSession = 0;
+            if (battle.BattleSessionId == session && battle.SimulationPaused) battle.TogglePause();
+        }
+
         gameObject.SetActive(false);
-        SetSiblingsActive(true);
-        SetPauseForPanel(false);
-    }
-
-    // 打开/关闭联动暂停：打开时暂停（③ 停推 + timeScale 冻结表现层）、关闭时恢复；
-    // 打开前已暂停则关闭不恢复（保持玩家手动暂停）。无战斗时跳过。
-    private void SetPauseForPanel(bool opening)
-    {
-        CombatService mgr = CombatService.Instance;
-        if (!mgr.IsBattleActive) return;
-        if (opening)
-        {
-            wasPausedBeforeOpen = mgr.SimulationPaused;
-            if (!wasPausedBeforeOpen) mgr.TogglePause();
-        }
-        else if (!wasPausedBeforeOpen && mgr.SimulationPaused)
-        {
-            mgr.TogglePause();
-        }
-    }
-
-    // 三兄弟显隐（CharacterList / Status / Pause；值未变不 SetActive）
-    private void SetSiblingsActive(bool active)
-    {
-        GameObject[] siblings = view != null ? view.SiblingsToHideOnOpen : null;
-        if (siblings == null) return;
-        for (int i = 0; i < siblings.Length; i++)
-        {
-            GameObject sibling = siblings[i];
-            if (sibling != null && sibling.activeSelf != active) sibling.SetActive(active);
-        }
+        if (normalPage != null) normalPage.SetActive(true);
     }
 
     #endregion
@@ -239,22 +248,17 @@ public class UnitStatPanel : MonoBehaviour
     private void SynchronizeTabs()
     {
         Toggle[] toggles = view.PageToggles;
-        GameObject[] roots = view.PageRoots;
-        bool anyOn = false;
-        if (toggles != null)
+        for (int i = 0; i < toggles.Length; i++)
         {
-            for (int i = 0; i < toggles.Length; i++)
+            if (toggles[i] != null && toggles[i].isOn)
             {
-                bool on = toggles[i] != null && toggles[i].isOn;
-                if (on) anyOn = true;
-                SetPageActive(i, on, roots);
+                ActivateTab(i);
+                return;
             }
         }
-        if (!anyOn && toggles != null && toggles.Length > 0 && toggles[0] != null)
-        {
-            toggles[0].SetIsOnWithoutNotify(true);
-            SetPageActive(0, true, roots);
-        }
+
+        if (toggles.Length > 0 && toggles[0] != null) toggles[0].SetIsOnWithoutNotify(true);
+        ActivateTab(0);
     }
 
     // 页显隐 + 兄弟页互斥（切到 index 时其余 Toggle 置 Off，ToggleGroup 在时无操作）
@@ -312,17 +316,17 @@ public class UnitStatPanel : MonoBehaviour
 
         if (displayData == null)
         {
-            WriteText(view.UnitNameText, unit.UnitId);
+            view.SetUnitName(unit.UnitId, selectedCharacterLevel);
             WriteText(view.HealthText, "Not ready");
-            if (view.HpFill != null) view.HpFill.fillAmount = 0f;
+            view.SetHealthRatio(0f);
             ShowStatRows(0);
             return;
         }
 
         DisplayModel model = displayData.BuildModel();
-        WriteText(view.UnitNameText, model.DisplayName);
+        view.SetUnitName(model.DisplayName, selectedCharacterLevel);
         WriteText(view.HealthText, $"{model.CurrentHp} / {model.MaxHp}");
-        if (view.HpFill != null) view.HpFill.fillAmount = model.HpRatio;
+        view.SetHealthRatio(model.HpRatio);
         RenderFields(model);
     }
 
@@ -349,25 +353,26 @@ public class UnitStatPanel : MonoBehaviour
     // 签名 = 当前 active buffs 的 BuffId 序列含叠层（如 "1,3,3,5"）；空列表 = 空串
     private static string BuildEffectSignature(BuffRuntimeData buffData)
     {
-        if (buffData == null || buffData.BuffCount == 0) return string.Empty;
-        IReadOnlyList<IBuff> buffs = buffData.Buffs;
+        if (buffData == null || buffData.EffectCount == 0) return string.Empty;
+        IReadOnlyList<EffectInstance> buffs = buffData.Effects;
         StringBuilder sb = new StringBuilder(buffs.Count * 4);
         for (int i = 0; i < buffs.Count; i++)
         {
+            if (buffs[i] == null || !buffs[i].Definition.ShowInUI) continue;
             if (i > 0) sb.Append(',');
-            sb.Append(buffs[i].BuffId);
+            sb.Append(buffs[i].EffectId).Append('x').Append(buffs[i].Stacks);
         }
         return sb.ToString();
     }
 
     // 重渲染 buff 行：先回池现有行 → 无 buff 直接清空 → 模板缺失告警一次 → 池化克隆 + 填元数据
-    // 效果数据查 SkillEffectTable（一条 effect 自带 name/icon/desc；BuffTable 已于 2026-11-01 删除）
+    // 效果数据查 EffectsTable（一条 effect 自带 name/icon/desc；BuffTable 已于 2026-11-01 删除）
     private void RefreshEffectRows(BuffRuntimeData buffData, string signature)
     {
         if (lastEffectSignature != signature) return; // 竞态弃写（面板打开期战斗已暂停，防御性）
 
         ClearEffectRows();
-        if (buffData == null || buffData.BuffCount == 0) return;
+        if (buffData == null || buffData.EffectCount == 0) return;
 
         GameObject template = view.EffectRowTemplate;
         if (template == null)
@@ -382,8 +387,9 @@ public class UnitStatPanel : MonoBehaviour
         ProtectEffectTemplate(template);
 
         Transform content = view.EffectContentRoot != null ? view.EffectContentRoot.transform : null;
-        foreach (IBuff buff in buffData.Buffs)
+        foreach (EffectInstance buff in buffData.Effects)
         {
+            if (buff == null || !buff.Definition.ShowInUI) continue;
             GameObject clone = ObjectsPool.Instance.Get(template, content);
             if (clone == null) continue;
             // 挂载后归一变换：Item 模板 pivot 在中心（0.5,0.5），直接 localPosition=0 会让中心贴父左上、
@@ -411,8 +417,8 @@ public class UnitStatPanel : MonoBehaviour
             if (row == null) continue;
             effectRows.Add(row);
 
-            bool found = BattleDataModule.TryGetSkillEffect(buff.BuffId, out SkillEffectRow effectRow);
-            WriteText(row.buffName, found ? effectRow.Name : $"#{buff.BuffId}");
+            bool found = EffectDataLibrary.TryGet(buff.EffectId, out EffectRow effectRow);
+            WriteText(row.buffName, found ? $"{effectRow.Name} ×{buff.Stacks}" : $"#{buff.EffectId}");
             WriteText(row.buffDesc, found ? effectRow.Desc : string.Empty);
             if (!found || string.IsNullOrEmpty(effectRow.Icon)) continue;
             LoadEffectIconAsync(row, effectRow.Icon, signature);
@@ -464,37 +470,27 @@ public class UnitStatPanel : MonoBehaviour
     // 字段行：按模型条目序写标签/值；超出面板行数隐藏；Modified 行数值高亮
     private void RenderFields(DisplayModel model)
     {
-        int rows = Mathf.Min(model.Fields.Count, view.StatRowNames != null ? view.StatRowNames.Length : 0);
+        int rows = Mathf.Min(model.Fields.Count, view.StatRowNames.Length);
         ShowStatRows(rows);
         for (int i = 0; i < rows; i++)
         {
             DisplayFieldValue field = model.Fields[i];
-            if (view.StatRowNames != null && i < view.StatRowNames.Length)
-                WriteText(view.StatRowNames[i], field.Label);
-            if (view.StatRowValues != null && i < view.StatRowValues.Length)
-            {
-                TMP_Text value = view.StatRowValues[i];
-                WriteText(value, field.Text);
-                if (value != null)
-                {
-                    if (!rowColorsCaptured[i]) { rowNormalColors[i] = value.color; rowColorsCaptured[i] = true; }
-                    Color target = field.Modified ? BuffHighlightColor : rowNormalColors[i];
-                    if (value.color != target) value.color = target;
-                }
-            }
+            WriteText(view.StatRowNames[i], field.Label);
+            TMP_Text value = view.StatRowValues[i];
+            WriteText(value, field.Text);
+            Color target = field.Modified ? BuffHighlightColor : rowNormalColors[i];
+            if (value.color != target) value.color = target;
         }
     }
 
     // 字段行显隐：只显示前 count 行（行根 = 标签文本的父级）
     private void ShowStatRows(int count)
     {
-        if (view.StatRowNames == null) return;
         for (int i = 0; i < view.StatRowNames.Length; i++)
         {
-            TMP_Text name = view.StatRowNames[i];
-            GameObject row = name != null ? name.transform.parent.gameObject : null;
+            GameObject row = view.StatRowNames[i].transform.parent.gameObject;
             bool show = i < count;
-            if (row != null && row.activeSelf != show) row.SetActive(show);
+            if (row.activeSelf != show) row.SetActive(show);
         }
     }
 
@@ -506,6 +502,15 @@ public class UnitStatPanel : MonoBehaviour
         BattleUnitState unit = selection.SelectedUnit;
         if (unit == null || unit.UnitId == lastUnitId) return;
         lastUnitId = unit.UnitId;
+
+        // Resolve the level on selection change instead of looking up the warehouse each frame.
+        selectedCharacterLevel = 0;
+        if (unit.Camp == BattleCamp.Character)
+        {
+            selectedCharacterLevel = CharacterWarehouseManager.Instance.TryGetEntry(unit.UnitId, out CharacterEntry entry)
+                ? Mathf.Max(1, entry.level)
+                : 1;
+        }
 
         // 头像：角色走 IconLibrary（地址 CHAvatar_Small_<unitId>）；敌人 v1 无头像保留默认图
         if (view.AvatarImage != null && unit.Camp == BattleCamp.Character)
@@ -529,6 +534,7 @@ public class UnitStatPanel : MonoBehaviour
         }
 
         await SkillDataLibrary.EnsureLoadedAsync();
+        if (lastUnitId != unit.UnitId) return;
         for (int i = 0; i < view.SkillRows.Length; i++)
         {
             UnitStatPanelView.SkillRowBinding row = view.SkillRows[i];
@@ -540,8 +546,8 @@ public class UnitStatPanel : MonoBehaviour
                 continue;
             }
 
-            WriteText(row.SkillName, skillRow.Name);
             int level = SkillLevelForType(unit.UnitId, row.SkillType);
+            WriteText(row.SkillName, string.Format(row.NameLevelFormat ?? "{0}", skillRow.Name, level));
             string desc = SkillDataLibrary.FormatDesc(skillRow, level);
             WriteText(row.SkillDescription, desc ?? string.Empty);
             if (row.RowRoot != null && !row.RowRoot.activeSelf) row.RowRoot.SetActive(true);
@@ -590,15 +596,14 @@ public class UnitStatPanel : MonoBehaviour
     // 角色 → 激活节点 + 异步查表刷文本/图标/标签（切单位按 lastUnitId 弃写）。
     private void RefreshArchetypeAndTags(BattleUnitState unit)
     {
-        if (unit.Camp != BattleCamp.Character)
+        bool isCharacter = unit.Camp == BattleCamp.Character;
+        if (view.ArchetypeRoot.activeSelf != isCharacter) view.ArchetypeRoot.SetActive(isCharacter);
+        if (view.TagsRoot.activeSelf != isCharacter) view.TagsRoot.SetActive(isCharacter);
+        if (!isCharacter)
         {
-            if (view.ArchetypeRoot != null && view.ArchetypeRoot.activeSelf)
-                view.ArchetypeRoot.SetActive(false);
             ClearTagContent();
             return;
         }
-        if (view.ArchetypeRoot != null && !view.ArchetypeRoot.activeSelf)
-            view.ArchetypeRoot.SetActive(true);
         _ = RefreshArchetypeAndTagsAsync(unit.UnitId);
     }
 

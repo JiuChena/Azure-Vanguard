@@ -69,7 +69,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NoiseTex:
-        m_Texture: {fileID: 2800000, guid: 1631e122515ff9442b6443fec8a814fc, type: 3}
+        m_Texture: {fileID: 2800000, guid: 3394ffd76ecb4c4a913d36525ad0d5dc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:

@@ -17,14 +17,20 @@ MonoBehaviour:
     m_SerializedData: []
   m_GUID: 15600ce99b012e847b85af5c0c259b8e
   m_SerializeEntries:
-  - m_GUID: 1e503a241ab413f4ca90b6ccbf911bc5
-    m_Address: ConfigTables/SkillEffectTable
+  - m_GUID: 29cd88e3284eb94438423391b4e66531
+    m_Address: ConfigTables/EnemyTable
     m_ReadOnly: 0
     m_SerializedLabels:
     - DataTable
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 29cd88e3284eb94438423391b4e66531
-    m_Address: ConfigTables/EnemyTable
+  - m_GUID: 2b4108b194614480a66697ca61115ec7
+    m_Address: ConfigTables/EffectParameterTable
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2be58cc680f84eb8a32d660d46a7b208
+    m_Address: ConfigTables/CH0221_BaseStatsTable
     m_ReadOnly: 0
     m_SerializedLabels:
     - DataTable
@@ -35,14 +41,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - DataTable
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 361342b5a1f90cc43aa86b0a14ee020c
-    m_Address: ConfigTables/WaveTable
+  - m_GUID: 3bf923f8dc22b594f8b805706b113457
+    m_Address: ConfigTables/BreakthroughTable
     m_ReadOnly: 0
     m_SerializedLabels:
     - DataTable
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 3bf923f8dc22b594f8b805706b113457
-    m_Address: ConfigTables/BreakthroughTable
+  - m_GUID: 41a53916bc39700468114862bd5b940d
+    m_Address: ConfigTables/EffectsTable
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4c664806e3bb44acbdf0143baae2fe41
+    m_Address: ConfigTables/CH0209_BaseStatsTable
     m_ReadOnly: 0
     m_SerializedLabels:
     - DataTable
@@ -83,14 +95,74 @@ MonoBehaviour:
     m_SerializedLabels:
     - DataTable
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c19038b8fd6b49109d0ee94896ad025d
+    m_Address: ConfigTables/EnemyLevelTable
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d3472eea1abd9184a8966c9e281226d7
     m_Address: ConfigTables/StageTable
     m_ReadOnly: 0
     m_SerializedLabels:
     - DataTable
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: e6785269ff06d774fab650fa7017a20d
-    m_Address: ConfigTables/UnlockNodeTable
+  - m_GUID: d4ea917caa13997429b5f0ce53554091
+    m_Address: ConfigTables/Wave_LV_0001
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9674f8feb9304831830c2b9e8d114ebf
+    m_Address: ConfigTables/Wave_LV_0002
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 68f3ba9b2ca54374a52cd280edb502f9
+    m_Address: ConfigTables/Wave_LV_0003
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b1e61975a9104ceb88f778193cd73d11
+    m_Address: ConfigTables/Wave_LV_0004
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 57f4282ec4cb44a6ba47627a5cdbe760
+    m_Address: ConfigTables/Wave_LV_0005
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6c78c784f282419fa82c118f16537343
+    m_Address: ConfigTables/Wave_LV_0006
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f53fb5212c08458dac1e4ba476c2239c
+    m_Address: ConfigTables/Wave_LV_0007
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dc4f9522dfcc49fdafd390a3b54348cf
+    m_Address: ConfigTables/Wave_LV_0008
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e262fcce091448399dc557630235443b
+    m_Address: ConfigTables/Wave_LV_0009
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1d331093d01041f290b3a0ef144ca41f
+    m_Address: ConfigTables/Wave_LV_0010
     m_ReadOnly: 0
     m_SerializedLabels:
     - DataTable

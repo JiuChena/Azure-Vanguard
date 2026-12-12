@@ -32,7 +32,8 @@ namespace BehaviorEditor
                 cloned.rotationOffset = source.rotationOffset;
                 cloned.scaleOffset = source.scaleOffset;
                 cloned.size = source.size;
-                cloned.execute = source.execute;
+                cloned.luaScript = source.luaScript;
+                cloned.luaEntry = source.luaEntry;
             }
 
             cloned.startTime = Mathf.Max(0f, timelineStartTime);

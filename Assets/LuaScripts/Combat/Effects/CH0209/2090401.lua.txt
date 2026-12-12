@@ -1,0 +1,37 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+local modifier = CS.Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType
+
+local module = {}
+
+function module.activate(context)
+    context:Apply(context.Source)
+end
+
+function module.create()
+    local state = { active = false }
+
+    function state:initialize(instance)
+        self.instance = instance
+        self.threshold = api.Parameter(instance, "hpThreshold")
+        self.defPercent = api.Parameter(instance, "defPercent")
+        self:tick(0)
+    end
+
+    function state:tick(deltaTime)
+        local instance = self.instance
+        local active = api.Health(instance) < api.Stat(instance, stat.MaxHp) * self.threshold
+        if active == self.active then return end
+        self.active = active
+        api.ClearModifiers(instance)
+        if active then api.AddModifier(instance, stat.Def, modifier.PercentAdd, self.defPercent) end
+    end
+
+    function state:dispose()
+        self.instance = nil
+    end
+
+    return state
+end
+
+return module

@@ -41,22 +41,6 @@ namespace Framework.Gameplay.Unit
         [Key("cost")]
         public int Cost;
 
-        // 基础生命（1 级白板值）
-        [Key("hp")]
-        public int Hp;
-
-        // 基础攻击（1 级白板值）
-        [Key("atk")]
-        public int Atk;
-
-        // 基础防御（1 级白板值）
-        [Key("def")]
-        public int Def;
-
-        // 攻击间隔（秒）
-        [Key("atkInterval")]
-        public float AtkInterval;
-
         // 射程（格）
         [Key("range")]
         public float Range;
@@ -94,35 +78,33 @@ namespace Framework.Gameplay.Unit
         [Key("skillQId")]
         public int SkillQId;
 
-        // 能量上限（每角色不同；Q 大招施放消耗的能量门槛，CH0221=80）
+        // 能量存储上限；具体技能门槛与消耗读取CharacterSkillRow.EnergyCost
         [Key("maxEnergy")]
         public int MaxEnergy;
 
-        // 天赋节点 id，逗号分隔多值（UnlockNodeTable 主键）
-        [Key("talentIds")]
-        public string TalentIds;
+        // 天赋技能 ID，等级 0 表示尚未解锁。
+        [Key("talentSkillId")]
+        public int TalentSkillId;
 
-        // 属性加成节点 id，逗号分隔多值（UnlockNodeTable 主键）
-        [Key("bonusIds")]
-        public string BonusIds;
+        // 本角色全部效果依赖 ID，战斗前置准备阶段加载，逗号分隔。
+        [Key("effectIds")]
+        public string EffectIds;
 
         // 角色标签声明，逗号分隔多值；可带方括号附带属性（如 Indoor[Feeling_0]，格式见 CharacterTagDecl）
         [Key("tags")]
         public string Tags;
 
-        /// <summary>解析后的天赋节点 id 集合；空列返回空数组。</summary>
+        /// <summary>解析后的全部效果依赖 ID；空列返回空数组。</summary>
         [IgnoreMember]
-        public int[] TalentIdList => ParseIdList(TalentIds);
-
-        /// <summary>解析后的属性加成节点 id 集合；空列返回空数组。</summary>
-        [IgnoreMember]
-        public int[] BonusIdList => ParseIdList(BonusIds);
+        public int[] EffectIdList => ParseIdList(EffectIds);
 
         /// <summary>解析后的角色标签声明（名称 + 方括号附带属性）；空列返回空数组。</summary>
         [IgnoreMember]
         public CharacterTagDecl[] TagList => CharacterTagDecl.ParseList(Tags);
 
-        /// <summary>解析逗号分隔的 int 列表；空/碎片自动滤除。</summary>
+        /// <summary>解析角色声明的效果依赖列表，非法 ID 作为配置错误拒绝。</summary>
+        /// <param name="raw">逗号分隔的效果 ID 列。</param>
+        /// <returns>效果 ID 数组；空配置返回空数组。</returns>
         private static int[] ParseIdList(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return Array.Empty<int>();
@@ -131,10 +113,20 @@ namespace Framework.Gameplay.Unit
             foreach (string part in parts)
             {
                 string token = part.Trim();
-                if (token.Length > 0 && int.TryParse(token, out int id)) ids.Add(id);
+                if (!int.TryParse(token, out int id) || id <= 0)
+                    throw new FormatException($"角色效果依赖含非法 ID：'{token}'。");
+                ids.Add(id);
             }
             return ids.ToArray();
         }
+
+        // 最终伤害规则使用的攻击属性 ID。
+        [Key("attackAttribute")]
+        public string AttackAttribute;
+
+        // 最终伤害规则使用的护甲属性 ID。
+        [Key("armorAttribute")]
+        public string ArmorAttribute;
 
         /// <summary>表行主键。</summary>
         [IgnoreMember]

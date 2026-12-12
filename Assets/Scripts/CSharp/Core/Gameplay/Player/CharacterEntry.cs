@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MessagePack;
+using Framework.Gameplay.Unit;
 
 namespace Framework.Gameplay.Player
 {
@@ -16,7 +17,7 @@ namespace Framework.Gameplay.Player
         [Key(0)]
         public string unitId;
 
-        // 角色等级，下限 1；上限由养成层按 CharacterLevelTable 控制，仓库只做下限防御
+        // 角色等级，固定范围 1 至 80；突破阶段的当前可升上限由养成层控制。
         [Key(1)]
         public int level = 1;
 
@@ -24,7 +25,7 @@ namespace Framework.Gameplay.Player
         [Key(2)]
         public int exp;
 
-        // 突破阶段：0 = 未突破（等级上限为初始值），1~N 对应 BreakthroughTable 行
+        // 突破阶段：0 = 未突破（等级上限为初始值），1~N 对应突破表的 capN/costN/bonusN 列
         [Key(3)]
         public int breakStage;
 
@@ -40,7 +41,7 @@ namespace Framework.Gameplay.Player
         [Key(6)]
         public int skillLevelQ = 1;
 
-        // 已解锁节点 ID 列表（天赋 + 属性加成，对应 UnlockNodeTable 主键），解锁即永久
+        // 已解锁节点 ID 列表（旧 UnlockNode 体系；2026-11-08 起天赋=技能、突破加成按阶推导，本字段仅保留存档兼容）
         [Key(7)]
         public List<int> unlockedNodes = new();
 
@@ -53,9 +54,13 @@ namespace Framework.Gameplay.Player
         [Key(9)]
         public int weaponExp;
 
-        // 天赋技能等级，下限 1
-        // 注意：旧档反序列化缺失键时为 0，仓库加载校验会兜底为 1
+        // 天赋技能等级：0 = 未解锁，1 = 已解锁（maxLevel=1，0→1 即解锁）
+        // 注意：2026-11-08 起默认 0；旧档缺失键按 0（未解锁）处理
         [Key(10)]
-        public int skillLevelTalent = 1;
+        public int skillLevelTalent = 0;
+
+        // 当前等级基础属性快照；不包含武器、饰品、突破与战斗效果，旧档缺失时按需重建。
+        [Key(11)]
+        public CharacterBaseStatsRow baseStats;
     }
 }

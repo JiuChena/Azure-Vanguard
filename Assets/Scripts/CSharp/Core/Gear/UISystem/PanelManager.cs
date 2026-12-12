@@ -7,7 +7,7 @@ using UnityEngine.Events;
 namespace Core.Gear
 {
     /// <summary>
-    /// 集中管理面板生命周期与 Canvas 分层挂点，负责打开、关闭、查询面板。
+    /// 集中管理面板生命周期与 Canvas 排序。
     /// </summary>
     public class PanelManager
     {
@@ -18,28 +18,21 @@ namespace Core.Gear
 
         // 已打开面板注册表：面板名 → 面板实例；用于去重与查询。
         private readonly Dictionary<string, PanelBase> panelsDic = new Dictionary<string, PanelBase>();
-        // 面板关闭栈：按打开顺序压入，ESC 时弹出栈顶面板。
-        private readonly Stack<PanelBase> panelStack = new Stack<PanelBase>();
         // 共享 Canvas 的异步加载任务，首次打开面板时等待完成。
         private readonly Task<ResourceLease<GameObject>> canvasLoadTask;
+        private int pendingPanelOpens;
 
-        // 共享 Canvas 根 Transform，加载完成后缓存。
-        public Transform RectTrans_Canvas;
+        /// <summary>是否仍有面板打开请求正在执行。</summary>
+        public bool HasPendingPanelOpens => pendingPanelOpens > 0;
+
+        // 共享根 Canvas 负责渲染相机和屏幕适配。
         private Canvas canvas;
-        // 各 UI 层级的挂点 Transform：底层。
-        private Transform bot;
-        // 各 UI 层级的挂点 Transform：中层。
-        private Transform mid;
-        // 各 UI 层级的挂点 Transform：顶层。
-        private Transform top;
-        // 各 UI 层级的挂点 Transform：系统层。
-        private Transform system;
 
         public PanelManager()
         {
-            // 预加载共享 Canvas 资源，并监听每帧输入以处理 ESC 关闭。
+            // 预加载共享 Canvas 资源，并监听每帧输入以处理 ESC 回退。
             canvasLoadTask = AddressableManager.Instance.AcquirePersistentAssetAsync<GameObject>(CorePathDependencies.Addressable_UISystem_Canvas);
-            PublicMono.Instance.AddListener(CloseTopPanel);
+            PublicMono.Instance.AddListener(HandleEscape);
         }
 
         /// <summary>
@@ -47,22 +40,27 @@ namespace Core.Gear
         /// </summary>
         /// <typeparam name="T">面板脚本类型。</typeparam>
         /// <param name="panelName">面板资源名与注册名。</param>
-        /// <param name="layer">面板挂载的 UI 层级。</param>
+        /// <param name="layer">面板的 UI 大层级。</param>
+        /// <param name="index">大层级内的排序偏移，范围为 0–999。</param>
         /// <param name="callback">面板打开完成后的回调。</param>
-        public async void OpenPanel<T>(string panelName, UILayer layer, UnityAction<T> callback = null) where T : PanelBase
+        /// <param name="rebackPanel">要返回的已打开面板；传入空值时使用默认目标。</param>
+        public async void OpenPanel<T>(string panelName, UILayer layer, int index, UnityAction<T> callback = null,
+            PanelBase rebackPanel = null) where T : PanelBase
         {
             ResourceScope panelScope = null;
+            GameObject obj = null;
+            bool registered = false;
             try
             {
-                // 校验面板是否存在实例，避免重复打开。
+                // 校验排序范围及面板注册状态，防止索引跨越大层级。
+                int sortingOrder = GetSortingOrder(layer, index);
                 if (panelsDic.ContainsKey(panelName)) return;
 
                 // 为字典加入面板实例并校验 CanvasRoot 是否加载完毕。
                 panelsDic.Add(panelName, null);
+                registered = true;
+                pendingPanelOpens++;
                 await EnsureCanvasLoaded();
-
-                // 获取面板挂点层级。
-                Transform layerRoot = GetLayerRoot(layer);
 
                 // 创建资源作用域，面板资源随作用域统一释放。
                 panelScope = new ResourceScope($"Panel:{panelName}");
@@ -70,16 +68,23 @@ namespace Core.Gear
                 // 加载面板资源。
                 ResourceLease<GameObject> panelLease = await AddressableManager.Instance.AcquireAssetAsync<GameObject>(panelName, panelScope);
 
-                // 实例化面板，挂载对应 UILayer 下，规范实例命名。
-                GameObject obj = GameObject.Instantiate(panelLease.Asset, layerRoot);
+                // 直接挂到共享 Canvas，使用面板自己的根 Canvas 排序。
+                obj = GameObject.Instantiate(panelLease.Asset, canvas.transform);
                 obj.name = panelName;
+                Canvas panelCanvas = obj.GetComponent<Canvas>();
+                if (panelCanvas == null) throw new InvalidOperationException($"{panelName} requires a root Canvas.");
+                panelCanvas.worldCamera = canvas.worldCamera;
+                panelCanvas.sortingLayerID = canvas.sortingLayerID;
+                panelCanvas.overrideSorting = true;
+                panelCanvas.sortingOrder = sortingOrder;
 
-                // 获取面板脚本，注入作用域，注册面板名；非常驻面板压入关闭栈（常驻面板不入栈）。
+                // 注入面板作用域和导航目标，再注册面板实例。
                 T panelScript = obj.GetComponent<T>();
+                panelScript.PanelCanvas = panelCanvas;
                 panelScript.ResourceScope = panelScope;
                 panelScript.PanelName = panelName;
+                panelScript.RebackPanel = rebackPanel;
                 panelsDic[panelName] = panelScript;
-                if (!panelScript.ResidentPanel) panelStack.Push(panelScript);
 
                 panelScript.DisplayPanel();
                 callback?.Invoke(panelScript);
@@ -88,8 +93,13 @@ namespace Core.Gear
             {
                 // 打开失败时回滚注册并释放资源作用域。
                 Debug.LogException(exception);
-                panelsDic.Remove(panelName);
+                if (registered) panelsDic.Remove(panelName);
+                if (obj != null) GameObject.Destroy(obj);
                 panelScope?.Dispose();
+            }
+            finally
+            {
+                if (registered) pendingPanelOpens--;
             }
         }
         
@@ -110,13 +120,11 @@ namespace Core.Gear
         /// </summary>
         public void ClosePanel(PanelBase panel, UnityAction callback = null)
         {
-            // 校验面板实例确实在字典注册中，避免关闭非管理器打开的面板。
-            if (panel != null && !string.IsNullOrEmpty(panel.PanelName)
-                && panelsDic.TryGetValue(panel.PanelName, out PanelBase registered)
-                && registered == panel)
+            if (IsOpen(panel))
             {
-                // 从注册表和关闭栈移除，并播退出动画。
+                // 从注册表移除后再播退出动画。
                 panelsDic.Remove(panel.PanelName);
+                panel.RebackPanel = null;
                 panel.HidePanel();
 
                 // 面板资源释放与销毁：先销毁 GameObject 再释放资源作用域。
@@ -136,17 +144,45 @@ namespace Core.Gear
         }
 
         /// <summary>
-        /// 清空关闭栈中的所有面板：按打开序逆序逐个走标准关闭流程（退出动画+延迟销毁+资源释放）。
-        /// 常驻面板不入栈故天然豁免；已在关闭中的面板（不在注册表）自动跳过。用于进战斗等
-        /// 需要整体清空 UI 的流程点；全清后栈为空，后续 ESC 轮询无栈可弹。
+        /// 关闭当前已打开的非常驻面板，不触发回退。
         /// </summary>
         public void CloseAllPanels()
         {
-            while (panelStack.Count > 0)
+            var openPanels = new List<PanelBase>(panelsDic.Values);
+            foreach (PanelBase panel in openPanels)
             {
-                PanelBase panel = panelStack.Pop();
-                if (panel != null) ClosePanel(panel);
+                if (panel != null && !panel.ResidentPanel) ClosePanel(panel);
             }
+        }
+
+        /// <summary>检查该面板实例是否仍在注册表中，正在关闭的实例不算已打开。</summary>
+        internal bool IsOpen(PanelBase panel)
+        {
+            return panel != null && !string.IsNullOrEmpty(panel.PanelName)
+                && panelsDic.TryGetValue(panel.PanelName, out PanelBase registered) && registered == panel;
+        }
+
+        /// <summary>从当前面板返回，不重新加载目标面板。</summary>
+        internal void Reback(PanelBase source)
+        {
+            if (!IsOpen(source)) return;
+
+            PanelBase target = source.RebackPanel;
+            if (!IsOpen(target))
+            {
+                target = null;
+                foreach (PanelBase panel in panelsDic.Values)
+                {
+                    if (panel == null || !panel.IsDefaultRebackPanel) continue;
+
+                    target = panel;
+                    break;
+                }
+            }
+            if (target == null || target == source) return;
+
+            if (!target.gameObject.activeSelf) target.gameObject.SetActive(true);
+            ClosePanel(source);
         }
 
         /// <summary>
@@ -166,82 +202,71 @@ namespace Core.Gear
         }
 
         /// <summary>
-        /// 激活指定 UI 层级挂点。
+        /// 计算大层级基值与层内索引之和。
         /// </summary>
-        /// <param name="layer">需要显示的 UI 层级。</param>
-        public void DisplayLayer(UILayer layer)
+        internal static int GetSortingOrder(UILayer layer, int index)
         {
-            Transform layerRoot = GetLayerRoot(layer);
-            if (layerRoot != null) layerRoot.gameObject.SetActive(true);
+            if (layer != UILayer.Bot && layer != UILayer.Mid && layer != UILayer.Top && layer != UILayer.System)
+            {
+                throw new ArgumentOutOfRangeException(nameof(layer), layer, "Unknown UI layer.");
+            }
+            if (index < 0 || index >= 1000)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), index, "UI layer index must be 0–999.");
+            }
+            return (int)layer + index;
         }
 
         /// <summary>
-        /// 隐藏指定 UI 层级挂点。
-        /// </summary>
-        /// <param name="layer">需要隐藏的 UI 层级。</param>
-        public void HideLayer(UILayer layer)
-        {
-            Transform layerRoot = GetLayerRoot(layer);
-            if (layerRoot != null) layerRoot.gameObject.SetActive(false);
-        }
-
-        /// <summary>
-        /// 确保共享 Canvas 已实例化并缓存各层级挂点；仅首次打开时执行加载。
+        /// 确保共享 Canvas 已实例化；仅首次打开时执行加载。
         /// </summary>
         private async Task EnsureCanvasLoaded()
         {
             // 已加载则直接返回。
-            if (RectTrans_Canvas != null) return;
+            if (canvas != null) return;
 
             // 等待 Canvas 资源异步加载完成。
             ResourceLease<GameObject> canvasLease = await canvasLoadTask;
-            if (RectTrans_Canvas != null) return;
+            if (canvas != null) return;
 
             // 加载失败时抛出异常由调用方捕获。
             if (canvasLease == null || canvasLease.Asset == null) throw new Exception("Canvas load failed.");
 
             // 实例化 Canvas 并设为不随场景销毁。
             GameObject obj = GameObject.Instantiate(canvasLease.Asset);
-            RectTrans_Canvas = obj.transform;
+            canvas = obj.GetComponent<Canvas>();
+            canvas.worldCamera = CameraManager.Instance.Get(CameraType.UI);
             GameObject.DontDestroyOnLoad(obj);
-
-            // 缓存各 UI 层级挂点，供打开面板时定位父节点。
-            bot = RectTrans_Canvas.Find(CorePathDependencies.UISystem_Canvas_LayerBot);
-            mid = RectTrans_Canvas.Find(CorePathDependencies.UISystem_Canvas_LayerMid);
-            top = RectTrans_Canvas.Find(CorePathDependencies.UISystem_Canvas_LayerTop);
-            system = RectTrans_Canvas.Find(CorePathDependencies.UISystem_Canvas_LayerSystem);
-            
-            canvas = RectTrans_Canvas.GetComponent<Canvas>();
-            if(canvas != null) canvas.worldCamera = CameraManager.Instance.Get(CameraType.UI);
         }
 
         /// <summary>
-        /// 按 UI 层级返回对应的挂点 Transform。
+        /// 将 ESC 按键交给最前方可接收该按键的活动面板。
         /// </summary>
-        /// <param name="layer">需要查询的 UI 层级。</param>
-        /// <returns>对应层级挂点；未匹配时回退到系统层。</returns>
-        private Transform GetLayerRoot(UILayer layer)
-        {
-            switch (layer)
-            {
-                case UILayer.Bot: return bot;
-                case UILayer.Mid: return mid;
-                case UILayer.Top: return top;
-                case UILayer.System:
-                default: return system;
-            }
-        }
-
-        /// <summary>
-        /// 每帧轮询 ESC 键，弹出关闭栈顶部的存活面板并触发其 ESC 逻辑。
-        /// </summary>
-        private void CloseTopPanel()
+        private void HandleEscape()
         {
             if (!Input.GetKeyDown(KeyCode.Escape)) return;
 
-            // 轮询弹出已销毁（关闭后置空）的面板实例，直到栈顶是存活面板。
-            while (panelStack.Count > 0 && panelStack.Peek() == null) panelStack.Pop();
-            if (panelStack.Count > 0) panelStack.Peek().OnEscapePressed();   // 面板自身的 ESC 逻辑，默认关闭自己
+            PanelBase panel = FindEscapeTarget();
+            if (panel != null) panel.Reback();
+        }
+
+        /// <summary>按 Canvas 排序查找最前方可接收 ESC 的活动面板。</summary>
+        private PanelBase FindEscapeTarget()
+        {
+            PanelBase target = null;
+            foreach (PanelBase panel in panelsDic.Values)
+            {
+                if (panel == null || !panel.isActiveAndEnabled || !panel.ReceivesEscape
+                    || !panel.PanelCanvas.isActiveAndEnabled) continue;
+
+                if (target == null || panel.PanelCanvas.sortingOrder > target.PanelCanvas.sortingOrder
+                    || (panel.PanelCanvas.sortingOrder == target.PanelCanvas.sortingOrder
+                        && panel.PanelCanvas.renderOrder > target.PanelCanvas.renderOrder))
+                {
+                    target = panel;
+                }
+            }
+            return target;
         }
     }
 }

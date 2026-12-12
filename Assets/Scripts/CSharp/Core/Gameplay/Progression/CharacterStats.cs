@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Framework.Gameplay.Abilities.Stat;
 using Framework.Gameplay.Unit;
 using UnityEngine;
@@ -105,17 +106,15 @@ namespace Framework.Gameplay.Progression
 
     /// <summary>
     /// 角色属性计算器：纯函数结算，依赖全部经参数注入（不碰任何单例，可独立测试）。
-    /// 公式：最终 = 向下取整((基础 × 等级系数 + 武器白值 + 装备平面词条) × (1 + Σ同键百分比加成))，星级乘区 v1 恒为 1；
-    /// 武器白值与装备平面词条在等级系数之后、百分比乘区之前并入基数（原神式口径）；
-    /// 暴击/充能效率/伤害加成/治疗加成走加法区（基础常量 + Σ同键加成，武器主属性/bonus 节点/装备百分比词条同区）。
-    /// 属性加成只认本角色 bonusIds 列出的 bonus 节点；武器贡献与装备贡献不在此列，直接计入。
+    /// 公式：最终 = 向下取整((本级基础快照 + 武器白值 + 装备平面词条) × (1 + Σ同键百分比加成))；
+    /// 比率属性从本级快照读取，突破、武器和装备加成继续交给 GAS 属性处理器。
     /// 结算拆三段（2026-10-20 stat 能力接入）：白值合成 <see cref="BuildWhiteBase"/>、加成收集
     /// <see cref="CollectBonusModifiers"/>（产出 StatModifier 条目）、组合 <see cref="ComputeStats"/>——
     /// 公式走 StatMath 单一真源，stat 链与本类结果必须逐值一致；老 <see cref="Calculate"/> 组合三段保持行为不变。
     /// </summary>
     public static class CharacterStatsCalculator
     {
-        // 属性加成 effectKey 约定值（UnlockNodeTable.effectKey 列，type = bonus 时）
+        // 属性加成键约定值（武器/饰品词条与旧 UnlockNode 词表共用）
         private const string EffectKeyHpPct = "hp_pct";
         private const string EffectKeyAtkPct = "atk_pct";
         private const string EffectKeyDefPct = "def_pct";
@@ -125,47 +124,33 @@ namespace Framework.Gameplay.Progression
         private const string EffectKeyDmgBonus = "dmg_bonus";
         private const string EffectKeyHealBonus = "heal_bonus";
 
-        // 暴击率基础值：表无基础暴击列，暂定代码常量（可调）
-        private const float BaseCritRate = 0.05f;
-
-        // 暴击伤害基础加成：暴击时额外 +50% 伤害
-        private const float BaseCritDmg = 0.5f;
-
-        // 充能效率基础值：100%（本次回能 = 回能基数 × 充能效率；战斗框架接入后消费）
-        private const float BaseEnergyRecharge = 1f;
-
-        // 伤害加成基础值：0%（最终伤害 ×(1 + 伤害加成)；战斗框架接入后消费）
-        private const float BaseDamageBonus = 0f;
-
-        // 治疗加成基础值：0%（治疗量 ×(1 + 治疗加成)；战斗框架接入后消费）
-        private const float BaseHealBonus = 0f;
-
         /// <summary>
         /// 结算角色属性。
         /// </summary>
-        /// <param name="row">角色配置行（1 级白板值）。</param>
-        /// <param name="levelMult">等级成长系数（LevelTable.multiplier）。</param>
-        /// <param name="unlockedNodeIds">已解锁节点 id 集合。</param>
-        /// <param name="nodeLookup">节点查询：id → 行；未命中返回 null 并跳过该节点。</param>
+        /// <param name="row">角色当前等级的基础属性快照。</param>
         /// <param name="weapon">武器属性贡献（默认无武器）。</param>
         /// <param name="trinkets">装备属性贡献（默认无装备）。</param>
         /// <param name="star">星级；v1 恒传 1（星级乘区未启用，抽卡接入后扩展）。</param>
+        /// <param name="breakthroughBonuses">突破各阶加成表达式（如 atk:4%；按阶展开、允许重复；null = 无）。</param>
         /// <returns>属性结算结果。</returns>
-        public static CharacterStats Calculate(CharacterRow row, float levelMult,
-            IReadOnlyCollection<int> unlockedNodeIds, Func<int, UnlockNodeRow> nodeLookup,
-            WeaponStatContribution weapon = default, TrinketStatContribution trinkets = default, int star = 1)
+        public static CharacterStats Calculate(CharacterBaseStatsRow row,
+            WeaponStatContribution weapon = default, TrinketStatContribution trinkets = default, int star = 1,
+            IReadOnlyList<string> breakthroughBonuses = null)
         {
             if (row == null) throw new ArgumentNullException(nameof(row));
             return ComputeStats(
-                BuildWhiteBase(row, levelMult, weapon, trinkets),
-                CollectBonusModifiers(row, unlockedNodeIds ?? Array.Empty<int>(), nodeLookup, weapon, trinkets));
+                BuildWhiteBase(row, weapon, trinkets),
+                CollectBonusModifiers(weapon, trinkets, breakthroughBonuses));
         }
 
         /// <summary>
-        /// 白值合成出口（stat 能力 base 源）：角色基础 × 等级系数 + 武器白值 + 装备平面词条
-        /// （原神式口径：数字型贡献全部并入基数段），另带暴击/暴伤/充能/伤加/疗加的基础常量。
+        /// 白值合成出口：本级基础属性加武器白值及装备平面词条，比例基础值直接取成长快照。
         /// </summary>
-        public static Dictionary<StatType, float> BuildWhiteBase(CharacterRow row, float levelMult,
+        /// <param name="row">角色当前等级的基础属性快照。</param>
+        /// <param name="weapon">已结算的武器贡献。</param>
+        /// <param name="trinkets">已结算的饰品贡献。</param>
+        /// <returns>交给 GAS 属性系统的基础值字典。</returns>
+        public static Dictionary<StatType, float> BuildWhiteBase(CharacterBaseStatsRow row,
             WeaponStatContribution weapon, TrinketStatContribution trinkets)
         {
             if (row == null) throw new ArgumentNullException(nameof(row));
@@ -186,52 +171,51 @@ namespace Framework.Gameplay.Progression
                 }
             }
 
-            // 武器白值在等级系数之后并入基数（原神式口径）
+            // 武器白值与装备平面值直接并入本级基础值。
             bool hasWeapon = weapon.HasWeapon;
-            double hpBase = row.Hp * (double)levelMult + (hasWeapon && weapon.WhiteType == WeaponRow.BaseStatTypes.Hp ? weapon.WhiteValue : 0) + trinketHpFlat;
-            double atkBase = row.Atk * (double)levelMult + (hasWeapon && weapon.WhiteType == WeaponRow.BaseStatTypes.Atk ? weapon.WhiteValue : 0) + trinketAtkFlat;
-            double defBase = row.Def * (double)levelMult + (hasWeapon && weapon.WhiteType == WeaponRow.BaseStatTypes.Def ? weapon.WhiteValue : 0) + trinketDefFlat;
+            double hpBase = row.Hp + (hasWeapon && weapon.WhiteType == WeaponRow.BaseStatTypes.Hp ? weapon.WhiteValue : 0) + trinketHpFlat;
+            double atkBase = row.Atk + (hasWeapon && weapon.WhiteType == WeaponRow.BaseStatTypes.Atk ? weapon.WhiteValue : 0) + trinketAtkFlat;
+            double defBase = row.Def + (hasWeapon && weapon.WhiteType == WeaponRow.BaseStatTypes.Def ? weapon.WhiteValue : 0) + trinketDefFlat;
 
             return new Dictionary<StatType, float>
             {
                 [StatType.MaxHp] = (float)hpBase,
                 [StatType.Atk] = (float)atkBase,
                 [StatType.Def] = (float)defBase,
-                [StatType.CritRate] = BaseCritRate,
-                [StatType.CritDmg] = BaseCritDmg,
-                [StatType.EnergyRecharge] = BaseEnergyRecharge,
-                [StatType.DamageBonus] = BaseDamageBonus,
-                [StatType.HealBonus] = BaseHealBonus,
+                [StatType.CritRate] = row.CritRate,
+                [StatType.CritDmg] = row.CritDmg,
+                [StatType.EnergyRecharge] = row.EnergyRecharge,
+                [StatType.DamageBonus] = row.DamageBonus,
+                [StatType.HealBonus] = row.HealBonus,
             };
         }
 
         /// <summary>
-        /// 加成收集出口（stat 能力初始 modifier 源）：bonus 节点（本角色 bonusIds 归属过滤）、武器主属性、
-        /// 装备百分比词条依序产出条目（加法区求和与旧实现同序，保证逐值一致）；
-        /// 装备平面词条不在此列（并入白值段）。全部条目为 PercentAdd/Flat，Mul 区战斗内词条接入后启用。
+        /// 加成收集出口（stat 能力初始 modifier 源）：突破加成表达式（atk:4% 等）、武器主属性、
+        /// 装备百分比词条依序产出条目；装备平面词条不在此列（并入白值段）。
+        /// 全部条目为 PercentAdd/Flat，Mul 区战斗内词条接入后启用。
         /// </summary>
-        public static List<StatModifier> CollectBonusModifiers(CharacterRow row, IReadOnlyCollection<int> unlockedNodeIds,
-            Func<int, UnlockNodeRow> nodeLookup, WeaponStatContribution weapon, TrinketStatContribution trinkets)
+        public static List<StatModifier> CollectBonusModifiers(WeaponStatContribution weapon,
+            TrinketStatContribution trinkets, IReadOnlyList<string> breakthroughBonuses = null)
         {
-            if (row == null) throw new ArgumentNullException(nameof(row));
             var modifiers = new List<StatModifier>();
 
-            // bonus 节点：属性加成只认本角色 bonusIds 列出的节点（外来节点与 talent 节点不计入）
-            int[] ownedBonusIds = row.BonusIdList;
-            foreach (int nodeId in unlockedNodeIds ?? (IReadOnlyCollection<int>)Array.Empty<int>())
+            // 突破加成：表达式直接解析；同一表达式出现几次加几次
+            if (breakthroughBonuses != null)
             {
-                if (Array.IndexOf(ownedBonusIds, nodeId) < 0) continue;
-                UnlockNodeRow node = nodeLookup?.Invoke(nodeId);
-                if (node == null || node.Type != UnlockNodeRow.NodeTypes.Bonus) continue;
-                if (!MapEffectKey(node.EffectKey, out StatType type, out StatModifier.ModifierType kind))
+                for (int i = 0; i < breakthroughBonuses.Count; i++)
                 {
-                    Debug.LogWarning($"未知属性加成键 '{node.EffectKey}'（来源节点 {nodeId}），已跳过");
-                    continue;
+                    if (!TryParseBonusSpec(breakthroughBonuses[i], out StatType type,
+                            out StatModifier.ModifierType kind, out float value))
+                    {
+                        Debug.LogWarning($"未知突破加成表达式 '{breakthroughBonuses[i]}'，已跳过");
+                        continue;
+                    }
+                    modifiers.Add(new StatModifier($"breakthrough_{i}", type, kind, value));
                 }
-                modifiers.Add(new StatModifier($"node_{nodeId}", type, kind, node.EffectValue));
             }
 
-            // 武器主属性：与 bonus 节点同键表、同加法区，不受 bonusIds 归属过滤
+            // 武器主属性：同键表、同加法区
             string[] weaponBonusKeys = weapon.BonusKeys ?? Array.Empty<string>();
             float[] weaponBonusValues = weapon.BonusValues ?? Array.Empty<float>();
             for (int i = 0; i < weaponBonusKeys.Length && i < weaponBonusValues.Length; i++)
@@ -244,8 +228,7 @@ namespace Framework.Gameplay.Progression
                 modifiers.Add(new StatModifier("weapon_main", type, kind, weaponBonusValues[i]));
             }
 
-            // 装备词条按键路由：平面键（atk/hp/def）并入白值段不在此列，百分比键走加法区；
-            // 均不受 bonusIds 归属过滤
+            // 装备平面键并入白值段；比例键直接进入对应加成区。
             string[] trinketKeys = trinkets.Keys ?? Array.Empty<string>();
             float[] trinketValues = trinkets.Values ?? Array.Empty<float>();
             for (int i = 0; i < trinketKeys.Length && i < trinketValues.Length; i++)
@@ -278,9 +261,37 @@ namespace Framework.Gameplay.Progression
                 (float)StatMath.Evaluate(whiteBase[StatType.HealBonus], modifiers, StatType.HealBonus));
         }
 
+        /// <summary>解析突破加成表达式（key:value[%]；% = 百分比转小数）。</summary>
+        /// <param name="spec">表达式，如 atk:4%、hp:5%、crit:5%。</param>
+        /// <param name="type">目标属性。</param>
+        /// <param name="kind">加成类型（PercentAdd/Flat）。</param>
+        /// <param name="value">解析后的数值。</param>
+        /// <returns>合法返回 true；格式/键非法返回 false。</returns>
+        private static bool TryParseBonusSpec(string spec, out StatType type,
+            out StatModifier.ModifierType kind, out float value)
+        {
+            type = default;
+            kind = default;
+            value = 0f;
+            if (string.IsNullOrWhiteSpace(spec)) return false;
+
+            int colon = spec.IndexOf(':');
+            if (colon <= 0 || colon >= spec.Length - 1) return false;
+
+            string key = spec.Substring(0, colon).Trim().ToLowerInvariant();
+            string raw = spec.Substring(colon + 1).Trim();
+            bool percent = raw.EndsWith("%");
+            if (percent) raw = raw.Substring(0, raw.Length - 1).Trim();
+            if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)) return false;
+            if (!MapEffectKey(key, out type, out kind)) return false;
+
+            value = percent ? parsed / 100f : parsed;
+            return true;
+        }
+
         /// <summary>
         /// 养成加成键 → 属性条目映射：hp/atk/def 百分比走 PercentAdd 乘区；暴击/暴伤/充能/伤加/疗加
-        /// 走 Flat 加法区（基础常量同区直加，非乘区——与旧口径逐值一致）。未知键返回 false 由调用方跳过。
+        /// 走 Flat 加法区，与成长快照的基础值相加。未知键返回 false 由调用方跳过。
         /// </summary>
         private static bool MapEffectKey(string effectKey, out StatType type, out StatModifier.ModifierType kind)
         {
@@ -294,6 +305,15 @@ namespace Framework.Gameplay.Progression
                 case EffectKeyEnergyRecharge: type = StatType.EnergyRecharge; kind = StatModifier.ModifierType.Flat; return true;
                 case EffectKeyDmgBonus: type = StatType.DamageBonus; kind = StatModifier.ModifierType.Flat; return true;
                 case EffectKeyHealBonus: type = StatType.HealBonus; kind = StatModifier.ModifierType.Flat; return true;
+                // 突破表短键：atk/hp/def = 百分比；crit/critdmg/energy/dmg/heal = 加法区
+                case "atk": type = StatType.Atk; kind = StatModifier.ModifierType.PercentAdd; return true;
+                case "hp": type = StatType.MaxHp; kind = StatModifier.ModifierType.PercentAdd; return true;
+                case "def": type = StatType.Def; kind = StatModifier.ModifierType.PercentAdd; return true;
+                case "crit": type = StatType.CritRate; kind = StatModifier.ModifierType.Flat; return true;
+                case "critdmg": type = StatType.CritDmg; kind = StatModifier.ModifierType.Flat; return true;
+                case "energy": type = StatType.EnergyRecharge; kind = StatModifier.ModifierType.Flat; return true;
+                case "dmg": type = StatType.DamageBonus; kind = StatModifier.ModifierType.Flat; return true;
+                case "heal": type = StatType.HealBonus; kind = StatModifier.ModifierType.Flat; return true;
                 default:
                     type = default;
                     kind = default;

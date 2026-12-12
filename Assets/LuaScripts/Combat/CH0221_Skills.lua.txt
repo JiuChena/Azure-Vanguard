@@ -1,0 +1,19 @@
+local effects = CS.Framework.Gameplay.Battle.LuaEffectApi
+
+return {
+    skillBuff = function(self, ctx)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210200)
+    end,
+    skillHeal = function(self, ctx)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210204)
+    end,
+    exBuff = function(self, ctx)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210301)
+    end,
+    exHeal = function(self, ctx)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210303)
+    end,
+    offerTalent = function(self, ctx)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210400)
+    end,
+}

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Framework.Gameplay.Abilities.BetterHSM.Combat;
 using Framework.Gameplay.Battle;
 using UnityEngine;
+using Framework.Gameplay.Abilities.Stat;
 using UnityEngine.AI;
 
 namespace Framework.Gameplay.Abilities
@@ -82,7 +83,7 @@ namespace Framework.Gameplay.Abilities
                         }
                     }
                     owner.position = Vector3.MoveTowards(owner.position, _unit.MoveDestination,
-                        _unit.Stats.MoveSpeed * deltaTime);
+                        Mathf.Max(0f, _unit.GetStat(StatType.MoveSpeed)) * deltaTime);
                     _unit.Position = owner.position;
                 }
                 else
@@ -102,6 +103,7 @@ namespace Framework.Gameplay.Abilities
             }
 
             if (_agent == null) return;
+            _agent.speed = Mathf.Max(0f, _unit.GetStat(StatType.MoveSpeed));
 
             if (ShouldMove())
             {

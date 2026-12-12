@@ -22,6 +22,9 @@ public class CharacterListPanel : PanelBase
     //角色列表页分区：滚动内容区/排序下拉框
     [SerializeField] private CHListView chListView;
 
+    [SerializeField, Tooltip("排序下拉框切换选项时播放的音效。")]
+    private AudioClip sortChangeClip;
+
     [Header("数据")]
     //列表项预制体：实例化到 chListView.scrollContent 下
     [SerializeField] private GameObject itemPrefab;
@@ -41,7 +44,7 @@ public class CharacterListPanel : PanelBase
     protected override void EventInit()
     {
         //返回按钮为本面板语义，手动注册返回回调（货币刷新/默认按钮由 GearBar 自管理，面板零接线）
-        if (gearBar != null) gearBar.RegisterGoBack(CloseSelf);
+        if (gearBar != null) gearBar.RegisterReback(Reback);
 
         //排序下拉框：选项运行时填充（预制体只留默认占位项），变更即重刷列表
         if (chListView != null && chListView.sortType != null)
@@ -51,6 +54,7 @@ public class CharacterListPanel : PanelBase
             chListView.sortType.SetValueWithoutNotify(0);
             chListView.sortType.onValueChanged.AddListener(mode =>
             {
+                if (sortChangeClip != null) AudioManager.Instance.AudioPlay(sortChangeClip, Core.Gear.AudioType.Sound, null);
                 sortMode = mode;
                 RefreshList();
             });
@@ -159,7 +163,8 @@ public class CharacterListPanel : PanelBase
     {
         CultivatePanel panel = PanelManager.Instance.GetPanel<CultivatePanel>(UIPath.CULTIVATEPANEL);
         if (panel != null) panel.Bind(unitId);
-        else PanelManager.Instance.OpenPanel<CultivatePanel>(UIPath.CULTIVATEPANEL, UILayer.Top, p => p.Bind(unitId));
+        else PanelManager.Instance.OpenPanel<CultivatePanel>(UIPath.CULTIVATEPANEL, UILayer.Top, 4,
+            p => p.Bind(unitId), rebackPanel: this);
     }
 
     /// <summary>
@@ -225,12 +230,6 @@ public class CharacterListPanel : PanelBase
         {
             Debug.LogException(e);
         }
-    }
-
-    /// <summary>返回主城：关闭本面板。</summary>
-    private void CloseSelf()
-    {
-        PanelManager.Instance.ClosePanel(this);
     }
 
     #endregion

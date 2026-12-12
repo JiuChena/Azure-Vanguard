@@ -1,0 +1,7 @@
+local bullet = CS.Framework.Gameplay.Battle.SimpleBullet
+
+return {
+    fire = function(self, ctx)
+        bullet.FireNormalAttack(ctx.owner, ctx.ownerContext, ctx.position, ctx.rotation, ctx.scale)
+    end,
+}

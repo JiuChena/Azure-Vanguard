@@ -9,13 +9,13 @@ using UnityEngine.UI;
 /// 通用状态栏 View（MVC 的 V）：货币文本/加号/设置/回主页的引用集合 + 自管理更新逻辑。
 /// 复用组件约定：挂上即工作——货币文本随 BagUpdated 自动刷新（体力为占位），默认按钮行为自带，宿主面板零接线；
 /// 信用点/星光石加号为调试期添加模式（单次添加数量 Inspector 可配），体力加号与获取途径跳转仍为 TODO；
-/// 返回按钮回调各面板语义不同，由面板调用 <see cref="RegisterGoBack"/> 手动注册。
+/// 返回按钮回调各面板语义不同，由面板调用 <see cref="RegisterReback"/> 手动注册。
 /// 面板标题（PanelName）在编辑模式下定死，任何面板运行时一律不改写（2026-10-07 拍板）。
 /// </summary>
 public class GearBar : MonoBehaviour
 {
     [Header("返回")]
-    //返回上一级按钮：回调由各面板通过 RegisterGoBack 手动注册
+    //返回上一级按钮：回调由各面板通过 RegisterReback 手动注册
     public Button goBackButton;
     //面板标题（节点 PanelName；历史命名 goBackHintText，两预制体已接线故字段名保留）：
     //文本由编辑模式定死，运行时一律不改写（2026-10-07 拍板）——字段仅作引用持有
@@ -82,14 +82,14 @@ public class GearBar : MonoBehaviour
     /// 手动注册返回按钮回调；重复调用会覆盖先前注册的回调。
     /// 面板标题（goBackHintText → PanelName）不在此设置——编辑模式下定死，运行时不改写。
     /// </summary>
-    /// <param name="goBackAction">返回回调，如关闭当前面板回到上级界面。</param>
-    public void RegisterGoBack(UnityAction goBackAction)
+    /// <param name="rebackAction">点击返回按钮时调用的面板回退方法。</param>
+    public void RegisterReback(UnityAction rebackAction)
     {
         if (goBackButton == null) return;
 
         //RemoveAllListeners 只清运行时监听，Inspector 中配置的持久监听不受影响
         goBackButton.onClick.RemoveAllListeners();
-        goBackButton.onClick.AddListener(goBackAction);
+        goBackButton.onClick.AddListener(rebackAction);
     }
 
     /// <summary>

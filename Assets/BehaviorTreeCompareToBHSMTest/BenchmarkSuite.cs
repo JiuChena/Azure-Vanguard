@@ -549,14 +549,21 @@ namespace BehaviorTreeCompareToBHSMTest
         private readonly BetterHSM<BenchContext> _hsm;
         private readonly BState[] _states;
         private readonly bool _gated;
+        private readonly bool _registerUngatedProbe;
 
         /// <summary>构建一个 BHSM 实例。</summary>
         /// <param name="context">状态读取的决策上下文。</param>
         /// <param name="gated">是否启用中断脏门控（生产接法为启用）。</param>
-        public BhsBenchCase(BenchContext context, bool gated)
+        /// <param name="registerUngatedProbe">
+        /// 是否额外注册一个未门控的探针根状态。它永不上激活链、也不被任何边指向，
+        /// 只用于让整图不满足"全门控"，从而关闭全局脏快路径——即改造前的逐层循环路径。
+        /// 这是同进程 A/B 对照，避免跨轮机器漂移污染对比。
+        /// </param>
+        public BhsBenchCase(BenchContext context, bool gated, bool registerUngatedProbe = false)
         {
             Context = context;
             _gated = gated;
+            _registerUngatedProbe = registerUngatedProbe;
 
             BIdle idle = new BIdle();
             BMove move = new BMove();
@@ -570,6 +577,10 @@ namespace BehaviorTreeCompareToBHSMTest
             StateGraphBuilder<BenchContext> graph = _hsm.BeginBuild();
             graph.AddState(idle).AddState(move).AddState(attack)
                 .AddState(skill).AddState(talent).AddState(death);
+
+            // 对照探针：未门控、无入边、无出边的独立根状态，永远不参与激活链。
+            // 唯一作用是让 _allLayersGated 为 false，从而保留改造前的逐层循环。
+            if (registerUngatedProbe) graph.AddState(new BProbe());
 
             // Idle（最低优先级）：任一更高优先级条件成立即离开；无更低状态可去。
             graph.From(idle).To(death, context.Downed, 50);
@@ -619,7 +630,9 @@ namespace BehaviorTreeCompareToBHSMTest
         }
 
         /// <inheritdoc />
-        public override string Name => _gated ? "BHSM-门控" : "BHSM-无门控";
+        public override string Name => !_gated
+            ? "BHSM-无门控"
+            : _registerUngatedProbe ? "BHSM-门控(对照)" : "BHSM-门控";
 
         /// <inheritdoc />
         public override int ActiveStateId => ((BState)_hsm.CurrentState).StateId;
@@ -710,6 +723,8 @@ namespace BehaviorTreeCompareToBHSMTest
         private sealed class BSkill : BState { public BSkill() : base(3) { } }
         private sealed class BTalent : BState { public BTalent() : base(4) { } }
         private sealed class BDeath : BState { public BDeath() : base(5) { } }
+        // 对照探针：无入边、无出边、不参与激活链，仅用于关闭全局脏快路径。
+        private sealed class BProbe : BState { public BProbe() : base(-1) { } }
     }
 
     /// <summary>
@@ -887,10 +902,12 @@ namespace BehaviorTreeCompareToBHSMTest
 
         private static void RunScenario(List<Row> rows, string scenario, bool switching)
         {
-            string[] names = { "BHSM-门控", "BHSM-无门控", "行为树-反应式", "行为树-门控" };
+            string[] names = { "BHSM-门控", "BHSM-门控(对照)", "BHSM-无门控", "行为树-反应式", "行为树-门控" };
             Func<BenchContext, BenchCase>[] factories =
             {
                 context => new BhsBenchCase(context, true),
+                // 同进程对照：其余完全相同，仅因存在未门控探针而关闭全局脏快路径。
+                context => new BhsBenchCase(context, true, registerUngatedProbe: true),
                 context => new BhsBenchCase(context, false),
                 context => new BtBenchCase(context, false),
                 context => new BtBenchCase(context, true)
@@ -954,6 +971,7 @@ namespace BehaviorTreeCompareToBHSMTest
         private static void RunScaleScenario(List<Row> rows)
         {
             rows.Add(MeasureScale("BHSM-门控", true, isBehaviorTree: false));
+            rows.Add(MeasureScale("BHSM-门控(对照)", true, isBehaviorTree: false, ungatedProbe: true));
             rows.Add(MeasureScale("BHSM-无门控", false, isBehaviorTree: false));
             rows.Add(MeasureScale("行为树-反应式", false, isBehaviorTree: true));
             rows.Add(MeasureScale("行为树-门控", true, isBehaviorTree: true));
@@ -961,16 +979,18 @@ namespace BehaviorTreeCompareToBHSMTest
 
         // ---------------------------------------------------------------- 多实例测量
 
-        private static Row MeasureScale(string implementation, bool gated, bool isBehaviorTree)
+        private static Row MeasureScale(string implementation, bool gated, bool isBehaviorTree, bool ungatedProbe = false)
         {
-            return isBehaviorTree ? MeasureScaleBt(implementation, gated) : MeasureScaleBhs(implementation, gated);
+            return isBehaviorTree
+                ? MeasureScaleBt(implementation, gated)
+                : MeasureScaleBhs(implementation, gated, ungatedProbe);
         }
 
-        private static Row MeasureScaleBhs(string implementation, bool gated)
+        private static Row MeasureScaleBhs(string implementation, bool gated, bool ungatedProbe)
         {
             BhsBenchCase[] cases = new BhsBenchCase[ScaleInstances];
             for (int index = 0; index < ScaleInstances; index++)
-                cases[index] = new BhsBenchCase(new BenchContext(), gated);
+                cases[index] = new BhsBenchCase(new BenchContext(), gated, ungatedProbe);
 
             // 预热：整批跑一遍，触发全部 JIT。
             for (int frame = 0; frame < 200; frame++)
@@ -1130,9 +1150,19 @@ namespace BehaviorTreeCompareToBHSMTest
             {
                 string name = scenario == 0 ? "稳态(不切换)" : "每帧切换";
                 Row bhs = FindRow(rows, name, "BHSM-门控");
+                Row bhsControl = FindRow(rows, name, "BHSM-门控(对照)");
                 Row bt = FindRow(rows, name, "行为树-门控");
                 Row btReactive = FindRow(rows, name, "行为树-反应式");
                 if (bhs == null || bt == null || btReactive == null) continue;
+
+                // 同进程对照（关闭全局脏快路径）与现版本之差，即本次优化的净收益。
+                string controlText = "n/a";
+                if (bhsControl != null && bhs.Measurement.MedianNs > 0)
+                {
+                    double saved = bhsControl.Measurement.MedianNs - bhs.Measurement.MedianNs;
+                    double speedup = bhsControl.Measurement.MedianNs / bhs.Measurement.MedianNs;
+                    controlText = $"{bhsControl.Measurement.MedianNs:F2}ns，快路径省 {saved:F2}ns/{speedup:F2}x";
+                }
 
                 double ratio = bt.Measurement.MedianNs / bhs.Measurement.MedianNs;
                 double delta = bt.Measurement.MedianNs - bhs.Measurement.MedianNs;
@@ -1141,7 +1171,7 @@ namespace BehaviorTreeCompareToBHSMTest
                 double btMs = bt.Measurement.MedianNs * 100 / 1e6;
                 double reactiveMs = btReactive.Measurement.MedianNs * 100 / 1e6;
                 summary.AppendLine(
-                    $"[{name}] 门控BHSM {bhs.Measurement.MedianNs:F2}ns vs 门控BT {bt.Measurement.MedianNs:F2}ns " +
+                    $"[{name}] 门控BHSM {bhs.Measurement.MedianNs:F2}ns（对照 {controlText}）vs 门控BT {bt.Measurement.MedianNs:F2}ns " +
                     $"（BT/BHSM={ratio:F2}x，差 {delta:+0.00;-0.00}ns）；反应式BT {btReactive.Measurement.MedianNs:F2}ns；" +
                     $"100实例@60fps 每帧：BHSM {bhsMs:F3}ms / BT {btMs:F3}ms / 反应式BT {reactiveMs:F3}ms");
             }

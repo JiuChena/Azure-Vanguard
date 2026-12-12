@@ -1,4 +1,7 @@
+using BehaviorEditor;
+using Framework.Gameplay.Abilities;
 using UnityEngine;
+using UnityEngine.Scripting;
 
 namespace Framework.Gameplay.Battle
 {
@@ -7,6 +10,30 @@ namespace Framework.Gameplay.Battle
     /// </summary>
     public class SimpleBullet : CombatBullet
     {
+        /// <summary>供 Lua 时间事件按角色普攻配置从枪口发射单颗子弹。</summary>
+        /// <param name="owner">触发普攻的角色物体。</param>
+        /// <param name="ownerContext">发射者的能力上下文。</param>
+        /// <param name="position">枪口的世界位置。</param>
+        /// <param name="rotation">枪口的世界旋转。</param>
+        /// <param name="scale">事件指定的缩放，单位缩放时使用预制体尺寸。</param>
+        [Preserve]
+        public static void FireNormalAttack(GameObject owner, AbilityOwnerContext ownerContext,
+            Vector3 position, Quaternion rotation, Vector3 scale)
+        {
+            if (ownerContext == null
+                || !ownerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData behavior)
+                || !(behavior.UnitConfig is CharacterUnitConfig config)
+                || config.NormalAttackBulletPrefab == null)
+            {
+                Debug.LogError("普攻发射失败，角色配置缺少普攻子弹预制体。", owner);
+                return;
+            }
+
+            // 按枪口位姿直接出池，由已有子弹逻辑接管飞行和命中。
+            Spawn(config.NormalAttackBulletPrefab.gameObject, owner, ownerContext, position, rotation, scale,
+                config.NormalAttackHitEffectId);
+        }
+
         /// <summary>
         /// 命中处理：先生成层级匹配的命中特效再立即回收；不可穿透，同帧后续命中由基类在回收后终止派发。
         /// </summary>

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// </summary>
 public class EffectItemView : MonoBehaviour
 {
-    // buff 图标（Icon 下的 Image；SkillEffectRow.icon 按需加载，未登记保留默认图）
+    // buff 图标（Icon 下的 Image；EffectRow.icon 按需加载，未登记保留默认图）
     public Image buffIcon;
 
     // buff 名称（EffectName TMP）

@@ -1,0 +1,18 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+local modifier = CS.Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType
+local activation = CS.Framework.Gameplay.Battle.LuaEffectActivation
+return { activate = function(context) local target = context.Target if activation.Alive(target) then context:Apply(target) end end, create = function()
+    local state = {}
+    function state:initialize(instance)
+        self.instance = instance
+        self.value = api.Parameter(instance, "slowRatio")
+        self:stacksChanged(0)
+    end
+    function state:stacksChanged(previous)
+        api.ClearModifiers(self.instance)
+        api.AddModifier(self.instance, stat.MoveSpeed, modifier.PercentAdd, -self.value * api.Stacks(self.instance))
+    end
+    function state:dispose() self.instance = nil end
+    return state
+end }

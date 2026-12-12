@@ -36,8 +36,14 @@ namespace Framework.Gameplay.Battle
         // 当前波下标（0 基；>= Count 表示全部生成完）。
         private int groupIndex;
 
-        // 当前波内时钟（秒；切波归零）。
+        // 当前波内时钟（秒；切波归零；等待开启条件期间不推进）。
         private float waveClock;
+
+        // 当前波是否在等待开启条件（如 clear：上一波全清后才开始计时）。
+        private bool waitingForStart;
+
+        // 存活敌人查询（clear 条件用；未注入时 clear 按无条件处理）。
+        private Func<int> aliveEnemyCount;
 
         // 每行的时间点游标（与当前波 Rows 一一对应）。
         private int[] cursors = Array.Empty<int>();
@@ -76,13 +82,15 @@ namespace Framework.Gameplay.Battle
         /// <summary>装配波次数据与场景点位/路线；重复调用重置时钟与队列。</summary>
         /// <param name="waveGroups">按波序分组的数据；不允许为 null。</param>
         /// <param name="config">场景配置（出怪点/路线/创建间隔）；不允许为 null。</param>
-        public void Begin(IReadOnlyList<WaveGroup> waveGroups, CombatBattleConfig config)
+        /// <param name="aliveEnemyCount">存活敌人查询（clear 条件用）；null = 不支持 clear，按无条件处理。</param>
+        public void Begin(IReadOnlyList<WaveGroup> waveGroups, CombatBattleConfig config, Func<int> aliveEnemyCount = null)
         {
             if (waveGroups == null) throw new ArgumentNullException(nameof(waveGroups));
             if (config == null) throw new ArgumentNullException(nameof(config));
 
             groups = waveGroups;
             spawnInterval = config.SpawnInterval;
+            this.aliveEnemyCount = aliveEnemyCount;
             BuildBindings(config);
             ResetRuntimeState();
         }
@@ -92,6 +100,7 @@ namespace Framework.Gameplay.Battle
         {
             groups = null;
             spawnInterval = 0f;
+            aliveEnemyCount = null;
             pointMap.Clear();
             routeMap.Clear();
             ResetRuntimeState();
@@ -103,6 +112,14 @@ namespace Framework.Gameplay.Battle
         public void Tick(float dt, Action<string, int, Vector3, IReadOnlyList<Vector3>> spawnOne)
         {
             if (groups == null || groupIndex >= groups.Count) return;
+
+            // 0) 等待开启条件：条件未满足不推进波内时钟；满足后归零起算（timeNode 时刻从此刻开始）
+            if (waitingForStart)
+            {
+                if (!IsStartConditionMet(groups[groupIndex])) return;
+                waitingForStart = false;
+                BeginWave(groupIndex);
+            }
 
             WaveGroup group = groups[groupIndex];
             bool queueWasEmpty = pending.Count == 0;
@@ -147,13 +164,55 @@ namespace Framework.Gameplay.Battle
                 }
             }
 
-            // 3) 波完成判定：全部条目已触发且创建队列已排空 → 切下波（时钟归零）
+            // 3) 波完成判定：全部条目已触发且创建队列已排空 → 切下波；
+            //    下一波 startCondition 满足则立即起算，否则进入等待（时钟保持 0，不推进）
             if (allTriggered && pending.Count == 0)
             {
                 groupIndex++;
                 waveClock = 0f;
-                cursors = groupIndex < groups.Count ? new int[groups[groupIndex].Rows.Count] : Array.Empty<int>();
+                if (groupIndex >= groups.Count)
+                {
+                    cursors = Array.Empty<int>();
+                    return;
+                }
+
+                if (IsStartConditionMet(groups[groupIndex]))
+                {
+                    BeginWave(groupIndex);
+                }
+                else
+                {
+                    waitingForStart = true;
+                    cursors = Array.Empty<int>();
+                }
             }
+        }
+
+        // 开始指定波：波内时钟归零、逐行时间点游标归零。
+        private void BeginWave(int index)
+        {
+            waveClock = 0f;
+            cursors = new int[groups[index].Rows.Count];
+        }
+
+        // 波次开启条件：空 = 无条件；clear = 场上无存活敌人；未知条件报错一次并按无条件处理。
+        private bool IsStartConditionMet(WaveGroup group)
+        {
+            string condition = group.StartCondition?.Trim();
+            if (string.IsNullOrEmpty(condition)) return true;
+
+            if (string.Equals(condition, "clear", StringComparison.OrdinalIgnoreCase))
+            {
+                if (aliveEnemyCount == null)
+                {
+                    Debug.LogError($"[CombatWave] startCondition=clear 但未注入存活敌人查询（waveId={group.WaveId}），按无条件开启。");
+                    return true;
+                }
+                return aliveEnemyCount() <= 0;
+            }
+
+            Debug.LogError($"[CombatWave] 未知 startCondition：'{condition}'（waveId={group.WaveId}），按无条件开启。");
+            return true;
         }
 
         // 重建点位/路线映射：同 id 以首个为准（镜像原线性查找的 first-match 语义）。
@@ -188,6 +247,7 @@ namespace Framework.Gameplay.Battle
         {
             groupIndex = 0;
             waveClock = 0f;
+            waitingForStart = false;
             spawnTimer = 0f;
             pending.Clear();
             missingPoints.Clear();
@@ -204,7 +264,7 @@ namespace Framework.Gameplay.Battle
                 return point.position;
 
             if (missingPoints.Add(pointId))
-                Debug.LogError($"[CombatWave] 出怪点未绑定：pointId={pointId}（请检查 CombatSceneEntry.spawnPoints）");
+                Debug.LogError($"[CombatWave] Spawn point '{pointId}' is not bound in CombatSceneBindings.");
             return Vector3.zero;
         }
 
@@ -215,7 +275,7 @@ namespace Framework.Gameplay.Battle
             if (routeMap.TryGetValue(routeId, out IReadOnlyList<Vector3> route)) return route;
 
             if (missingRoutes.Add(routeId))
-                Debug.LogError($"[CombatWave] 路线未绑定：routeId={routeId}（请检查 CombatSceneEntry.routes）");
+                Debug.LogError($"[CombatWave] Route '{routeId}' is not bound in CombatSceneBindings.");
             return null;
         }
     }

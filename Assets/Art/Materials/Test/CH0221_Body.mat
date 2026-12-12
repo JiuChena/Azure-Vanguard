@@ -154,7 +154,7 @@ Material:
     - _DiffusePosterizeOffset: -0.27
     - _DiffusePosterizePower: 1
     - _DiffusePosterizeSteps: 3.19
-    - _DiffuseSmooth: 0
+    - _DiffuseSmooth: 0.2
     - _DiffuseSteps: 3
     - _DiffuseWrap: 0.5
     - _DstBlend: 0
@@ -162,6 +162,8 @@ Material:
     - _EmissionIntensity: 1
     - _EnvReflectionStrength: 0
     - _EnvironmentReflections: 1
+    - _GhostAlpha: 0.5
+    - _GhostOn: 0
     - _GlossMapScale: 1
     - _Glossiness: 1
     - _GlossyReflections: 1
@@ -179,6 +181,23 @@ Material:
     - _HairDirectionHighlightSoftness: 0.001
     - _HairDirectionHighlightTangentBlend: 0
     - _HairDirectionHighlightThreshold: -1
+    - _HairEyeBlendEnabled: 0
+    - _HairEyeBlendRole: 1
+    - _HairEyeBlendWeight: 0.5
+    - _HairEyeCharacterId: 0
+    - _HairEyeIsEye: 0
+    - _HairEyeIsHair: 0
+    - _HairEyeZTest: 4
+    - _HairEyeZWrite: 1
+    - _HairFaceAngleEnd: 80
+    - _HairFaceAngleStart: 30
+    - _HairFaceBlend: 0.5
+    - _HairFaceStencilRef: 0
+    - _HairFaceType: 0
+    - _HairFaceZWrite: 1
+    - _HairHighlightLightMode: 0
+    - _HairOutlineStencilComp: 8
+    - _HairOutlineStencilWriteMask: 0
     - _HairSpecBotArea: 0.3
     - _HairSpecBotMultiplier: 11
     - _HairSpecTopLeveler: 2
@@ -293,6 +312,11 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GlowTint: {r: 0, g: 0, b: 0, a: 1}
     - _HColor: {r: 1, g: 1, b: 1, a: 1}
+    - _HairEyeFacing: {r: 0, g: 0, b: 1, a: 0}
+    - _HairEyeOrigin: {r: 0, g: 0, b: 0, a: 0}
+    - _HairFaceForward: {r: 0, g: 0, b: 1, a: 0}
+    - _HairFaceHeadForward: {r: 0, g: 0, b: 0, a: 0}
+    - _HairHighlightLightPosition: {r: 0, g: 2, b: 2, a: 0}
     - _OutlineColor: {r: 0.2, g: 0.2, b: 0.2, a: 0}
     - _OutlineWidthParams: {r: 0, g: 20, b: 0.8, a: 1.2}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}

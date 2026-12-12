@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "tableName": "Wave_LV_0001",
+  "rows": [
+    {
+      "id": "WT0001",
+      "stageId": "LV_0001",
+      "waveId": "W0001",
+      "enemyCreatePointId": "P1",
+      "routeId": "R0001",
+      "timeNode": "5[EN_Solider_AR_0001@1:3]",
+      "startCondition": ""
+    },
+    {
+      "id": "WT0002",
+      "stageId": "LV_0001",
+      "waveId": "W0002",
+      "enemyCreatePointId": "P1",
+      "routeId": "R0001",
+      "timeNode": "10[EN_Solider_AR_0001@1:5]",
+      "startCondition": "clear"
+    }
+  ]
+}

@@ -145,7 +145,7 @@ public class CultivatePanel : PanelBase
     protected override void EventInit()
     {
         //返回按钮为本面板语义，手动注册返回回调（货币刷新/默认按钮由 GearBar 自管理，面板零接线）
-        if (gearBar != null) gearBar.RegisterGoBack(CloseSelf);
+        if (gearBar != null) gearBar.RegisterReback(Reback);
 
         //页签切换：互斥与页面激活由 Control 维护（预制体无 ToggleGroup）
         if (view != null && view.pageToggles != null)
@@ -1312,7 +1312,7 @@ public class CultivatePanel : PanelBase
 
     /// <summary>
     /// 绑定三槽的背包开关（槽内 Button 子节点）：点击打开装备背包换装。
-    /// 点击音效走该按钮已配置的持久化接线（InteractionAudioHelper.PlayAudio），运行时不重复接。
+    /// 点击反馈由该按钮的 ButtonExpand 接线处理，运行时不重复接。
     /// </summary>
     private void BindTrinketSlotOpeners()
     {
@@ -2372,9 +2372,4 @@ public class CultivatePanel : PanelBase
 
     #endregion
 
-    /// <summary>返回角色列表：关闭本面板。</summary>
-    private void CloseSelf()
-    {
-        PanelManager.Instance.ClosePanel(this);
-    }
 }

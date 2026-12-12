@@ -1,0 +1,36 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+local followUp = api.FollowUpKind()
+return { activate = function(context) context:Apply(context.Source) end, create = function()
+    local state = { recipients = {} }
+    function state:initialize(instance)
+        self.instance = instance
+        self.root = api.SameUnit(api.Target(instance), api.Source(instance))
+        self.chance = api.Parameter(instance, "triggerChance")
+        self.hpRatio = api.Parameter(instance, "hpRatio")
+        if self.root then
+            for index = 0, api.UnitCount(instance) - 1 do self:unitSpawned(api.UnitAt(instance, index)) end
+        end
+    end
+    function state:unitSpawned(unit)
+        if not self.root then return end
+        local source = api.Source(self.instance)
+        if api.SameUnit(unit, source) or not api.Alive(unit) or not api.Alive(source) or not api.SameCamp(unit, source) then return end
+        local child = api.RegisterOn(self.instance, unit)
+        if api.OwnedChild(self.instance, child) then self.recipients[unit] = child end
+    end
+    function state:damageDealt(attacker, target, kind)
+        local instance = self.instance
+        local source = api.Source(instance)
+        if kind == followUp or not api.SameUnit(attacker, api.Target(instance)) or not api.Alive(source)
+            or not api.Alive(target) or api.SameCamp(target, source) or not api.Roll(instance, self.chance) then return end
+        local value = api.SourceStat(instance, stat.MaxHp) * api.SourceStat(instance, stat.EnergyRecharge) * self.hpRatio
+        api.FollowUp(instance, target, value)
+    end
+    function state:dispose()
+        for unit, child in pairs(self.recipients) do api.RemoveChild(self.instance, unit, child) end
+        self.recipients = {}
+        self.instance = nil
+    end
+    return state
+end }

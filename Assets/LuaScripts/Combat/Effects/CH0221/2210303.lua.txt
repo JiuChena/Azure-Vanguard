@@ -1,0 +1,25 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+local activation = CS.Framework.Gameplay.Battle.LuaEffectActivation
+local gates = {}
+return { activate = function(context)
+    local source = context.Source
+    local gate = gates[source]
+    if gate and gate.epoch == context.Epoch and context.Elapsed < gate.ready then return end
+    local threshold = context:Parameter("hpThreshold")
+    local cooldown = context:Parameter("triggerCooldown")
+    local healed = false
+    for index = 0, context.Count - 1 do
+        local unit = context:UnitAt(index)
+        if not activation.Same(unit, source) and activation.Alive(unit) and activation.SameCamp(unit, source)
+            and activation.Health(unit) < threshold * activation.MaxHealth(unit) then
+            context:Apply(unit)
+            healed = true
+        end
+    end
+    if healed then gates[source] = { epoch = context.Epoch, ready = context.Elapsed + cooldown } end
+end, create = function()
+    return { initialize = function(self, instance)
+        api.Heal(instance, api.Stat(instance, stat.MaxHp) * api.Parameter(instance, "healRatio"))
+    end }
+end }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Core.Gear;
-using Framework.Gameplay.Abilities.Stat;
 using Framework.Gameplay.Player;
 using Framework.Gameplay.Progression;
 using Framework.Gameplay.Unit;
@@ -15,43 +14,13 @@ namespace Framework.Gameplay.Battle
     /// 四域：加载（EnsureLoadedAsync，幂等并发共享）、预热（PreloadAsync，进战斗一次性装配）、
     /// 查询（战斗中纯同步 O(1) 字典直查，零 async 零表 IO）、失效（Clear，缓存生命周期 = 一场战斗）。
     /// 缓存键：角色 = unitId，敌人 = id@等级（EnemyCacheKey，如 EN_Solider_AR_0001@1，1 级也带后缀）；两源装配到同一形状。
-    /// 全部表经 DataTableManager 加载（进程级缓存，与养成域/技能域共享，无二次 IO）。
+    /// 常驻表经 DataTableManager.LoadTableAsync（进程级缓存，与养成域/技能域共享，无二次 IO）；
+    /// 章波次表经 LoadRowsAsync 按需读行列表（不进缓存），随战斗 Clear 释放。
     /// </summary>
     public static class BattleDataModule
     {
         // 移动/攻击朝向默认转速（2026-11-05：rotateSpeed 已移出 Character/Enemy 表，沿用现有攻击转向链路）
         private const float DefaultMoveRotateSpeed = 360f;
-
-        /// <summary>
-        /// 普攻解析包：倍率与固定加成已按等级折算完毕，BattleMath 直接消费；
-        /// Skill/Effect 行引用保留给切片 2（多效果/描述展示）。
-        /// </summary>
-        public readonly struct NormalAttackData
-        {
-            // 普攻技能行（CharacterSkillTable）
-            public readonly CharacterSkillRow Skill;
-
-            // 普攻效果行（SkillEffectTable；首切片普攻取首效果）
-            public readonly SkillEffectRow Effect;
-
-            // 结算用的普攻等级（角色 = 养成档案 skillLevelNormal，敌人恒 1）
-            public readonly int Level;
-
-            // 攻击力倍率 = Effect.GetValueAtLevel(Level)
-            public readonly float Rate;
-
-            // 固定伤害加成 = CharacterSkillRow.params 的 atkadd（缺键按 0）
-            public readonly float AtkAdd;
-
-            public NormalAttackData(CharacterSkillRow skill, SkillEffectRow effect, int level, float rate, float atkAdd)
-            {
-                Skill = skill;
-                Effect = effect;
-                Level = level;
-                Rate = rate;
-                AtkAdd = atkAdd;
-            }
-        }
 
         // 角色表缓存（装配角色战斗字段用；与养成域共享 DataTableManager 缓存）
         private static DataTable<CharacterRow, string> characterTable;
@@ -59,24 +28,11 @@ namespace Framework.Gameplay.Battle
         // 敌人表缓存
         private static DataTable<EnemyRow, string> enemyTable;
 
-        // 等级成长表缓存（敌人等级乘区数据源；v1 与角色共用 CharacterLevelTable 曲线，
-        // 将来敌用独立曲线 = 本表换 EnemyLevelTable 一行 + 行类同形状）
-        private static DataTable<CharacterLevelRow, int> levelTable;
+        // 敌人独立等级倍率表，与角色逐级基础属性表无关。
+        private static DataTable<EnemyLevelRow, int> levelTable;
 
-        // 波次表缓存
-        private static DataTable<WaveRow, string> waveTable;
-
-        // 关卡表缓存（守点血量/点数经济/波次序列/胜负策略，一行一关）
-        private static DataTable<StageRow, string> stageTable;
-
-        // 技能表缓存（角色普攻走 SkillDataLibrary 编码定位；敌人普攻按主键直查）
-        private static DataTable<CharacterSkillRow, int> skillTable;
-
-        // 技能效果表缓存（SkillDataLibrary 只管 CharacterSkillTable，效果表战斗侧自管）
-        private static DataTable<SkillEffectRow, int> skillEffectTable;
-
-        // 解锁节点表缓存（天赋 effectKey/params 来源，2026-11-04 天赋系统）
-        private static DataTable<UnlockNodeRow, int> unlockNodeTable;
+        // 当前战斗波次表行列表（LoadRowsAsync 按需读取，不进 DataTableManager 缓存；Clear 释放）
+        private static IReadOnlyList<WaveRow> waveRows;
 
         // 加载任务（并发调用共享同一次加载）
         private static Task<bool> loadTask;
@@ -84,15 +40,7 @@ namespace Framework.Gameplay.Battle
         // 单位数值缓存：unitId（CHxxxx）与 enemyId（ENxxxx）统一键
         private static readonly Dictionary<string, BattleUnitStats> statsCache = new Dictionary<string, BattleUnitStats>();
 
-        // 普攻解析包缓存：同上统一键
-        private static readonly Dictionary<string, NormalAttackData> normalAttackCache = new Dictionary<string, NormalAttackData>();
-
-        // 单位状态数据白值基底缓存（stat 能力）：键同 statsCache（角色=unitId，敌人=id@等级）；
-        // 这里只存 base 字典——TryCreateStatData 按基底逐单位出独立实例（敌人同 id 多实例各持己份，
-        // buff 条目不串单位）
-        private static readonly Dictionary<string, Dictionary<StatType, float>> statBaseCache = new Dictionary<string, Dictionary<StatType, float>>();
-
-        // 关卡波次编组缓存：stageId → 按 StageRow.WaveIds 顺序的波次编组
+        // 关卡波次编组缓存：stageId → 按 waveId 首次出现顺序的波次编组
         private static readonly Dictionary<string, List<WaveGroup>> waveCache = new Dictionary<string, List<WaveGroup>>();
 
         /// <summary>
@@ -101,54 +49,42 @@ namespace Framework.Gameplay.Battle
         /// </summary>
         public static async Task<bool> EnsureLoadedAsync()
         {
-            if (characterTable != null && enemyTable != null && waveTable != null
-                && stageTable != null && skillTable != null && skillEffectTable != null
-                && levelTable != null) return true;
-
             loadTask ??= LoadAllAsync();
-            return await loadTask;
+            try
+            {
+                bool ready = await loadTask;
+                if (!ready) loadTask = null;
+                return ready;
+            }
+            catch
+            {
+                loadTask = null;
+                throw;
+            }
         }
 
-        // 逐表加载：任一失败整批判败（保持 null，下次重试）；成功表靠 DataTableManager 缓存幂等。
-        // 注意起载顺序：SkillDataLibrary 内部同样请求 CharacterSkillTable，必须等六表直载就位后再起——
-        // Play 真异步下两路同键并发会双双穿过 DataTableManager 缓存检查（check-then-act 无去重），
-        // 后完成者 Add 撞重复键；EditMode 同步表源串行完成，此竞态测不出（2026-10-17 Play 首暴）。
+        /// <summary>先完成公共表加载，再初始化共享技能与效果索引，避免同键并发加载。</summary>
+        /// <returns>所有必需表与参数校验成功时为true。</returns>
         private static async Task<bool> LoadAllAsync()
         {
             Task<DataTable<CharacterRow, string>> characterTask =
                 DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
             Task<DataTable<EnemyRow, string>> enemyTask =
                 DataTableManager.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable");
-            Task<DataTable<WaveRow, string>> waveTask =
-                DataTableManager.Instance.LoadTableAsync<WaveRow, string>("WaveTable");
-            Task<DataTable<StageRow, string>> stageTask =
-                DataTableManager.Instance.LoadTableAsync<StageRow, string>("StageTable");
-            Task<DataTable<CharacterSkillRow, int>> skillTask =
-                DataTableManager.Instance.LoadTableAsync<CharacterSkillRow, int>("CharacterSkillTable");
-            Task<DataTable<SkillEffectRow, int>> effectTask =
-                DataTableManager.Instance.LoadTableAsync<SkillEffectRow, int>("SkillEffectTable");
-            Task<DataTable<CharacterLevelRow, int>> levelTask =
-                DataTableManager.Instance.LoadTableAsync<CharacterLevelRow, int>("CharacterLevelTable");
-            Task<DataTable<UnlockNodeRow, int>> unlockNodeTask =
-                DataTableManager.Instance.LoadTableAsync<UnlockNodeRow, int>("UnlockNodeTable");
+            Task<DataTable<EnemyLevelRow, int>> levelTask =
+                DataTableManager.Instance.LoadTableAsync<EnemyLevelRow, int>("EnemyLevelTable");
 
             characterTable = await characterTask;
             enemyTable = await enemyTask;
-            waveTable = await waveTask;
-            stageTable = await stageTask;
-            skillTable = await skillTask;
-            skillEffectTable = await effectTask;
-            // CharacterLevelTable 同键消费方：Preloader（启动期先行）与养成 resolver（EnsureLoaded 完成后才跑），
-            // 均与本段无同帧并发窗口，直载安全（同 CharacterSkillTable 竞态口径的手推结论）
+            // 敌人成长与角色成长完全分开；逐级角色属性不进入此常驻表缓存。
             levelTable = await levelTask;
-            unlockNodeTable = await unlockNodeTask;
 
-            // 八表已入 DataTableManager 缓存，SkillDataLibrary 的 CharacterSkillTable 请求此刻命中缓存，无并发窗口
-            bool skillLibraryOk = (await LoadSkillLibraryAsync()).Ok;
+            // 技能描述和效果命名参数必须全部校验成功，才允许战斗准备完成。
+            await SkillDataLibrary.EnsureLoadedAsync();
+            await EffectDataLibrary.EnsureLoadedAsync();
 
-            if (characterTable == null || enemyTable == null || waveTable == null || stageTable == null
-                || skillTable == null || skillEffectTable == null || levelTable == null
-                || unlockNodeTable == null || !skillLibraryOk)
+            if (characterTable == null || enemyTable == null
+                || levelTable == null)
             {
                 Debug.LogError("[BattleData] 战斗表加载未全部就位（缺失表见上方 LogError），预热中止。");
                 loadTask = null;
@@ -157,33 +93,17 @@ namespace Framework.Gameplay.Battle
             return true;
         }
 
-        // SkillDataLibrary 的加载包装（它内部吞失败，这里只关心就位与否）
-        private static async Task<SkillDataLibraryLoadGuard> LoadSkillLibraryAsync()
-        {
-            await SkillDataLibrary.EnsureLoadedAsync();
-            // 就位探针：随便探一条已配普攻（CH0221），定位失败说明参数索引未建成
-            bool ok = SkillDataLibrary.TryGetSkillRow("CH0221", CharacterSkillRow.SkillTypes.Normal, out _);
-            if (!ok) Debug.LogError("[BattleData] SkillDataLibrary 未就位（CharacterSkillTable 加载失败或参数索引未建成）。");
-            return new SkillDataLibraryLoadGuard(ok);
-        }
-
-        // 探针结果包装（避免元组在 async Task 里跨框架兼容疑虑，显式命名）
-        private readonly struct SkillDataLibraryLoadGuard
-        {
-            public readonly bool Ok;
-            public SkillDataLibraryLoadGuard(bool ok) { Ok = ok; }
-        }
-
         /// <summary>
         /// 预热域：进战斗时一次性装配——编队角色 + 关卡波次涉及的全部敌人。
         /// 战斗中查询路径（TryGet 系）从此零 async 零表 IO 零养成结算。
         /// </summary>
         /// <param name="unitIds">编队角色 id（CHxxxx）。</param>
-        /// <param name="stageId">关卡 id（StageTable 主键；波次序列与敌人来源）。</param>
+        /// <param name="stageId">关卡 id（选关面板注入；波次表内按此列过滤波次）。</param>
+        /// <param name="waveTable">关卡波次表名（选关面板注入，如 Wave_LV_0001；按需读取，不进缓存）。</param>
         /// <param name="statsResolver">角色属性结算入口；null 时默认走 CharacterProgressionManager。
         /// 验证脚本注入 stub 以脱离养成域独立推演。</param>
         /// <returns>全部就位返回 true；任一关键数据缺失返回 false（缺失项已 LogError 定位）。</returns>
-        public static async Task<bool> PreloadAsync(IReadOnlyList<string> unitIds, string stageId,
+        public static async Task<bool> PreloadAsync(IReadOnlyList<string> unitIds, string stageId, string waveTable,
             Func<string, Task<CharacterStats>> statsResolver = null)
         {
             if (string.IsNullOrEmpty(stageId))
@@ -191,7 +111,20 @@ namespace Framework.Gameplay.Battle
                 Debug.LogError("[BattleData] 预热失败：stageId 为空。");
                 return false;
             }
+            if (string.IsNullOrEmpty(waveTable))
+            {
+                Debug.LogError("[BattleData] 预热失败：waveTable 为空。");
+                return false;
+            }
             if (!await EnsureLoadedAsync()) return false;
+
+            // 波次表按需读取：只取行列表、不进 DataTableManager 缓存；一场战斗内共享 waveRows，Clear 时释放
+            waveRows = await DataTableManager.Instance.LoadRowsAsync<WaveRow>(waveTable);
+            if (waveRows == null || waveRows.Count == 0)
+            {
+                Debug.LogError($"[BattleData] 章波次表为空或加载失败：waveTable={waveTable}");
+                return false;
+            }
 
             Func<string, Task<CharacterStats>> resolver =
                 statsResolver ?? (id => CharacterProgressionManager.Instance.CalculateStatsAsync(id));
@@ -214,10 +147,10 @@ namespace Framework.Gameplay.Battle
                 if (!TryCacheCharacter(unitId, stats)) allOk = false;
             }
 
-            // 波次序列：按 StageRow.WaveIds 顺序编组（全表按 waveId 归组）
+            // 波次序列：过滤当前 stageId 后，按 waveId 首次出现顺序编组
             if (!CacheWaves(stageId)) allOk = false;
 
-            // 波次涉及的敌人：数值 + 普攻（编组 → 行 → 时间点条目；同 id 可多等级，按 (id, 等级) 去重）
+            // 波次涉及的敌人：战斗数值（编组 → 行 → 时间点条目；同 id 可多等级，按 (id, 等级) 去重）
             if (waveCache.TryGetValue(stageId, out List<WaveGroup> groups))
             {
                 HashSet<(string EnemyId, int Level)> enemyKeys = new HashSet<(string, int)>();
@@ -243,6 +176,16 @@ namespace Framework.Gameplay.Battle
                 }
             }
 
+            // 专属内容在战斗准备阶段按编队依赖准备，通用内容由目录常驻复用。
+            if (allOk)
+            {
+                var effectIds = new HashSet<int>();
+                for (int i = 0; i < unitIds.Count; i++)
+                    if (characterTable.TryGet(unitIds[i], out CharacterRow row))
+                        foreach (int effectId in row.EffectIdList) effectIds.Add(effectId);
+                await EffectContentCatalog.PrepareAsync(effectIds);
+            }
+
             return allOk;
         }
 
@@ -256,35 +199,30 @@ namespace Framework.Gameplay.Battle
             return false;
         }
 
-        /// <summary>取普攻解析包（rate/atkadd 已按等级折算）；未预热返回 false 并报错。</summary>
-        public static bool TryGetNormalAttack(string id, out NormalAttackData data)
+        /// <summary>读取技能骨架配置，供目标策略和施放校验使用。</summary>
+        /// <param name="skillId">技能主键。</param>
+        /// <param name="row">命中的配置，失败为null。</param>
+        /// <returns>表已就绪且存在技能时为true。</returns>
+        public static bool TryGetSkill(int skillId, out CharacterSkillRow row)
         {
-            if (normalAttackCache.TryGetValue(id, out data)) return true;
-            Debug.LogError($"[BattleData] 普攻数据未预热：id={id}");
-            return false;
+            return SkillDataLibrary.TryGetSkill(skillId, out row);
         }
 
-        /// <summary>
-        /// 取单位状态数据（stat 能力出口：白值 base 只读 + 加成条目注册/注销，final 读取点惰性重算）。
-        /// 每次调用产出全新独立实例（构造即拷贝 base，条目表互不共享）——敌人同 id 多实例各持己份，
-        /// 战斗内 buff 增删互不影响；未预热返回 false 并报错。
-        /// </summary>
-        public static bool TryCreateStatData(string id, out StatRuntimeData statData)
+        /// <summary>读取技能能量消耗，缺失配置时禁止把门槛当作零。</summary>
+        /// <param name="skillId">技能主键。</param>
+        /// <param name="cost">能量消耗。</param>
+        /// <returns>技能存在时为true。</returns>
+        public static bool TryGetSkillEnergyCost(int skillId, out int cost)
         {
-            if (statBaseCache.TryGetValue(id, out Dictionary<StatType, float> baseValues))
-            {
-                statData = new StatRuntimeData(baseValues);
-                return true;
-            }
-            statData = null;
-            Debug.LogError($"[BattleData] 单位状态数据未预热：id={id}（确认 PreloadAsync 已覆盖该单位）");
-            return false;
+            bool found = TryGetSkill(skillId, out CharacterSkillRow row);
+            cost = found ? row.EnergyCost : 0;
+            return found;
         }
 
         /// <summary>取技能 CD（秒；CharacterSkillTable.cooldown 列）；未配/未加载返回 false。</summary>
         public static bool TryGetSkillCooldown(int skillId, out float cooldown)
         {
-            if (skillId > 0 && skillTable != null && skillTable.TryGet(skillId, out CharacterSkillRow row))
+            if (skillId > 0 && TryGetSkill(skillId, out CharacterSkillRow row))
             {
                 cooldown = row.Cooldown;
                 return true;
@@ -296,7 +234,7 @@ namespace Framework.Gameplay.Battle
         /// <summary>取技能能量回复量（energyGain 列：普攻行=命中回能 / E·EX 行=施放回能；配 0 不回能）。</summary>
         public static bool TryGetSkillEnergyGain(int skillId, out int gain)
         {
-            if (skillId > 0 && skillTable != null && skillTable.TryGet(skillId, out CharacterSkillRow row))
+            if (skillId > 0 && TryGetSkill(skillId, out CharacterSkillRow row))
             {
                 gain = row.EnergyGain;
                 return true;
@@ -317,42 +255,7 @@ namespace Framework.Gameplay.Battle
             return false;
         }
 
-        /// <summary>取技能效果 id 列表（CharacterSkillTable.effectIds 逗号分隔解析）。</summary>
-        public static bool TryGetSkillEffects(int skillId, out IReadOnlyList<int> effectIds)
-        {
-            if (skillId > 0 && skillTable != null && skillTable.TryGet(skillId, out CharacterSkillRow row)
-                && !string.IsNullOrEmpty(row.EffectIds))
-            {
-                string[] parts = row.EffectIds.Split(',');
-                var list = new List<int>(parts.Length);
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    if (int.TryParse(parts[i].Trim(), out int id)) list.Add(id);
-                }
-                effectIds = list;
-                return list.Count > 0;
-            }
-            effectIds = null;
-            return false;
-        }
-
-        /// <summary>取解锁节点行（UnlockNodeTable 主键查；天赋 effectKey/params）。</summary>
-        public static bool TryGetUnlockNode(int nodeId, out UnlockNodeRow row)
-        {
-            if (unlockNodeTable != null && unlockNodeTable.TryGet(nodeId, out row)) return true;
-            row = null;
-            return false;
-        }
-
-        /// <summary>取技能效果行（SkillEffectTable 主键查）。</summary>
-        public static bool TryGetSkillEffect(int effectId, out SkillEffectRow row)
-        {
-            if (skillEffectTable != null && skillEffectTable.TryGet(effectId, out row)) return true;
-            row = null;
-            return false;
-        }
-
-        /// <summary>取关卡波次编组（按 StageTable.waveIds 顺序）；未预热返回空并报错。</summary>
+        /// <summary>取关卡波次编组（过滤 stageId 后按 waveId 首次出现顺序）；未预热返回空并报错。</summary>
         public static IReadOnlyList<WaveGroup> GetWaveGroups(string stageId)
         {
             if (!string.IsNullOrEmpty(stageId) && waveCache.TryGetValue(stageId, out List<WaveGroup> groups)) return groups;
@@ -362,17 +265,17 @@ namespace Framework.Gameplay.Battle
 
         #endregion
 
-        /// <summary>失效域：清空全部战斗缓存（战斗结束调用；表缓存留在 DataTableManager，不清）。</summary>
+        /// <summary>失效域：清空全部战斗缓存（战斗结束调用；常驻表留在 DataTableManager，不清）。</summary>
         public static void Clear()
         {
             statsCache.Clear();
-            normalAttackCache.Clear();
-            statBaseCache.Clear();
             waveCache.Clear();
+            waveRows = null;
             loadTask = null;
+            EffectContentCatalog.ClearBattle();
         }
 
-        // 装配角色：CharacterRow（战斗字段）× CharacterStats（养成结算）→ 统一形状 + 普攻
+        // 装配角色：CharacterRow（战斗字段）× CharacterStats（养成结算）→ 统一战斗数值
         private static bool TryCacheCharacter(string unitId, CharacterStats stats)
         {
             if (!characterTable.TryGet(unitId, out CharacterRow row))
@@ -383,23 +286,18 @@ namespace Framework.Gameplay.Battle
 
             statsCache[unitId] = new BattleUnitStats(
                 stats.MaxHp, stats.Atk, stats.Def, stats.CritRate, stats.CritDmg,
-                row.MoveSpeed, row.AtkInterval, row.Range,
+                row.MoveSpeed, 0f, row.Range,
                 DefaultMoveRotateSpeed, row.RotateNode,
                 row.BulletSpread, row.HeadNode, 0f,
                 maxEnergy: row.MaxEnergy, energyRecharge: stats.EnergyRecharge,
                 skillEId: row.SkillEId, skillQId: row.SkillQId, normalAtkId: row.NormalAtkId,
                 damageBonus: stats.DamageBonus, healBonus: stats.HealBonus,
-                targetingPolicy: row.TargetingPolicy);
+                targetingPolicy: row.TargetingPolicy, attackAttribute: row.AttackAttribute, armorAttribute: row.ArmorAttribute);
 
-            // stat 链装配（过渡口径）：base 直接取 CharacterStats final 八项（养成加成已折入，无独立条目），
-            // 战斗专有三项取 CharacterRow；迁移批换真白值 + 节点/武器/装备 modifier 灌入后本注释作废
-            statBaseCache[unitId] = CreateCharacterStatBase(stats, row);
-
-            bool found = SkillDataLibrary.TryGetSkillRow(unitId, CharacterSkillRow.SkillTypes.Normal, out CharacterSkillRow skillRow);
-            return CacheNormalAttack(unitId, found, skillRow, GetCharacterNormalLevel(unitId));
+            return true;
         }
 
-        // 装配敌人：EnemyRow（1 级基准）× CharacterLevelTable.multiplier(level) → 统一形状 + 普攻（主键直查，不走角色编码约定）
+        // 装配敌人：EnemyRow（1 级基准）× EnemyLevelTable.multiplier(level) → 统一战斗数值（主键直查，不走角色编码约定）
         private static bool TryCacheEnemy(string enemyId, int level)
         {
             if (!enemyTable.TryGet(enemyId, out EnemyRow row))
@@ -407,13 +305,13 @@ namespace Framework.Gameplay.Battle
                 Debug.LogError($"[BattleData] EnemyTable 无敌人行：enemyId={enemyId}");
                 return false;
             }
-            if (!levelTable.TryGet(level, out CharacterLevelRow levelRow))
+            if (!levelTable.TryGet(level, out EnemyLevelRow levelRow))
             {
-                Debug.LogError($"[BattleData] CharacterLevelTable 无等级行：level={level}（enemyId={enemyId}），敌人装配拒绝。");
+                Debug.LogError($"[BattleData] EnemyLevelTable 无等级行：level={level}（enemyId={enemyId}），敌人装配拒绝。");
                 return false;
             }
 
-            // 成长三项：1 级基准 × 等级系数，向下取整（与角色白值取整口径一致）；③数值与 stat 基底共用同一组值
+            // 成长三项：1 级基准 × 等级系数，向下取整；角色逐级基础值单独保留小数
             int maxHp = Mathf.FloorToInt(row.Hp * levelRow.Multiplier);
             int atk = Mathf.FloorToInt(row.Atk * levelRow.Multiplier);
             int def = Mathf.FloorToInt(row.Def * levelRow.Multiplier);
@@ -424,158 +322,81 @@ namespace Framework.Gameplay.Battle
                 row.MoveSpeed, row.AtkInterval, row.Range,
                 DefaultMoveRotateSpeed, row.RotateNode,
                 row.BulletSpread, row.HeadNode, row.StopLateralOffset, row.BlockRadius, row.GuardPointDamage,
-                maxEnergy: 0, energyRecharge: 1f, normalAtkId: row.NormalAtkId);
+                maxEnergy: 0, energyRecharge: 1f, normalAtkId: row.NormalAtkId,
+                isBoss: !string.IsNullOrWhiteSpace(row.IsBoss),
+                attackAttribute: row.AttackAttribute, armorAttribute: row.ArmorAttribute);
 
-            // stat 链装配：敌人无养成链，成长三项（已折算）+ 其余字段直装即真白值，
-            // 空加成条目表（战斗内 buff 走 AddModifier）
-            statBaseCache[statsKey] = CreateEnemyStatBase(row, maxHp, atk, def);
-
-            bool found = skillTable.TryGet(row.NormalAtkId, out CharacterSkillRow skillRow);
-            return CacheNormalAttack(statsKey, found, skillRow, 1);
+            return true;
         }
 
         /// <summary>
         /// 敌人统一缓存键：id@等级（如 EN_Solider_AR_0001@10；1 级也带后缀，键形统一）。
-        /// 该键只作数据查找（stats/normalAttack/statBase 三缓存与 pack）；单位身份、索敌、视图地址仍用纯 id。
+        /// 该键只作战斗数值与 pack 查找；单位身份、索敌、视图地址仍用纯 id。
         /// </summary>
         public static string EnemyCacheKey(string enemyId, int level) => $"{enemyId}@{level}";
 
-        // 过渡口径装配角色状态白值基底：base = CharacterStats final 八项 + CharacterRow 战斗三项
-        private static Dictionary<StatType, float> CreateCharacterStatBase(CharacterStats stats, CharacterRow row)
-        {
-            var baseValues = new Dictionary<StatType, float>
-            {
-                [StatType.MaxHp] = stats.MaxHp,
-                [StatType.Atk] = stats.Atk,
-                [StatType.Def] = stats.Def,
-                [StatType.CritRate] = stats.CritRate,
-                [StatType.CritDmg] = stats.CritDmg,
-                [StatType.EnergyRecharge] = stats.EnergyRecharge,
-                [StatType.DamageBonus] = stats.DamageBonus,
-                [StatType.HealBonus] = stats.HealBonus,
-                [StatType.MoveSpeed] = row.MoveSpeed,
-                [StatType.AtkInterval] = row.AtkInterval,
-                [StatType.Range] = row.Range,
-            };
-            return baseValues;
-        }
-
-        // 敌人状态白值基底：成长三项已按等级折算传入，其余字段直装（无养成链，base 即 final）
-        private static Dictionary<StatType, float> CreateEnemyStatBase(EnemyRow row, int maxHp, int atk, int def)
-        {
-            var baseValues = new Dictionary<StatType, float>
-            {
-                [StatType.MaxHp] = maxHp,
-                [StatType.Atk] = atk,
-                [StatType.Def] = def,
-                [StatType.CritRate] = row.CritRate,
-                [StatType.CritDmg] = row.CritDmg,
-                [StatType.MoveSpeed] = row.MoveSpeed,
-                [StatType.AtkInterval] = row.AtkInterval,
-                [StatType.Range] = row.Range,
-            };
-            return baseValues;
-        }
-
-        // 普攻解析：单效果假设（首切片普攻 effectIds 单值；多值取首效果并告警），atkadd 缺键按 0
-        private static bool CacheNormalAttack(string id, bool found, CharacterSkillRow skillRow, int level)
-        {
-            if (!found || skillRow == null)
-            {
-                Debug.LogError($"[BattleData] 普攻行缺失：id={id}");
-                return false;
-            }
-
-            int[] effectIds = skillRow.EffectIdList;
-            if (effectIds.Length == 0)
-            {
-                Debug.LogError($"[BattleData] 普攻无效果行：id={id}, skillId={skillRow.SkillId}");
-                return false;
-            }
-            if (effectIds.Length > 1)
-            {
-                Debug.LogWarning($"[BattleData] 普攻多效果行，取首效果：skillId={skillRow.SkillId}");
-            }
-            if (!skillEffectTable.TryGet(effectIds[0], out SkillEffectRow effectRow))
-            {
-                Debug.LogError($"[BattleData] SkillEffectTable 无效果行：effectId={effectIds[0]}");
-                return false;
-            }
-
-            float atkAdd = 0f;
-            if (SkillDataLibrary.TryResolveValues(skillRow, level, out Dictionary<string, float> values)
-                && values.TryGetValue("atkadd", out float resolved))
-            {
-                atkAdd = resolved;
-            }
-
-            normalAttackCache[id] = new NormalAttackData(skillRow, effectRow, level,
-                effectRow.GetValueAtLevel(level), atkAdd);
-            return true;
-        }
-
-        // 波次编组装配：WaveTable.Rows 全表按 waveId 归组（行主键 = id 列，组内保表序），
-        // 再按 StageRow.WaveIds 顺序编组；关卡行缺失 / waveIds 引用不存在的波次 / 重复引用 → 当场报错拒绝
+        // 波次编组装配：波次表行列表按 stageId 过滤，再按 waveId 首次出现顺序编组（组内保表序）；
+        // 同波多行的 startCondition 必须一致（不一致报错取首行值）；行缺 stageId / 缺 waveId / 当前关卡无波次 → 拒绝
         private static bool CacheWaves(string stageId)
         {
-            if (!stageTable.TryGet(stageId, out StageRow stage))
+            if (waveRows == null || waveRows.Count == 0)
             {
-                Debug.LogError($"[BattleData] StageTable 无关卡行：stageId={stageId}");
-                return false;
-            }
-            string[] waveIds = stage.WaveIds;
-            if (waveIds == null || waveIds.Length == 0)
-            {
-                Debug.LogError($"[BattleData] StageTable 未配波次：stageId={stageId}");
+                Debug.LogError($"[BattleData] 章波次表未加载：stageId={stageId}");
                 return false;
             }
 
-            IReadOnlyList<WaveRow> rows = waveTable.Rows;
-            Dictionary<string, List<WaveRow>> byWaveId = new Dictionary<string, List<WaveRow>>(rows.Count);
-            for (int i = 0; i < rows.Count; i++)
+            Dictionary<string, List<WaveRow>> byWaveId = new Dictionary<string, List<WaveRow>>();
+            List<string> waveOrder = new List<string>();
+            for (int i = 0; i < waveRows.Count; i++)
             {
-                WaveRow row = rows[i];
+                WaveRow row = waveRows[i];
+                if (row == null) continue;
+                if (string.IsNullOrEmpty(row.StageId))
+                {
+                    Debug.LogError($"[BattleData] 波次表行缺 stageId：id={row.Id}");
+                    return false;
+                }
+                if (row.StageId != stageId) continue;
                 if (string.IsNullOrEmpty(row.WaveId))
                 {
-                    Debug.LogError($"[BattleData] WaveTable 行缺 waveId：id={row.Id}");
+                    Debug.LogError($"[BattleData] 波次表行缺 waveId：id={row.Id}");
                     return false;
                 }
                 if (!byWaveId.TryGetValue(row.WaveId, out List<WaveRow> bucket))
                 {
                     bucket = new List<WaveRow>();
                     byWaveId[row.WaveId] = bucket;
+                    waveOrder.Add(row.WaveId);
                 }
                 bucket.Add(row);
             }
 
-            List<WaveGroup> groups = new List<WaveGroup>(waveIds.Length);
-            var referenced = new HashSet<string>();
-            for (int i = 0; i < waveIds.Length; i++)
+            if (waveOrder.Count == 0)
             {
-                string waveId = waveIds[i];
-                if (!referenced.Add(waveId))
+                Debug.LogError($"[BattleData] 波次表无关卡波次：stageId={stageId}");
+                return false;
+            }
+
+            List<WaveGroup> groups = new List<WaveGroup>(waveOrder.Count);
+            for (int i = 0; i < waveOrder.Count; i++)
+            {
+                List<WaveRow> rowsOfWave = byWaveId[waveOrder[i]];
+                string startCondition = rowsOfWave[0].StartCondition ?? string.Empty;
+                for (int r = 1; r < rowsOfWave.Count; r++)
                 {
-                    Debug.LogError($"[BattleData] waveIds 重复引用波次：{waveId}（stageId={stageId}）");
-                    return false;
+                    if (!string.Equals(rowsOfWave[r].StartCondition ?? string.Empty, startCondition, StringComparison.Ordinal))
+                    {
+                        Debug.LogError($"[BattleData] 同波 startCondition 不一致：waveId={waveOrder[i]}，"
+                            + $"row={rowsOfWave[0].Id}:'{startCondition}' vs row={rowsOfWave[r].Id}:'{rowsOfWave[r].StartCondition}'，按首行值");
+                        break;
+                    }
                 }
-                if (!byWaveId.TryGetValue(waveId, out List<WaveRow> rowsOfWave))
-                {
-                    Debug.LogError($"[BattleData] WaveTable 无波次行：{waveId}（stageId={stageId}）");
-                    return false;
-                }
-                groups.Add(new WaveGroup(waveId, rowsOfWave));
+                groups.Add(new WaveGroup(waveOrder[i], rowsOfWave, startCondition));
             }
 
             waveCache[stageId] = groups;
             return true;
         }
 
-        // 角色普攻等级：养成档案 skillLevelNormal；仓库未命中按 1 级（未喂养）
-        private static int GetCharacterNormalLevel(string unitId)
-        {
-            return CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry)
-                ? entry.skillLevelNormal
-                : 1;
-        }
     }
 }

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Framework.Gameplay.Battle
 {
     /// <summary>
-    /// 子弹锁头散射数学（纯函数，供 PooledSpawnExecuteSO 与验证脚本共用）：
+    /// 子弹锁头散射数学（纯函数，供 CombatBullet 与验证脚本共用）：
     /// 目标 head 点加 XYZ 随机散射（scatter 半径内球）后减去枪口位置得发射方向。
     /// </summary>
     public static class BattleAimMath

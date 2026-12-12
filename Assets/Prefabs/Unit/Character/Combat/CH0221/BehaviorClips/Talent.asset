@@ -125,5 +125,6 @@ MonoBehaviour:
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
-          execute: {fileID: 11400000, guid: f6f404f9d2a481941b4dad7deeb8e1ab, type: 2}
+          luaScript: {fileID: 4900000, guid: 6bd5c021480b4849a56455ff4a3a09b0, type: 3}
+          luaEntry: offerTalent
         logEvents: 0

@@ -54,15 +54,25 @@ public class CombatPanel : PanelBase
     private readonly string[] cachedSlotCost = new string[8];
     // 槽位头像去抖（槽位 → 已填充角色 id）
     private readonly string[] cachedSlotIcon = new string[8];
+    // 槽位显隐是否已按当前名单落过一次（首帧/新战斗强制应用，避免空槽与缓存默认值相同被跳过）
+    private readonly bool[] slotStateApplied = new bool[8];
 
     // —— 编队卡拖放（屏幕侧）——
     // 卡片抬升量（CHContainer 本地 y，用户拍板 50）
     private const float CardLiftOffset = 50f;
+    // 卡片升降平滑时间常数（秒；指数趋近目标，0.08 ≈ 80ms 走完约六成）
+    private const float CardLiftSmoothTime = 0.08f;
+    // 升降到位吸附阈值（本地像素；小于此值直接对齐目标并结束动画）
+    private const float CardLiftSnapEpsilon = 0.1f;
     // 每槽卡片基线 y（CHContainer 本地坐标，拖动只在基线上加减抬升量）
     private readonly float[] slotBaseLocalY = new float[8];
     // 拖动状态：当前拖动槽位（-1 = 未拖动）与卡片是否处于抬起态
     private int draggingSlot = -1;
     private bool cardLifted;
+    // 当前执行升降动画的槽位（-1 = 无；松手后回弹可继续，独立于 draggingSlot）
+    private int cardLiftAnimSlot = -1;
+    // 卡片升降目标偏移（0 = 基线，CardLiftOffset = 抬起）
+    private float cardLiftTargetOffset;
     // 卡片音效源（面板自身 2D 源，全卡共用 view.cardToggleSfx 一份 clip）
     private AudioSource sfxSource;
     // 落点来源调试态：true=地面层射线命中；跌回 y=0 平面兜底的沿上告警一次（去重防逐帧刷屏）
@@ -86,6 +96,15 @@ public class CombatPanel : PanelBase
             return;
         }
         view.EnsureBindings();
+
+        // Prefab preview can leave the details page active. Enter combat on the regular HUD.
+        Transform detailsPage = transform.Find("UnitStatPage");
+        if (unitStatPanel == null) unitStatPanel = detailsPage?.GetComponent<UnitStatPanel>();
+        if (focusCamera == null)
+            focusCamera = detailsPage?.Find("Focuse Camera")?.GetComponent<CinemachineVirtualCamera>();
+        if (unitStatPanel != null) unitStatPanel.InitializePages(view.NormalPage);
+        if (view.NormalPage != null) view.NormalPage.SetActive(true);
+
         WireDeployCards();
 
         onPointsChanged = points => WritePoints(points);
@@ -116,6 +135,8 @@ public class CombatPanel : PanelBase
         // 副面板点击探针（恒活宿主）：关闭时点单位 → 选中并打开；打开时探针自行让位（PollOpenClick 内部短路）
         if (unitStatPanel != null) unitStatPanel.PollOpenClick();
         UpdateFocusCamera();
+        // 卡片升降平滑：用未缩放时间，暂停时松手回弹也能走完
+        UpdateCardLift(Time.unscaledDeltaTime);
         if (!mgr.IsBattleActive) return;
 
         WriteHp(mgr.GuardHp, mgr.GuardMaxHp);
@@ -123,18 +144,16 @@ public class CombatPanel : PanelBase
     }
 
     /// <summary>
-    /// 聚焦相机跟随选中单位：选中视图变化时把虚拟相机的 Follow/LookAt 赋给单位视图的
-    /// Transform（虚拟相机其他数值不动），清选中（点空白）时归 null 回默认视角。
-    /// 选中经 BattleSelection 统一读写，本面板 OnUpdate 轮询一处覆盖打开/关闭两条点击路径。
+    /// Tracks the selected unit while the details page is open and clears both targets on close.
     /// </summary>
     private void UpdateFocusCamera()
     {
         if (focusCamera == null) return;
-        BattleSelection selection = BattleSelection.Current;
-        GameObject view = selection != null ? selection.SelectedView : null;
-        if (view == lastFocusTarget) return;
-        lastFocusTarget = view;
-        Transform target = view != null ? view.transform : null;
+        GameObject selectedView = unitStatPanel != null && unitStatPanel.IsOpen
+            ? BattleSelection.Current?.SelectedView : null;
+        Transform target = selectedView != null ? selectedView.transform : null;
+        if (selectedView == lastFocusTarget && focusCamera.Follow == target && focusCamera.LookAt == target) return;
+        lastFocusTarget = selectedView;
         focusCamera.Follow = target;
         focusCamera.LookAt = target;
     }
@@ -165,11 +184,28 @@ public class CombatPanel : PanelBase
         WritePoints(mgr.Points);
         WriteWaves(mgr.CurrentWaveNumber);
         cachedHp = null;
+
+        // 新战斗：卡片升降状态归零，卡面回到基线（防上一场拖动中被中断后残留抬高态）
+        cardLifted = false;
+        cardLiftAnimSlot = -1;
+        cardLiftTargetOffset = 0f;
+        if (view != null && view.slotContentNodes != null)
+        {
+            for (int i = 0; i < view.slotContentNodes.Length && i < slotBaseLocalY.Length; i++)
+            {
+                GameObject contentNode = view.slotContentNodes[i];
+                if (contentNode == null) continue;
+                Vector3 local = contentNode.transform.localPosition;
+                local.y = slotBaseLocalY[i];
+                contentNode.transform.localPosition = local;
+            }
+        }
         for (int i = 0; i < cachedSlotOccupied.Length; i++)
         {
             cachedSlotOccupied[i] = false;
             cachedSlotCost[i] = null;
             cachedSlotIcon[i] = null;
+            slotStateApplied[i] = false;
         }
     }
 
@@ -201,7 +237,12 @@ public class CombatPanel : PanelBase
         view.remainingHpText.text = text;
     }
 
-    // 部署槽位：名单序占用（i < 名单数 → 角色卡+费用），名单外空槽；已放置过的卡片回空槽显示。
+    /// <summary>
+    /// 按编队名单刷新部署槽位：名单内未放置 = 角色卡+费用；名单外/已放置 = 空槽。
+    /// 首次刷新或新战斗强制落一次显隐，避免空槽与缓存默认值相同而保留预制体默认的 CHContainer。
+    /// </summary>
+    /// <param name="controller">战斗服务（查询部署状态与费用）。</param>
+    /// <param name="roster">编队角色 id 列表；null/空 = 全部槽位按空槽处理。</param>
     private void RefreshSlots(CombatService controller, IReadOnlyList<string> roster)
     {
         if (view == null || view.slotRoots == null) return;
@@ -216,8 +257,12 @@ public class CombatPanel : PanelBase
                 cost = deployCost.ToString();
             }
 
-            if (occupied != cachedSlotOccupied[i] || cost != cachedSlotCost[i])
+            // 首次/新战斗强制应用一次；其后仅在占用或费用变化时重写
+            bool apply = !slotStateApplied[i]
+                || occupied != cachedSlotOccupied[i] || cost != cachedSlotCost[i];
+            if (apply)
             {
+                slotStateApplied[i] = true;
                 cachedSlotOccupied[i] = occupied;
                 cachedSlotCost[i] = cost;
                 if (view.slotContentNodes[i] != null) view.slotContentNodes[i].SetActive(occupied);
@@ -389,23 +434,77 @@ public class CombatPanel : PanelBase
         return true;
     }
 
-    // 卡片升降：CHContainer 本地 y 在基线上加减抬升量；状态切换播音效（全卡共用一份 clip）
+    /// <summary>
+    /// 设置卡片升降目标（不直接瞬移）：抬起 → CardLiftOffset，回基线 → 0；
+    /// 实际位移由 <see cref="UpdateCardLift"/> 平滑趋近，状态切换时播音效（全卡共用一份 clip）。
+    /// </summary>
+    /// <param name="lifted">true = 抬起；false = 回基线。</param>
     private void SetCardLifted(bool lifted)
     {
         if (cardLifted == lifted) return;
         cardLifted = lifted;
-        if (draggingSlot < 0 || draggingSlot >= view.slotContentNodes.Length) return;
+        if (draggingSlot < 0 || view == null || draggingSlot >= view.slotContentNodes.Length) return;
         GameObject content = view.slotContentNodes[draggingSlot];
         if (content == null) return;
 
-        Vector3 local = content.transform.localPosition;
-        local.y = slotBaseLocalY[draggingSlot] + (lifted ? CardLiftOffset : 0f);
-        content.transform.localPosition = local;
+        // 上一槽若仍在动画（连续拖第二张卡），先吸附到原目标，保证同一时刻只动一张
+        if (cardLiftAnimSlot >= 0 && cardLiftAnimSlot != draggingSlot)
+        {
+            SnapCardLift(cardLiftAnimSlot, cardLiftTargetOffset);
+        }
+
+        cardLiftAnimSlot = draggingSlot;
+        cardLiftTargetOffset = lifted ? CardLiftOffset : 0f;
 
         if (view.cardToggleSfx != null && sfxSource != null)
         {
             sfxSource.PlayOneShot(view.cardToggleSfx);
         }
+    }
+
+    /// <summary>
+    /// 逐帧平滑卡片升降：CHContainer 本地 y 从当前偏移指数趋近目标偏移，到位后吸附并结束动画；
+    /// 动画槽位独立于拖动槽位，松手回弹可继续走完。
+    /// </summary>
+    /// <param name="deltaTime">本帧时长（秒）；调用方传未缩放时间，暂停时 UI 仍可回弹。</param>
+    private void UpdateCardLift(float deltaTime)
+    {
+        if (cardLiftAnimSlot < 0 || view == null || cardLiftAnimSlot >= view.slotContentNodes.Length) return;
+        GameObject content = view.slotContentNodes[cardLiftAnimSlot];
+        if (content == null)
+        {
+            cardLiftAnimSlot = -1;
+            return;
+        }
+
+        float baseY = slotBaseLocalY[cardLiftAnimSlot];
+        Vector3 local = content.transform.localPosition;
+        float currentOffset = local.y - baseY;
+        float t = 1f - Mathf.Exp(-deltaTime / CardLiftSmoothTime);
+        float nextOffset = Mathf.Lerp(currentOffset, cardLiftTargetOffset, t);
+
+        // 足够接近目标：吸附并结束，避免浮点无限逼近
+        if (Mathf.Abs(nextOffset - cardLiftTargetOffset) <= CardLiftSnapEpsilon)
+        {
+            nextOffset = cardLiftTargetOffset;
+            cardLiftAnimSlot = -1;
+        }
+
+        local.y = baseY + nextOffset;
+        content.transform.localPosition = local;
+    }
+
+    /// <summary>把指定槽位的卡片瞬时吸附到给定抬升偏移（切换动画槽位时收尾上一张卡）。</summary>
+    /// <param name="slotIndex">槽位下标。</param>
+    /// <param name="offset">相对基线的抬升偏移（本地像素）。</param>
+    private void SnapCardLift(int slotIndex, float offset)
+    {
+        if (view == null || slotIndex < 0 || slotIndex >= view.slotContentNodes.Length) return;
+        GameObject content = view.slotContentNodes[slotIndex];
+        if (content == null) return;
+        Vector3 local = content.transform.localPosition;
+        local.y = slotBaseLocalY[slotIndex] + offset;
+        content.transform.localPosition = local;
     }
 
     #endregion

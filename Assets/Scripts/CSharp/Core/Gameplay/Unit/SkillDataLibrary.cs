@@ -1,153 +1,173 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Core.Gear;
-using UnityEngine;
 
 namespace Framework.Gameplay.Unit
 {
-    /// <summary>
-    /// 技能参数库：CharacterSkillTable 的运行时查询门面（表现层数据源，战斗接入后同源取值）。
-    /// 职责三件：定位（角色 id + 技能类型 → 技能行，走 skillId 编码约定）、取值（占位符键 →
-    /// 该等级数值，值 = 初值 + 每级成长×(等级-1)）、描述替换（{键} / {键:percent} 占位符）。
-    /// 表经 DataTableManager 加载并全期缓存；params 在加载期解析一次建索引，查询期零解析。
-    /// 描述占位符与 params 键的对应关系在加载期校验，缺键大声报错（防配错静默显示原文）。
-    /// </summary>
+    /// <summary>加载技能骨架并使用效果命名参数解析技能描述。</summary>
     public static class SkillDataLibrary
     {
-        // 描述文本占位符：{键} 或 {键:percent}（percent = 数值×100 加 % 展示，数据侧始终存规范 float）
-        private static readonly Regex PlaceholderPattern = new Regex(@"\{([a-z][a-z0-9_]*)(?::(percent))?\}");
+        // 技能编号到已校验骨架的映射。
+        private static Dictionary<int, CharacterSkillRow> skills;
+        // 角色主表提供各槽位的权威技能引用，与其他业务共享框架缓存。
+        private static DataTable<CharacterRow, string> characters;
+        // 描述中的完整占位符，解释过程严格校验作用域与格式。
+        private static readonly Regex PlaceholderPattern = new Regex(@"\{([^{}]+)\}");
+        // 合并并发请求的当前加载任务，失败后允许重试。
+        private static Task loadTask;
 
-        // 技能表缓存（EnsureLoadedAsync 成功后可用）
-        private static DataTable<CharacterSkillRow, int> table;
+        #region Load
 
-        // 技能 id → 解析后的参数集
-        private static Dictionary<int, SkillParam[]> paramIndex;
-
-        // 加载任务（并发调用共享同一次加载）
-        private static Task<DataTable<CharacterSkillRow, int>> loadTask;
-
-        /// <summary>
-        /// 确保技能表已加载并建立参数索引（幂等，并发调用共享同一次加载）；
-        /// 表加载失败时保持未加载状态，下次调用重试。
-        /// </summary>
+        /// <summary>加载技能与效果配置，并验证全部技能等级的描述引用。</summary>
+        /// <returns>全部引用可解析后完成；配置错误或加载失败抛出异常。</returns>
         public static async Task EnsureLoadedAsync()
         {
-            if (paramIndex != null) return;
+            if (skills != null) return;
 
-            loadTask ??= DataTableManager.Instance.LoadTableAsync<CharacterSkillRow, int>("CharacterSkillTable");
-            table = await loadTask;
-            if (table == null) return;
-
-            // 加载期建索引 + 验键：desc 中的占位符必须能从 params 取到，缺键当场报错
-            paramIndex = new Dictionary<int, SkillParam[]>(table.Count);
-            for (int i = 0; i < table.Rows.Count; i++)
+            // 每轮任务只由其自身等待者清理，失败不污染下一次加载。
+            loadTask ??= LoadCoreAsync();
+            Task current = loadTask;
+            try { await current; }
+            finally
             {
-                CharacterSkillRow row = table.Rows[i];
-                SkillParam[] list = SkillParam.ParseList(row.Params);
-                if (!string.IsNullOrWhiteSpace(row.Params) && list.Length == 0)
-                {
-                    Debug.LogError($"[SkillDataLibrary] 技能 {row.SkillId} 的 params 列无法解析：\"{row.Params}\"");
-                }
-                paramIndex[row.SkillId] = list;
-
-                HashSet<string> keys = new HashSet<string>();
-                for (int j = 0; j < list.Length; j++) keys.Add(list[j].Key);
-                foreach (Match match in PlaceholderPattern.Matches(row.Desc ?? string.Empty))
-                {
-                    if (!keys.Contains(match.Groups[1].Value))
-                    {
-                        Debug.LogError($"[SkillDataLibrary] 技能 {row.SkillId} 描述占位符 {{{match.Groups[1].Value}}} 在 params 中无对应键：\"{row.Params}\"");
-                    }
-                }
+                if (ReferenceEquals(loadTask, current)) loadTask = null;
             }
         }
 
-        /// <summary>
-        /// 定位技能行：角色 id + 技能类型 → skillId → 行。
-        /// skillId 编码与 SkillTable 约定一致：角色数值（unitId 去掉前两位字母）×100
-        /// + 槽位（1 普攻 / 2 E / 3 Q / 4 天赋），如 CH0221 的小技能 = 221×100+2 = 22102。
-        /// </summary>
-        /// <param name="unitId">角色 id，与 CharacterTable 主键对齐（如 CH0221）。</param>
-        /// <param name="skillType">技能类型（CharacterSkillRow.SkillTypes 取值）。</param>
-        /// <param name="row">命中的技能行；未命中时为 null。</param>
-        /// <returns>命中返回 true。</returns>
+        /// <summary>在局部索引中验证技能骨架与每级描述，再统一发布。</summary>
+        /// <returns>技能索引可查询时完成。</returns>
+        private static async Task LoadCoreAsync()
+        {
+            await EffectDataLibrary.EnsureLoadedAsync();
+            DataTable<CharacterRow, string> characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            IReadOnlyList<CharacterSkillRow> rows = await DataTableManager.Instance.LoadRowsAsync<CharacterSkillRow>("CharacterSkillTable");
+            if (characterTable == null || rows.Count == 0) throw new InvalidOperationException("CharacterTable 或 CharacterSkillTable 未就绪。");
+
+            // 先校验骨架与主键，拒绝旧结构反序列化产生的零等级行。
+            var index = new Dictionary<int, CharacterSkillRow>(rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                CharacterSkillRow row = rows[i];
+                if (row == null || row.SkillId <= 0 || row.MaxLevel < 1 || row.EnergyCost < 0 || row.EnergyGain < 0
+                    || float.IsNaN(row.Cooldown) || float.IsInfinity(row.Cooldown) || row.Cooldown < 0f
+                    || (row.Type != CharacterSkillRow.SkillTypes.Normal && row.Type != CharacterSkillRow.SkillTypes.E
+                        && row.Type != CharacterSkillRow.SkillTypes.Burst && row.Type != CharacterSkillRow.SkillTypes.Talent))
+                    throw new InvalidOperationException($"CharacterSkillTable 第 {i + 4} 行的技能编号、等级、类型、冷却或能量无效。");
+                if (!index.TryAdd(row.SkillId, row))
+                    throw new InvalidOperationException($"CharacterSkillTable 技能编号重复：{row.SkillId}。");
+
+                // 所有合法等级都必须有精确参数或零级共用值。
+                for (int level = 1; level <= row.MaxLevel; level++) FormatDesc(row, level);
+            }
+
+            // 角色槽位只按显式引用关联，不由角色编号推导技能编号。
+            for (int i = 0; i < characterTable.Rows.Count; i++)
+            {
+                CharacterRow character = characterTable.Rows[i];
+                foreach (int skillId in new[] { character.NormalAtkId, character.SkillEId, character.SkillQId, character.TalentSkillId })
+                    if (skillId != 0 && !index.ContainsKey(skillId))
+                        throw new InvalidOperationException($"角色 {character.Id} 引用了不存在的技能：{skillId}。");
+            }
+            characters = characterTable;
+            skills = index;
+        }
+
+        #endregion
+
+        #region Get
+
+        /// <summary>按角色编号和技能槽位查询技能骨架。</summary>
+        /// <param name="unitId">角色编号，例如 CH0221。</param>
+        /// <param name="skillType">SkillTypes 中声明的槽位类型。</param>
+        /// <param name="row">命中的技能行；尚未加载或未命中时为空。</param>
+        /// <returns>技能已加载且存在时返回 true。</returns>
         public static bool TryGetSkillRow(string unitId, string skillType, out CharacterSkillRow row)
         {
             row = null;
-            if (paramIndex == null || string.IsNullOrEmpty(unitId) || unitId.Length <= 2) return false;
+            if (skills == null || characters == null || string.IsNullOrEmpty(unitId)
+                || !characters.TryGet(unitId, out CharacterRow character)) return false;
 
-            int slot = skillType switch
+            int skillId = skillType switch
             {
-                CharacterSkillRow.SkillTypes.Normal => 1,
-                CharacterSkillRow.SkillTypes.E => 2,
-                CharacterSkillRow.SkillTypes.Burst => 3,
-                CharacterSkillRow.SkillTypes.Talent => 4,
+                CharacterSkillRow.SkillTypes.Normal => character.NormalAtkId,
+                CharacterSkillRow.SkillTypes.E => character.SkillEId,
+                CharacterSkillRow.SkillTypes.Burst => character.SkillQId,
+                CharacterSkillRow.SkillTypes.Talent => character.TalentSkillId,
                 _ => 0,
             };
-            if (slot == 0 || !int.TryParse(unitId.Substring(2), out int roleNumber)) return false;
-
-            return table.TryGet(roleNumber * 100 + slot, out row);
+            return TryGetSkill(skillId, out row);
         }
 
-        /// <summary>
-        /// 取指定技能在指定等级的全部占位符值（值集一次解析成型，调用方按键取用）。
-        /// 等级夹取到 [1, maxLevel]；表未加载或该技能无参数时返回 false。
-        /// </summary>
-        /// <param name="row">技能行。</param>
-        /// <param name="level">技能等级。</param>
-        /// <param name="values">占位符键 → 该等级数值；未命中时为 null。</param>
-        /// <returns>命中返回 true。</returns>
-        public static bool TryResolveValues(CharacterSkillRow row, int level, out Dictionary<string, float> values)
+        /// <summary>按显式技能编号查询骨架，供敌人及战斗域直接复用同一索引。</summary>
+        /// <param name="skillId">技能表主键。</param>
+        /// <param name="row">命中的技能行，未加载或未命中时为空。</param>
+        /// <returns>技能存在且已加载时返回 true。</returns>
+        public static bool TryGetSkill(int skillId, out CharacterSkillRow row)
         {
-            values = null;
-            if (row == null || paramIndex == null
-                || !paramIndex.TryGetValue(row.SkillId, out SkillParam[] list) || list.Length == 0)
-            {
-                return false;
-            }
-
-            int clamped = Mathf.Clamp(level, 1, Mathf.Max(row.MaxLevel, 1));
-            values = new Dictionary<string, float>(list.Length);
-            for (int i = 0; i < list.Length; i++) values[list[i].Key] = list[i].GetValue(clamped);
-            return true;
+            row = null;
+            return skills != null && skills.TryGetValue(skillId, out row);
         }
 
-        /// <summary>
-        /// 表现层主入口：把技能描述中的占位符替换为该技能该等级的实际数值。
-        /// 缺键占位符保留原文并告警（配错当场可见）；无参数技能原样返回描述。
-        /// </summary>
-        /// <param name="row">技能行。</param>
-        /// <param name="level">技能等级。</param>
-        /// <returns>替换后的描述文本；行或描述为空时返回 null。</returns>
+        /// <summary>按技能等级解析描述中的效果参数、效果时长与技能数值引用。</summary>
+        /// <param name="row">技能骨架；为空时返回空文本。</param>
+        /// <param name="level">技能等级，夹取到一至技能等级上限。</param>
+        /// <returns>参数全部替换后的文本；缺失或错误引用抛出配置异常。</returns>
         public static string FormatDesc(CharacterSkillRow row, int level)
         {
             if (row == null || string.IsNullOrEmpty(row.Desc)) return null;
-            if (!TryResolveValues(row, level, out Dictionary<string, float> values)) return row.Desc;
 
-            return PlaceholderPattern.Replace(row.Desc, match =>
+            // 展示可以夹取等级，参数查询本身仍严格按该等级匹配。
+            int resolvedLevel = Math.Max(1, Math.Min(level, Math.Max(1, row.MaxLevel)));
+            string formatted = PlaceholderPattern.Replace(row.Desc, match =>
             {
-                string key = match.Groups[1].Value;
-                if (!values.TryGetValue(key, out float value))
-                {
-                    Debug.LogWarning($"[SkillDataLibrary] 描述占位符无对应参数：技能 {row.SkillId} 的 {{{key}}}");
-                    return match.Value;
-                }
-                return match.Groups[2].Success ? FormatPercent(value) : FormatNumber(value);
+                string[] parts = match.Groups[1].Value.Split(':');
+                if (parts.Length < 2 || parts.Length > 3 || (parts.Length == 3 && parts[2] != "percent"))
+                    throw new InvalidOperationException($"技能 {row.SkillId} 的描述格式无效：{match.Value}。");
+                float value = ResolveReference(row, resolvedLevel, parts[0], parts[1]);
+                return (parts.Length == 3 ? value * 100f : value).ToString("0.###", CultureInfo.InvariantCulture)
+                    + (parts.Length == 3 ? "%" : string.Empty);
             });
+            if (formatted.IndexOf('{') >= 0 || formatted.IndexOf('}') >= 0)
+                throw new InvalidOperationException($"技能 {row.SkillId} 的描述包含未闭合或嵌套占位符：{row.Desc}。");
+            return formatted;
         }
 
-        // 数值展示：去尾零的十进制文本（float 二进制尾差在此收敛，50 显示为 "50"、0.4 显示为 "0.4"）
-        private static string FormatNumber(float value)
+        /// <summary>将一个描述引用解析为已声明的效果或技能数值。</summary>
+        /// <param name="row">提供技能字段的骨架。</param>
+        /// <param name="level">已经夹取的技能等级。</param>
+        /// <param name="scope">effect 或 skill 作用域。</param>
+        /// <param name="reference">效果编号加参数名，或技能字段名。</param>
+        /// <returns>声明的数值；错误引用抛出配置异常。</returns>
+        private static float ResolveReference(CharacterSkillRow row, int level, string scope, string reference)
         {
-            return value.ToString("0.###", CultureInfo.InvariantCulture);
+            // 效果时长来自定义，其余数值只来自命名参数表。
+            if (scope == "effect")
+            {
+                int separator = reference.IndexOf('.');
+                if (separator <= 0 || !int.TryParse(reference.Substring(0, separator), out int effectId)
+                    || !EffectDataLibrary.TryGet(effectId, out EffectRow effect))
+                    throw new InvalidOperationException($"技能 {row.SkillId} 引用了不存在的效果：{reference}。");
+                string key = reference.Substring(separator + 1);
+                return key == "duration" ? effect.Duration : EffectDataLibrary.GetParameter(effectId, key, level);
+            }
+
+            // 技能骨架字段直接参与描述，避免在参数表重复保存能量或冷却。
+            if (scope == "skill")
+            {
+                switch (reference)
+                {
+                    case "energyCost": return row.EnergyCost;
+                    case "energyGain": return row.EnergyGain;
+                    case "cooldown": return row.Cooldown;
+                    case "maxLevel": return row.MaxLevel;
+                }
+            }
+            throw new InvalidOperationException($"技能 {row.SkillId} 的描述引用无效：{scope}:{reference}。");
         }
 
-        // 百分比展示：×100 加 %（数据 0.8 显示为 "80%"）
-        private static string FormatPercent(float value)
-        {
-            return (value * 100f).ToString("0.###", CultureInfo.InvariantCulture) + "%";
-        }
+        #endregion
     }
 }

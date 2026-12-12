@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, behavioreditor, presentation]
 created: 2026-10-14
-updated: 2026-10-15
+updated: 2026-11-28
 ---
 
 # 行为表现（BehaviorEditor，BE）
@@ -20,10 +20,52 @@ updated: 2026-10-15
 
 ## 反向事件（BE → 玩法）
 
-BE 自带完整事件执行链：`EventTrackExecutor` 排序/到点分发/骨骼位姿解析 → `BehaviorEventExecuteSO.Execute`；GAS **不另做事件系统**。
+时间事件由 `EventTrackExecutor` 排序、到点分发并解析骨骼位姿。HitBox 由 `HitboxTrackExecutor` 在时间窗内按 Tick 规则查询碰撞。两种 Timeline 片段的回调字段均为 `Lua Script`（`.lua.txt`）和 `Lua Entry`（留空调用 `execute`）。执行时把本次事件或命中数据传给 Lua，业务入口由脚本选择。
 
-- 需要触达玩法时：按需写项目侧 `ExecuteSO` 子类——Context 已含 `OwnerGameObject`/`OwnerTransform`，`GetComponent` 即达 GAS
-- 纯表现类事件子类不碰 GAS
+- 修改 Timeline 配置后用 **End Editing And Export** 重新导出。`BehaviorClip` 随轨道数据保存 Lua 入口和 `TextAsset` 引用，脚本随 `BehaviorClip` 依赖加载。
+- 同一次播放中，同一 `TextAsset` 首次触发时才执行脚本主体，两个轨道共用脚本返回表作为 `self`。停止、播完和回卷会释放本轮实例。脚本或入口报错时输出资源名和函数名，同一失败项本轮只记一次。
+- HitBox 每次求交只做一轮查询。Lua 的 `ctx.targets` 是这批原始命中对象的 1-based 快照，施法者通过 `ctx.owner` 读取。Lua 保存快照后，下一帧复用的 C# 命中列表不会改写它。
+
+| Lua 上下文 | 字段 |
+|---|---|
+| 两种回调 | `owner`、`ownerTransform`、`ownerContext`（GAS 宿主可用）、`referenceTransform`、`referenceBone`、`position`、`rotation`、`scale`、`triggerTime`、`elapsedTime` |
+| HitBox 额外字段 | `targets`、`hitboxName`、`size`（查询形状使用的尺寸） |
+
+一个脚本可以返回多个入口，分别填入不同片段的 `Lua Entry`。
+
+```lua
+return {
+    onEvent = function(self, ctx)
+        self.castPosition = ctx.position
+    end,
+    onHit = function(self, ctx)
+        self.lastTargets = ctx.targets
+    end,
+}
+```
+
+### 时间事件与子弹发射
+
+CH0221 站姿和蹲姿普攻的枪口时间事件调用 `CH0221_NormalAttack.lua.txt` 的 `fire`。`SimpleBullet.FireNormalAttack` 读取角色配置上的子弹预制体和命中效果 ID，再调用 `CombatBullet.Spawn` 出池。飞行、射线命中和回收由子弹类负责，命中特效由预制体的 `hitFxTable` 配置。
+
+E、EX 和天赋使用 `CH0221_Skills.lua.txt` 中各自的时间事件入口。脚本通过 `LuaEffectApi.TriggerFromBehavior` 提交效果 ID，`CombatEffectService` 按效果表的 `scriptKey` 执行目标选择和内容逻辑。
+
+### GameObject 挂载脚本
+
+通过 **Add Component > Framework > Lua Behaviour** 添加组件，再拖入 `.lua.txt`。脚本返回函数表，组件在 `Awake` 查找并缓存其中定义的生命周期函数。每个组件单独持有 `self`，可通过 `self.gameObject` 和 `self.transform` 访问宿主。组件重新启用时保留 `self`，销毁时释放。
+
+支持 `Awake`、`OnEnable`、`Start`、`FixedUpdate`、`Update`、`LateUpdate`、`OnDisable`、`OnDestroy`。按需实现即可。帧回调的第二个参数为对应的 `deltaTime`，其余回调只接收 `self`。
+
+```lua
+return {
+    Awake = function(self)
+        self.elapsed = 0
+    end,
+    Update = function(self, deltaTime)
+        self.elapsed = self.elapsed + deltaTime
+    end,
+}
+```
 
 ## 编辑器：单位行为快捷选择
 

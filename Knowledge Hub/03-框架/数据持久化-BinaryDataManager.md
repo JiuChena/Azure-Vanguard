@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, persistence, messagepack]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-11-16
 ---
 
 # 数据持久化（BinaryDataManager）
@@ -14,6 +14,7 @@ updated: 2026-10-14
 - **[Key] 契约只追加不重排**；首个字段固定为 `version`，是未来数据迁移的唯一抓手（schema version，迁移链 switch-case 逐版升级，与热更包版本无关）
 - 反序列化失败或文件不存在时返回 `default`，各管理器用 `?? new T()` 兜底为新档
 - 动态格式化器只接受 public 类型；[MessagePackObject] 类型**所有 public 成员必须标 [Key] 或 [IgnoreMember]**
+- MessagePack 3.1.4 的 `Assets/Plugins/MessagePack/MessagePack.SourceGenerator.dll` 必须带 `RoslynAnalyzer` 标签且禁止作为普通运行插件加载。它为 `[MessagePackObject]` 生成IL2CPP所需formatter；仅有运行库时编辑器Mono能动态生成，IL2CPP Player会因formatter未注册而无法读取配置和存档。新增类型须验证生成结果与Player，不能仅看编辑器成功。
 
 ## API
 

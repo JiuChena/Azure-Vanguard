@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "tableName": "Wave_LV_0003",
+  "rows": [
+    {
+      "id": "WT_0003_01",
+      "stageId": "LV_0003",
+      "waveId": "W0001",
+      "enemyCreatePointId": "P1",
+      "routeId": "R0001",
+      "timeNode": "3[EN_Solider_AR_0001@1:3]",
+      "startCondition": ""
+    },
+    {
+      "id": "WT_0003_02",
+      "stageId": "LV_0003",
+      "waveId": "W0001",
+      "enemyCreatePointId": "P2",
+      "routeId": "R0001",
+      "timeNode": "8[EN_Solider_AR_0001@1:2]",
+      "startCondition": ""
+    },
+    {
+      "id": "WT_0003_03",
+      "stageId": "LV_0003",
+      "waveId": "W0002",
+      "enemyCreatePointId": "P1",
+      "routeId": "R0001",
+      "timeNode": "4[EN_Solider_AR_0001@2:3]",
+      "startCondition": "clear"
+    },
+    {
+      "id": "WT_0003_04",
+      "stageId": "LV_0003",
+      "waveId": "W0002",
+      "enemyCreatePointId": "P2",
+      "routeId": "R0001",
+      "timeNode": "8[EN_Solider_AR_0001@2:3]",
+      "startCondition": "clear"
+    }
+  ]
+}

@@ -85,5 +85,41 @@ namespace Core.Gear
             _tables.Add(tableName, table);
             return table;
         }
+
+        /// <summary>
+        /// 按表名一次性读取行列表：不建主键索引、不写缓存、不与其他调用共享实例。
+        /// 适用于"打开面板遍历构造 / 进战斗读一份"的短生命周期表（如 StageTable、章波次表）——
+        /// 用完丢引用即可，不占 <see cref="DataTableManager"/> 缓存。
+        /// </summary>
+        /// <typeparam name="TRow">行类型，需与导出工具的列一一对应。</typeparam>
+        /// <param name="tableName">表名（不含扩展名，与 Excel 页签名一致）。</param>
+        /// <returns>表内原始顺序的行列表；加载/反序列化失败返回空列表（已 LogError）。</returns>
+        public async Task<IReadOnlyList<TRow>> LoadRowsAsync<TRow>(string tableName)
+        {
+            if (string.IsNullOrWhiteSpace(tableName))
+            {
+                throw new ArgumentException("表名不能为空。", nameof(tableName));
+            }
+
+            _source ??= new AddressableTableSource();
+            byte[] bytes = await _source.LoadTableBytesAsync(tableName);
+            if (bytes == null || bytes.Length == 0)
+            {
+                Debug.LogError($"配置表 '{tableName}' 数据为空，请检查导出工具是否已生成该表。");
+                return Array.Empty<TRow>();
+            }
+
+            ConfigTableFile<TRow> file = _runtime.Deserialize<ConfigTableFile<TRow>>(bytes);
+            if (file?.Rows == null)
+            {
+                Debug.LogError($"配置表 '{tableName}' 反序列化失败，请检查行类型 [Key] 列名是否与 Excel 表头一致。");
+                return Array.Empty<TRow>();
+            }
+            if (file.Version > CurrentFileVersion)
+            {
+                Debug.LogWarning($"配置表 '{tableName}' 文件版本 {file.Version} 高于运行时约定的 {CurrentFileVersion}，可能需要更新客户端。");
+            }
+            return file.Rows;
+        }
     }
 }

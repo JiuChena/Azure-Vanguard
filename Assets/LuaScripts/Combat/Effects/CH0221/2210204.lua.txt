@@ -1,0 +1,18 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+local activation = CS.Framework.Gameplay.Battle.LuaEffectActivation
+return { activate = function(context)
+    local source = context.Source
+    context:Apply(source)
+    local lowest = nil
+    for index = 0, context.Count - 1 do
+        local unit = context:UnitAt(index)
+        if not activation.Same(unit, source) and activation.Alive(unit) and activation.SameCamp(unit, source)
+            and (lowest == nil or activation.Health(unit) < activation.Health(lowest)) then lowest = unit end
+    end
+    if lowest then context:Apply(lowest) end
+end, create = function()
+    return { initialize = function(self, instance)
+        api.Heal(instance, api.Stat(instance, stat.MaxHp) * api.Parameter(instance, "healRatio"))
+    end }
+end }

@@ -32,10 +32,17 @@ namespace Framework.Gameplay.Battle
                 return null;
             }
 
-            string stageId = config.LevelConfig.StageId;
+            // 关卡身份和波次表由 CombatService 从 StageTable 注入。
+            string stageId = config.StageId;
             if (string.IsNullOrEmpty(stageId))
             {
-                Debug.LogError("[CombatAssembly] LevelConfig.stageId 未配置。", config.LevelConfig);
+                Debug.LogError("[CombatAssembly] 关卡未注入 stageId。", config.LevelConfig);
+                return null;
+            }
+            string waveTable = config.WaveTable;
+            if (string.IsNullOrEmpty(waveTable))
+            {
+                Debug.LogError("[CombatAssembly] 关卡表未注入 waveTable。", config.LevelConfig);
                 return null;
             }
             if (config.GuardPoint == null)
@@ -44,16 +51,16 @@ namespace Framework.Gameplay.Battle
                 return null;
             }
 
-            string[] deployIds = ResolveDeployUnitIds();
+            string[] deployIds = config.DeployUnitIds ?? ResolveDeployUnitIds();
             if (deployIds.Length == 0) return null;
 
-            if (!await BattleDataModule.PreloadAsync(deployIds, stageId))
+            if (!await BattleDataModule.PreloadAsync(deployIds, stageId, waveTable))
             {
                 Debug.LogError("[CombatAssembly] 数据预热失败（缺失项见上方 BattleData 报错）。");
                 return null;
             }
 
-            // 波次序列：StageId 查 StageTable（GetWaveGroups 内部做关卡行/波次行引用报错）
+            // 波次序列：按注入的波次表与 stageId 过滤（GetWaveGroups 内部做缺行/缺 stageId 报错）
             IReadOnlyList<WaveGroup> waveGroups = BattleDataModule.GetWaveGroups(stageId);
             BattleDataPack pack = BuildPack(deployIds, waveGroups);
 
@@ -91,7 +98,7 @@ namespace Framework.Gameplay.Battle
         }
 
         // ⑥ 打包：预热结果 → 数据包。角色来自部署名单（CharacterTable.Cost）；
-        // 敌人按 (id, 等级) 去重补入 Stats/NormalAttacks（键 = id@等级）。
+        // 敌人按 (id, 等级) 去重补入 Stats（键 = id@等级）。
         private static BattleDataPack BuildPack(string[] unitIds, IReadOnlyList<WaveGroup> waveGroups)
         {
             var pack = new BattleDataPack();
@@ -104,10 +111,6 @@ namespace Framework.Gameplay.Battle
                 if (BattleDataModule.TryGetUnitStats(unitId, out BattleUnitStats stats))
                 {
                     pack.Stats[unitId] = stats;
-                }
-                if (BattleDataModule.TryGetNormalAttack(unitId, out BattleDataModule.NormalAttackData normalAttack))
-                {
-                    pack.NormalAttacks[unitId] = normalAttack;
                 }
                 if (characters != null && characters.TryGet(unitId, out CharacterRow row))
                 {
@@ -134,10 +137,6 @@ namespace Framework.Gameplay.Battle
                             if (BattleDataModule.TryGetUnitStats(statsKey, out BattleUnitStats stats))
                             {
                                 pack.Stats[statsKey] = stats;
-                            }
-                            if (BattleDataModule.TryGetNormalAttack(statsKey, out BattleDataModule.NormalAttackData normalAttack))
-                            {
-                                pack.NormalAttacks[statsKey] = normalAttack;
                             }
                         }
                     }

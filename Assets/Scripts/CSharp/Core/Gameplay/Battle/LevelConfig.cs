@@ -1,12 +1,31 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Framework.Gameplay.Battle
 {
+    /// <summary>一条攻击属性对护甲属性的最终伤害倍率。</summary>
+    [Serializable]
+    public struct BattleAttributeRule
+    {
+        // 与攻击属性配置的 ID 一致。
+        [Tooltip("攻击属性 ID")]
+        public string attackAttribute;
+
+        // 与受击方护甲属性配置的 ID 一致。
+        [Tooltip("护甲属性 ID")]
+        public string armorAttribute;
+
+        // 最终伤害乘区，0 表示免疫。
+        [Min(0f), Tooltip("最终伤害倍率，1 为中性，0 为免疫")]
+        public float multiplier;
+    }
+
     /// <summary>
     /// 关卡配置（SO）：一场战斗的静态参数——守点/点数经济/波次序列。
     /// 资产放 Assets/Configurations/Battle/，入 Addressables 组 Configuration-Battle（地址=levelId）。
-    /// 静态参数（守点血量/点数经济/胜负策略）在本 SO 配置；波次序列唯一走 StageTable
-    /// （stageId 查表 waveIds，有序）。
+    /// 本 SO 只承载关卡静态参数与胜负策略资产引用；关卡身份（stageId）与章波次表
+    /// 由选关面板在出击时注入 CombatService，不走 SO。
     /// 胜负策略经 evaluatorAsset（GuardPointEvaluatorAsset 引用）关卡级注入，切片 2 随胜负系统补字段。
     /// </summary>
     [CreateAssetMenu(menuName = "AzureVanguard/Battle/LevelConfig", fileName = "LV_New")]
@@ -29,13 +48,16 @@ namespace Framework.Gameplay.Battle
         [Tooltip("点数上限（时间供给封顶，服务器可推算任意时刻上限）")]
         [SerializeField] private int pointCap = 50;
 
-        [Header("Waves")]
-        [Tooltip("关卡 id（StageTable 主键；波次序列查表 waveIds，有序）")]
-        [SerializeField] private string stageId = "LV_0001";
-
         [Header("Outcome")]
         [Tooltip("胜负策略资产（普通关=守点默认实现；挑战关引用继承变体）")]
         [SerializeField] private GuardPointEvaluatorAsset evaluatorAsset;
+
+        // 有序属性规则，未匹配时伤害倍率为 1。
+        [SerializeField, Tooltip("攻击属性对护甲属性的最终伤害倍率，按顺序使用第一个匹配项")]
+        private BattleAttributeRule[] attributeRules = Array.Empty<BattleAttributeRule>();
+
+        /// <summary>当前关卡启用的属性克制规则。</summary>
+        public IReadOnlyList<BattleAttributeRule> AttributeRules => attributeRules;
 
         // 守点最大生命
         public int GuardPointMaxHp => guardPointMaxHp;
@@ -51,9 +73,6 @@ namespace Framework.Gameplay.Battle
 
         // 点数上限
         public int PointCap => pointCap;
-
-        // 关卡 id（StageTable 主键，波次序列查表）
-        public string StageId => stageId;
 
         // 胜负策略资产（关卡级注入；null 时装配层兜底 new GuardPointEvaluator）
         public GuardPointEvaluatorAsset EvaluatorAsset => evaluatorAsset;

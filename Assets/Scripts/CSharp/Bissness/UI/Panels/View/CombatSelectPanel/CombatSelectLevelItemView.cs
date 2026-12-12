@@ -1,3 +1,4 @@
+using Framework.Gameplay.Player;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,6 +25,18 @@ public class CombatSelectLevelItemView : MonoBehaviour
     // 按钮文案文本（Button/Text 节点，如 "Battle"）
     public TMP_Text enterButtonText;
 
+    [Header("Stage Grades")]
+    [Tooltip("Grade sprite shown for an S result.")]
+    [SerializeField] private Sprite rankS;
+    [Tooltip("Grade sprite shown for an A result.")]
+    [SerializeField] private Sprite rankA;
+    [Tooltip("Grade sprite shown for a B result.")]
+    [SerializeField] private Sprite rankB;
+    [Tooltip("Grade sprite shown for a C result.")]
+    [SerializeField] private Sprite rankC;
+    [Tooltip("Dash shown when the stage has no completed result.")]
+    [SerializeField] private GameObject unplayedMark;
+
     private void Awake()
     {
         EnsureBindings();
@@ -43,5 +56,26 @@ public class CombatSelectLevelItemView : MonoBehaviour
         {
             enterButtonText = enterButton.transform.Find("Text")?.GetComponent<TMP_Text>();
         }
+    }
+
+    /// <summary>Rebinds the grade image and unplayed mark when the row is rented from the pool.</summary>
+    /// <param name="rank">The saved grade, or None if the stage has no recorded result.</param>
+    public void SetRank(StageRank rank)
+    {
+        Sprite sprite = rank switch
+        {
+            StageRank.S => rankS,
+            StageRank.A => rankA,
+            StageRank.B => rankB,
+            StageRank.C => rankC,
+            _ => null
+        };
+
+        if (scoreIcon != null)
+        {
+            scoreIcon.sprite = sprite;
+            scoreIcon.enabled = sprite != null;
+        }
+        if (unplayedMark != null) unplayedMark.SetActive(sprite == null);
     }
 }

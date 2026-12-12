@@ -16,6 +16,9 @@ namespace Framework.Gameplay.Abilities
         // 当前单位对象，用于日志关联。
         private readonly GameObject _owner;
 
+        /// <summary>当前单位绑定的静态表现配置。</summary>
+        public UnitConfig UnitConfig => _unitConfig;
+
         /// <summary>
         /// 创建当前实体 BE 行为的公开运行时数据。
         /// </summary>

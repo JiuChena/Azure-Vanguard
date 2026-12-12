@@ -197,12 +197,14 @@ MonoBehaviour:
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
-          execute: {fileID: 11400000, guid: 56e00e8e0b9024f4aa7ea234149722a5, type: 2}
+          luaScript: {fileID: 4900000, guid: 6bd5c021480b4849a56455ff4a3a09b0, type: 3}
+          luaEntry: skillBuff
         - authoringTrackName: Heal
           time: 3.45
           referenceBone: 
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
-          execute: {fileID: 11400000, guid: de5551edd2ff34d49ad232a6138f9d1c, type: 2}
+          luaScript: {fileID: 4900000, guid: 6bd5c021480b4849a56455ff4a3a09b0, type: 3}
+          luaEntry: skillHeal
         logEvents: 0

@@ -77,6 +77,12 @@ namespace Framework.Gameplay.Battle
         // 索敌策略（Nearest / LowestHP / Middle；空 = Nearest；角色表 targetingPolicy 列）
         public readonly string TargetingPolicy;
 
+        public readonly bool IsBoss;
+
+        // 属性 ID 留空时不参加克制匹配。
+        public readonly string AttackAttribute;
+        public readonly string ArmorAttribute;
+
         /// <summary>全字段构造（装配出口唯一入口，防漏字段）；转向/锁头/侧偏/阻挡半径/守点消耗/能量/技能字段带默认值，未配时不生效。</summary>
         public BattleUnitStats(int maxHp, int atk, int def, float critRate, float critDmg,
             float moveSpeed, float atkInterval, float range,
@@ -84,9 +90,12 @@ namespace Framework.Gameplay.Battle
             float bulletSpread = 0f, string headNode = null, float stopLateralOffset = 0f,
             float blockRadius = 0.8f, int guardPointDamage = 0, int maxEnergy = 0,
             float energyRecharge = 1f, int skillEId = 0, int skillQId = 0, int normalAtkId = 0,
-            float damageBonus = 0f, float healBonus = 0f, string targetingPolicy = null)
+            float damageBonus = 0f, float healBonus = 0f, string targetingPolicy = null, bool isBoss = false,
+            string attackAttribute = null, string armorAttribute = null)
         {
             MaxHp = maxHp;
+            AttackAttribute = attackAttribute?.Trim();
+            ArmorAttribute = armorAttribute?.Trim();
             Atk = atk;
             Def = def;
             CritRate = critRate;
@@ -109,6 +118,7 @@ namespace Framework.Gameplay.Battle
             DamageBonus = damageBonus;
             HealBonus = healBonus;
             TargetingPolicy = targetingPolicy;
+            IsBoss = isBoss;
         }
     }
 }

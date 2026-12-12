@@ -3,34 +3,40 @@
   "tableName": "BreakthroughTable",
   "rows": [
     {
-      "breakStage": 1,
-      "levelCap": 40,
-      "costItems": "Currency_CreditPoint:20000,Material_BreakthroughCore:3,Material_RefineCrystal:5",
-      "unlockNodeIds": ""
+      "characterId": "CH0221",
+      "cap1": 40,
+      "cost1": "Currency_CreditPoint:20000,Material_BreakthroughCore:3,Material_RefineCrystal:5",
+      "bonus1": "",
+      "cap2": 50,
+      "cost2": "Currency_CreditPoint:40000,Material_BreakthroughCore:5,Material_RefineCrystal:8",
+      "bonus2": "atk:4%",
+      "cap3": 60,
+      "cost3": "Currency_CreditPoint:60000,Material_BreakthroughCore:8,Material_RefineCrystal:12",
+      "bonus3": "hp:5%",
+      "cap4": 70,
+      "cost4": "Currency_CreditPoint:100000,Material_BreakthroughCore:12,Material_RefineCrystal:16",
+      "bonus4": "crit:5%",
+      "cap5": 80,
+      "cost5": "Currency_CreditPoint:160000,Material_BreakthroughCore:16,Material_RefineCrystal:24",
+      "bonus5": "critdmg:10%"
     },
     {
-      "breakStage": 2,
-      "levelCap": 50,
-      "costItems": "Currency_CreditPoint:40000,Material_BreakthroughCore:5,Material_RefineCrystal:8",
-      "unlockNodeIds": "22121"
-    },
-    {
-      "breakStage": 3,
-      "levelCap": 60,
-      "costItems": "Currency_CreditPoint:60000,Material_BreakthroughCore:8,Material_RefineCrystal:12",
-      "unlockNodeIds": "22122"
-    },
-    {
-      "breakStage": 4,
-      "levelCap": 70,
-      "costItems": "Currency_CreditPoint:100000,Material_BreakthroughCore:12,Material_RefineCrystal:16",
-      "unlockNodeIds": "22123"
-    },
-    {
-      "breakStage": 5,
-      "levelCap": 80,
-      "costItems": "Currency_CreditPoint:160000,Material_BreakthroughCore:16,Material_RefineCrystal:24",
-      "unlockNodeIds": "22124"
+      "characterId": "CH0209",
+      "cap1": 40,
+      "cost1": "Currency_CreditPoint:20000,Material_BreakthroughCore:3,Material_RefineCrystal:5",
+      "bonus1": "",
+      "cap2": 50,
+      "cost2": "Currency_CreditPoint:40000,Material_BreakthroughCore:5,Material_RefineCrystal:8",
+      "bonus2": "",
+      "cap3": 60,
+      "cost3": "Currency_CreditPoint:60000,Material_BreakthroughCore:8,Material_RefineCrystal:12",
+      "bonus3": "",
+      "cap4": 70,
+      "cost4": "Currency_CreditPoint:100000,Material_BreakthroughCore:12,Material_RefineCrystal:16",
+      "bonus4": "",
+      "cap5": 80,
+      "cost5": "Currency_CreditPoint:160000,Material_BreakthroughCore:16,Material_RefineCrystal:24",
+      "bonus5": ""
     }
   ]
 }

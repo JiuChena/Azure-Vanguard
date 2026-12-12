@@ -10,6 +10,8 @@ namespace Core.Gear
     {
         // 该状态所属实体的运行时上下文，在状态注册时绑定。
         private TContext _context;
+        // 该状态所属的状态机引用，用于把 MarkDirty 上报为全局脏标志。
+        private BetterHSM<TContext> _ownerHsm;
         // 本状态离开时需要仲裁的中断边容器。
         private readonly StateInterruptContainer<TContext> _interrupts = new StateInterruptContainer<TContext>();
         // 父状态引用，注册期由 HSM 唯一一次写入；根状态为 null。
@@ -55,6 +57,11 @@ namespace Core.Gear
         internal bool ShouldEvaluateInterrupts => !_isInterruptGatingEnabled || _isDirty;
 
         /// <summary>
+        /// 获取本状态是否启用了中断门控（构建期判定整图能否走全局脏快路径）。
+        /// </summary>
+        internal bool IsInterruptGatingEnabled => _isInterruptGatingEnabled;
+
+        /// <summary>
         /// 绑定状态所属实体的运行时上下文。
         /// </summary>
         /// <param name="context">当前 HSM 绑定的实体上下文。</param>
@@ -63,6 +70,15 @@ namespace Core.Gear
             // 状态实例只能归属一个实体状态机。
             _context = context;
             _isAttached = true;
+        }
+
+        /// <summary>
+        /// 绑定状态所属的状态机：MarkDirty 时用于上报全局脏标志。
+        /// </summary>
+        /// <param name="ownerHsm">当前状态机实例。</param>
+        internal void BindOwner(BetterHSM<TContext> ownerHsm)
+        {
+            _ownerHsm = ownerHsm;
         }
 
         /// <summary>
@@ -90,7 +106,11 @@ namespace Core.Gear
         /// </summary>
         public void MarkDirty()
         {
+            // 已脏则不重复上报：同帧多次调用合并为一次，且不重复触碰全局标志。
+            if (_isDirty) return;
+
             _isDirty = true;
+            if (_ownerHsm != null) _ownerHsm.NotifyDirty();
         }
 
         /// <summary>

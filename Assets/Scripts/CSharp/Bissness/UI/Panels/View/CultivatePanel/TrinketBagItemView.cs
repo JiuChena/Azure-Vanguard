@@ -26,7 +26,7 @@ public class TrinketBagItemView : MonoBehaviour, IPointerEnterHandler, IPointerE
     //个位数（Count/units digit）
     public Image unitsDigit;
 
-    //整格点击（ClickCatcher 上的 Button）：点击 = 穿戴；点击音效由同行 InteractionAudioHelper 持久化接线承担
+    // 整格点击用于穿戴，交互反馈由 ClickCatcher 上的 ButtonExpand 处理。
     public Button clickButton;
 
     //数字底图（D_Font，上排 0-4、下排 5-9；Inspector 拖入，运行时按 5×2 等分网格切片）

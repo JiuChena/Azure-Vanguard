@@ -1,11 +1,14 @@
 ﻿using UnityEngine;
 
+using UnityEngine.UI;
+
 namespace Core.Gear
 {
     /// <summary>
     /// UI 面板抽象基类。生命周期：EventInit（Awake）→ ComponentInit（Start）→ OnUpdate（Update）。
     /// 关闭时由 PanelManager 通过 Timer 延迟销毁，给退出动画留出播放时间。
     /// </summary>
+    [RequireComponent(typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster))]
     public abstract class PanelBase : MonoBehaviour
     {
         /// <summary>
@@ -48,11 +51,22 @@ namespace Core.Gear
         /// </summary>
         public string PanelName { get; internal set; }
 
+        /// <summary>根 Canvas，由面板管理器在打开时缓存，用于排序和输入。</summary>
+        internal Canvas PanelCanvas { get; set; }
+
         /// <summary>
-        /// 是否常驻面板：常驻面板不入关闭栈（OpenPanel 跳过压栈），因此 <see cref="PanelManager.CloseAllPanels"/>
-        /// 清栈与 ESC 弹栈都触不到它；面板本身仍注册在管理器字典中，GetPanel 查询不受影响。
+        /// 是否为常驻面板；<see cref="PanelManager.CloseAllPanels"/> 会跳过常驻面板。
         /// </summary>
         public virtual bool ResidentPanel => false;
+
+        /// <summary>打开方指定的返回目标；未指定时使用默认目标。</summary>
+        public PanelBase RebackPanel { get; internal set; }
+
+        /// <summary>是否作为默认返回目标。</summary>
+        internal virtual bool IsDefaultRebackPanel => false;
+
+        /// <summary>是否接收 ESC 按键。</summary>
+        public virtual bool ReceivesEscape => true;
 
         private void Awake() { EventInit(); }
         private void Start() { ComponentInit(); }
@@ -110,13 +124,11 @@ namespace Core.Gear
         protected virtual void OnUpdate() { }
 
         /// <summary>
-        /// ESC 键按下时由 PanelManager 调用。默认关闭自己（调用 PanelManager.ColsePanel）。
-        /// 子类可覆写以实现自定义返回逻辑（如弹确认框、先返回上一页）；若不想关闭，
-        /// 覆写中不调用 ColsePanel 即可，面板保持存活并继续留在关闭栈中。
+        /// 返回指定面板或默认面板。子类可重写此方法，优先处理面板内的页面切换，或禁止返回。
         /// </summary>
-        public virtual void OnEscapePressed()
+        public virtual void Reback()
         {
-            PanelManager.Instance.ClosePanel(this);
+            PanelManager.Instance.Reback(this);
         }
     }
 }

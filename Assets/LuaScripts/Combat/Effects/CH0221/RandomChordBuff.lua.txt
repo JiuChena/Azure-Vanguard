@@ -1,0 +1,8 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local candidates = { 2210201, 2210202, 2210203 }
+return { activate = function(context) context:Apply(context.Source) end, create = function()
+    return { initialize = function(self, instance)
+        local index = api.Random(instance, #candidates) + 1
+        api.Register(instance, candidates[index], api.Level(instance))
+    end }
+end }

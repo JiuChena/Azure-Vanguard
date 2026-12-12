@@ -67,11 +67,14 @@ Shader "GTS/General Toony Shader"
 
         _Contrast("对比度", Range(0, 2)) = 1
 
-        [Enum(Off, Write, Read)] _StencilMode("模板测试模式", Float) = 0
-        _StencilRef("模板值", Range(0, 255)) = 1
-        [Enum(UnityEngine.Rendering.CompareFunction)] _StencilCompare("模板比较", Float) = 6
-        [HideInInspector] _StencilForwardComp("Stencil Forward Comp", Float) = 8
-        [HideInInspector] _StencilForwardOp("Stencil Forward Op", Float) = 2
+        [Enum(Other,0,Hair,1,Face,2)] _HairFaceType("材质种类", Float) = 0
+        _HairFaceBlend("眉眼透出强度", Range(0, 1)) = 0.5
+        _HairFaceAngleStart("淡出起始角度", Range(0, 90)) = 30
+        _HairFaceAngleEnd("淡出结束角度", Range(0, 90)) = 80
+        [HideInInspector] _HairFaceStencilRef("Stencil Ref", Float) = 0
+        [HideInInspector] _HairFaceZWrite("Hair Face ZWrite", Float) = 1
+        [HideInInspector] _HairOutlineStencilComp("Hair Outline Stencil Compare", Float) = 8
+        [HideInInspector] _HairOutlineStencilWriteMask("Hair Outline Stencil Write Mask", Float) = 1
 
         _RimColor("边缘光色", Color) = (1,1,1,1)
         _RimMin("边缘光起始", Range(0, 1)) = 0.8
@@ -110,15 +113,14 @@ Shader "GTS/General Toony Shader"
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
         LOD 0
         
-        //模板测试（前向门控）：写入模式=标记缓冲区；读取模式=比较通过才渲染（不过不画）；关闭=中立
-        Stencil { Ref [_StencilRef] Comp [_StencilForwardComp] Pass [_StencilForwardOp] }
-
         //描边通道
         Pass
         {
             Name "Outline"
             
             Cull Front
+            ZWrite [_HairFaceZWrite]
+            Stencil { Ref 1 ReadMask 1 WriteMask [_HairOutlineStencilWriteMask] Comp [_HairOutlineStencilComp] Pass Zero }
 
             HLSLPROGRAM
             
@@ -207,6 +209,9 @@ Shader "GTS/General Toony Shader"
             Tags { "LightMode"="UniversalForward" }
             Blend [_BlendSrc] [_BlendDst]
             Cull Off
+            ZWrite On
+            ZTest LEqual
+            Stencil { Ref [_HairFaceStencilRef] ReadMask 1 WriteMask 1 Comp Always Pass Replace }
 
             HLSLPROGRAM
             
@@ -217,6 +222,7 @@ Shader "GTS/General Toony Shader"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma shader_feature_local _USEADDITIONALLIGHTDIFFUSE_ON
             #pragma shader_feature_local _USESPECULAR_ON
@@ -289,6 +295,10 @@ Shader "GTS/General Toony Shader"
             float _RimTextureWeight;
             float _Transparency;
             half4 _TransparencyMap_ST;
+            float _HairFaceType;
+            float _HairFaceBlend;
+            float _HairFaceAngleStart;
+            float _HairFaceAngleEnd;
             float _TransparencyChannel;
             float _GhostAlpha;
             CBUFFER_END
@@ -299,6 +309,7 @@ Shader "GTS/General Toony Shader"
             sampler2D _SpecularMap;
             sampler2D _EmissionMap;
             sampler2D _TransparencyMap;
+            float _HairFacePass;
 
             struct VertexInput
             {
@@ -365,6 +376,8 @@ Shader "GTS/General Toony Shader"
             
             half4 frag(VertexOutput o) : SV_Target
             {
+                if (_HairFacePass < -0.5 && _HairFaceType > 0.5) discard;
+                if (_HairFacePass > 0.5 && _HairFaceType < 1.5) discard;
                 //uv处理、切线空间TBN矩阵计算、世界法线转换
                 half2 uv = o.uv.xy * _MaskTex_ST.xy + _MaskTex_ST.zw;
                 
@@ -379,17 +392,9 @@ Shader "GTS/General Toony Shader"
                 half NL = dot(worldNormal, _MainLightPosition.xyz);
                 
                 //计算阴影像素所在位置、计算该像素所受光照（Light）、计算该像素的光照衰减
-                half4 shadowCoords = 0;
+                float4 shadowCoords = TransformWorldToShadowCoord(o.worldPosition);
                 Light mainLight = GetMainLight(shadowCoords);
                 half lightShadowAttenuation = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
-                {
-                    #if SHADOWS_SCREEN
-                    half4 clipPosition = TransformWorldToHClip(o.worldPosition);
-                    shadowCoords = ComputeScreenPos(clipPosition);
-                    #else
-                    TransformWorldToShadowCoord(o.worldPosition);
-                    #endif
-                }
                 
                 //遮蔽并入阴影计算：G 通道过滤值二值判定——遮蔽值高于过滤值视为阴影，低于过滤值不作为阴影
                 //采样提升为 half4 复用：G=遮蔽，B 通道=遮罩自发光，A 通道=亮度遮罩（MX 分工），不增加采样次数
@@ -600,6 +605,17 @@ Shader "GTS/General Toony Shader"
                 litColorFinal.a *= _GhostAlpha;
                 #endif
 
+                if (_HairFacePass > 0.5)
+                {
+                    float facing = saturate(dot(SafeNormalize(o.worldNormal), GetWorldSpaceNormalizeViewDir(o.worldPosition)));
+                    float angle = degrees(acos(saturate(facing)));
+                    float fadeStart = min(_HairFaceAngleStart, 89.99);
+                    float fadeEnd = min(max(_HairFaceAngleEnd, fadeStart + 0.01), 90.0);
+                    float angleWeight = 1.0 - smoothstep(fadeStart, fadeEnd, angle);
+                    litColorFinal.a *= saturate(_HairFaceBlend) * angleWeight;
+                    litColorFinal.rgb *= litColorFinal.a;
+                }
+                if (_HairFaceType > 0.5) clip(litColorFinal.a - 0.0001);
                 return litColorFinal;
             }
             

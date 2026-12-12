@@ -40,6 +40,9 @@ public class CombatPanelView : MonoBehaviour
     // 暂停按钮
     public Button pauseButton;
 
+    /// <summary>The page that owns the regular combat HUD.</summary>
+    public GameObject NormalPage { get; private set; }
+
     private void Awake()
     {
         EnsureBindings();
@@ -50,8 +53,10 @@ public class CombatPanelView : MonoBehaviour
     /// </summary>
     public void EnsureBindings()
     {
-        // 状态区四组文本：都在根节点 Status 分区下，节点名即引用语义
-        Transform status = transform.Find("Status");
+        // Bind the regular HUD within its page, including when the page is inactive.
+        Transform normalPage = transform.Find("NormalPage");
+        NormalPage = normalPage != null ? normalPage.gameObject : null;
+        Transform status = normalPage?.Find("Status");
         if (status != null)
         {
             if (costPointText == null) costPointText = status.Find("CostpointText")?.GetComponent<TMP_Text>();
@@ -63,11 +68,11 @@ public class CombatPanelView : MonoBehaviour
         // 暂停按钮
         if (pauseButton == null)
         {
-            pauseButton = transform.Find("Pause/Button")?.GetComponent<Button>();
+            pauseButton = normalPage?.Find("Pause/Button")?.GetComponent<Button>();
         }
 
         // 八个部署槽位：CharacterList/Container/CHOccupy1~8，逐槽兜底
-        Transform container = transform.Find("CharacterList/Container");
+        Transform container = normalPage?.Find("CharacterList/Container");
         for (int i = 0; i < slotRoots.Length; i++)
         {
             if (slotRoots[i] == null && container != null)

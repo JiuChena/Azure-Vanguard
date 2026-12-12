@@ -1,0 +1,28 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+local modifier = CS.Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType
+return { activate = function(context) context:Apply(context.Source) end, create = function()
+    local state = { recipients = {} }
+    function state:initialize(instance)
+        self.instance = instance
+        self.root = api.SameUnit(api.Target(instance), api.Source(instance))
+        if self.root then
+            for index = 0, api.UnitCount(instance) - 1 do self:unitSpawned(api.UnitAt(instance, index)) end
+        end
+        api.AddModifier(instance, stat.EnergyRecharge, modifier.Flat, api.Parameter(instance, "energyRechargeBonus"))
+        api.AddModifier(instance, stat.DamageBonus, modifier.Flat, api.Parameter(instance, "damageBonus"))
+    end
+    function state:unitSpawned(unit)
+        if not self.root then return end
+        local source = api.Source(self.instance)
+        if api.SameUnit(unit, source) or not api.Alive(unit) or not api.Alive(source) or not api.SameCamp(unit, source) then return end
+        local child = api.RegisterOn(self.instance, unit)
+        if api.OwnedChild(self.instance, child) then self.recipients[unit] = child end
+    end
+    function state:dispose()
+        for unit, child in pairs(self.recipients) do api.RemoveChild(self.instance, unit, child) end
+        self.recipients = {}
+        self.instance = nil
+    end
+    return state
+end }

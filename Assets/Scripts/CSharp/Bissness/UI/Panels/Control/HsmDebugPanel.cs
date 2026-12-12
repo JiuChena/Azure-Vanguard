@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 
 /// <summary>
-/// HSM 状态调试面板（F1 切换开/关，开关在 CombatSceneEntry）：
+/// HSM 状态调试面板（F5 切换开/关，开关在 CombatService）：
 /// - 点击选中：左键射线检测（selectUnitLayers，默认 Character 层），命中视图根经
 ///   CombatService.TryGetUnitByView 反查单位；UI 悬停（IsPointerOverGameObject）不穿透选中；
 /// - 状态读取纯轮询（BetterHSM 无转换事件、不存旧状态）：GAS OwnerContext TryGet(BetterHSM) →
@@ -206,27 +206,15 @@ public class HsmDebugPanel : PanelBase
         {
             return "Buff: not ready";
         }
-        if (buffData.BuffCount == 0) return "Buff: none";
+        if (buffData.EffectCount == 0) return "Effect: none";
 
-        var sb = new StringBuilder($"Buff {buffData.BuffCount}:");
-        foreach (IBuff buff in buffData.Buffs)
+        var sb = new StringBuilder($"Effect {buffData.EffectCount}:");
+        foreach (EffectInstance effect in buffData.Effects)
         {
-            string name = BattleDataModule.TryGetSkillEffect(buff.BuffId, out SkillEffectRow row) ? row.Name : $"#{buff.BuffId}";
-            if (buff is StatBuff statBuff)
-            {
-                var attrs = new StringBuilder();
-                foreach ((StatType type, float value) in statBuff.Attributes)
-                {
-                    attrs.Append($"{type}+{value:F2} ");
-                }
-                string remain = statBuff.RemainingTime < 0f ? "inf" : $"{statBuff.RemainingTime:F1}s";
-                string total = statBuff.Duration <= 0f ? "inf" : $"{statBuff.Duration:F1}s";
-                sb.Append($"\n  {name,-18}({buff.BuffId})  {attrs,-26}rem {remain}/{total}");
-            }
-            else
-            {
-                sb.Append($"\n  {name}({buff.BuffId})");
-            }
+            if (effect == null) continue;
+            string name = EffectDataLibrary.TryGet(effect.EffectId, out EffectRow row) ? row.Name : $"#{effect.EffectId}";
+            string remain = effect.RemainingTime < 0f ? "inf" : $"{effect.RemainingTime:F1}s";
+            sb.Append($"\n  {name}({effect.EffectId}) ×{effect.Stacks} rem {remain}");
         }
         return sb.ToString();
     }

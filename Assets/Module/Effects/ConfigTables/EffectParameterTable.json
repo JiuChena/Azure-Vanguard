@@ -1,0 +1,1133 @@
+{
+  "version": 1,
+  "tableName": "EffectParameterTable",
+  "rows": [
+    {
+      "paramId": "2210101.flatDamage.1",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 1,
+      "value": 50
+    },
+    {
+      "paramId": "2210101.flatDamage.2",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 2,
+      "value": 70
+    },
+    {
+      "paramId": "2210101.flatDamage.3",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 3,
+      "value": 90
+    },
+    {
+      "paramId": "2210101.flatDamage.4",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 4,
+      "value": 110
+    },
+    {
+      "paramId": "2210101.flatDamage.5",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 5,
+      "value": 130
+    },
+    {
+      "paramId": "2210101.flatDamage.6",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 6,
+      "value": 150
+    },
+    {
+      "paramId": "2210101.flatDamage.7",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 7,
+      "value": 170
+    },
+    {
+      "paramId": "2210101.flatDamage.8",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 8,
+      "value": 190
+    },
+    {
+      "paramId": "2210101.flatDamage.9",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 9,
+      "value": 210
+    },
+    {
+      "paramId": "2210101.flatDamage.10",
+      "effectId": 2210101,
+      "key": "flatDamage",
+      "level": 10,
+      "value": 230
+    },
+    {
+      "paramId": "2210101.multiplier.1",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 1,
+      "value": 1
+    },
+    {
+      "paramId": "2210101.multiplier.2",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 2,
+      "value": 1.08
+    },
+    {
+      "paramId": "2210101.multiplier.3",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 3,
+      "value": 1.16
+    },
+    {
+      "paramId": "2210101.multiplier.4",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 4,
+      "value": 1.24
+    },
+    {
+      "paramId": "2210101.multiplier.5",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 5,
+      "value": 1.3199999
+    },
+    {
+      "paramId": "2210101.multiplier.6",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 6,
+      "value": 1.4
+    },
+    {
+      "paramId": "2210101.multiplier.7",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 7,
+      "value": 1.48
+    },
+    {
+      "paramId": "2210101.multiplier.8",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 8,
+      "value": 1.56
+    },
+    {
+      "paramId": "2210101.multiplier.9",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 9,
+      "value": 1.64
+    },
+    {
+      "paramId": "2210101.multiplier.10",
+      "effectId": 2210101,
+      "key": "multiplier",
+      "level": 10,
+      "value": 1.72
+    },
+    {
+      "paramId": "2210201.atkFlat.1",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 1,
+      "value": 30
+    },
+    {
+      "paramId": "2210201.atkFlat.2",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 2,
+      "value": 33
+    },
+    {
+      "paramId": "2210201.atkFlat.3",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 3,
+      "value": 36
+    },
+    {
+      "paramId": "2210201.atkFlat.4",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 4,
+      "value": 39
+    },
+    {
+      "paramId": "2210201.atkFlat.5",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 5,
+      "value": 42
+    },
+    {
+      "paramId": "2210201.atkFlat.6",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 6,
+      "value": 45
+    },
+    {
+      "paramId": "2210201.atkFlat.7",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 7,
+      "value": 48
+    },
+    {
+      "paramId": "2210201.atkFlat.8",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 8,
+      "value": 51
+    },
+    {
+      "paramId": "2210201.atkFlat.9",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 9,
+      "value": 54
+    },
+    {
+      "paramId": "2210201.atkFlat.10",
+      "effectId": 2210201,
+      "key": "atkFlat",
+      "level": 10,
+      "value": 57
+    },
+    {
+      "paramId": "2210202.critRateBonus.1",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 1,
+      "value": 0.05
+    },
+    {
+      "paramId": "2210202.critRateBonus.2",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 2,
+      "value": 0.055
+    },
+    {
+      "paramId": "2210202.critRateBonus.3",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 3,
+      "value": 0.060000002
+    },
+    {
+      "paramId": "2210202.critRateBonus.4",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 4,
+      "value": 0.065
+    },
+    {
+      "paramId": "2210202.critRateBonus.5",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 5,
+      "value": 0.07
+    },
+    {
+      "paramId": "2210202.critRateBonus.6",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 6,
+      "value": 0.075
+    },
+    {
+      "paramId": "2210202.critRateBonus.7",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 7,
+      "value": 0.08
+    },
+    {
+      "paramId": "2210202.critRateBonus.8",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 8,
+      "value": 0.085
+    },
+    {
+      "paramId": "2210202.critRateBonus.9",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 9,
+      "value": 0.09
+    },
+    {
+      "paramId": "2210202.critRateBonus.10",
+      "effectId": 2210202,
+      "key": "critRateBonus",
+      "level": 10,
+      "value": 0.095
+    },
+    {
+      "paramId": "2210203.critDmgBonus.1",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 1,
+      "value": 0.1
+    },
+    {
+      "paramId": "2210203.critDmgBonus.2",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 2,
+      "value": 0.11
+    },
+    {
+      "paramId": "2210203.critDmgBonus.3",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 3,
+      "value": 0.120000005
+    },
+    {
+      "paramId": "2210203.critDmgBonus.4",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 4,
+      "value": 0.13
+    },
+    {
+      "paramId": "2210203.critDmgBonus.5",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 5,
+      "value": 0.14
+    },
+    {
+      "paramId": "2210203.critDmgBonus.6",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 6,
+      "value": 0.15
+    },
+    {
+      "paramId": "2210203.critDmgBonus.7",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 7,
+      "value": 0.16
+    },
+    {
+      "paramId": "2210203.critDmgBonus.8",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 8,
+      "value": 0.17
+    },
+    {
+      "paramId": "2210203.critDmgBonus.9",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 9,
+      "value": 0.18
+    },
+    {
+      "paramId": "2210203.critDmgBonus.10",
+      "effectId": 2210203,
+      "key": "critDmgBonus",
+      "level": 10,
+      "value": 0.19
+    },
+    {
+      "paramId": "2210204.healRatio.0",
+      "effectId": 2210204,
+      "key": "healRatio",
+      "level": 0,
+      "value": 0.15
+    },
+    {
+      "paramId": "2210301.auraRadius.0",
+      "effectId": 2210301,
+      "key": "auraRadius",
+      "level": 0,
+      "value": 8
+    },
+    {
+      "paramId": "2210301.critDmgBonus.1",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 1,
+      "value": 0.3
+    },
+    {
+      "paramId": "2210301.critDmgBonus.2",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 2,
+      "value": 0.31
+    },
+    {
+      "paramId": "2210301.critDmgBonus.3",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 3,
+      "value": 0.32000002
+    },
+    {
+      "paramId": "2210301.critDmgBonus.4",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 4,
+      "value": 0.33
+    },
+    {
+      "paramId": "2210301.critDmgBonus.5",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 5,
+      "value": 0.34
+    },
+    {
+      "paramId": "2210301.critDmgBonus.6",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 6,
+      "value": 0.35000002
+    },
+    {
+      "paramId": "2210301.critDmgBonus.7",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 7,
+      "value": 0.36
+    },
+    {
+      "paramId": "2210301.critDmgBonus.8",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 8,
+      "value": 0.37
+    },
+    {
+      "paramId": "2210301.critDmgBonus.9",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 9,
+      "value": 0.38
+    },
+    {
+      "paramId": "2210301.critDmgBonus.10",
+      "effectId": 2210301,
+      "key": "critDmgBonus",
+      "level": 10,
+      "value": 0.39000002
+    },
+    {
+      "paramId": "2210301.critRateBonus.1",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 1,
+      "value": 0.1
+    },
+    {
+      "paramId": "2210301.critRateBonus.2",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 2,
+      "value": 0.105000004
+    },
+    {
+      "paramId": "2210301.critRateBonus.3",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 3,
+      "value": 0.11
+    },
+    {
+      "paramId": "2210301.critRateBonus.4",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 4,
+      "value": 0.115
+    },
+    {
+      "paramId": "2210301.critRateBonus.5",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 5,
+      "value": 0.120000005
+    },
+    {
+      "paramId": "2210301.critRateBonus.6",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 6,
+      "value": 0.125
+    },
+    {
+      "paramId": "2210301.critRateBonus.7",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 7,
+      "value": 0.13
+    },
+    {
+      "paramId": "2210301.critRateBonus.8",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 8,
+      "value": 0.135
+    },
+    {
+      "paramId": "2210301.critRateBonus.9",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 9,
+      "value": 0.14
+    },
+    {
+      "paramId": "2210301.critRateBonus.10",
+      "effectId": 2210301,
+      "key": "critRateBonus",
+      "level": 10,
+      "value": 0.145
+    },
+    {
+      "paramId": "2210303.healRatio.1",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 1,
+      "value": 0.06
+    },
+    {
+      "paramId": "2210303.healRatio.2",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 2,
+      "value": 0.066
+    },
+    {
+      "paramId": "2210303.healRatio.3",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 3,
+      "value": 0.072
+    },
+    {
+      "paramId": "2210303.healRatio.4",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 4,
+      "value": 0.077999994
+    },
+    {
+      "paramId": "2210303.healRatio.5",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 5,
+      "value": 0.084
+    },
+    {
+      "paramId": "2210303.healRatio.6",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 6,
+      "value": 0.09
+    },
+    {
+      "paramId": "2210303.healRatio.7",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 7,
+      "value": 0.096
+    },
+    {
+      "paramId": "2210303.healRatio.8",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 8,
+      "value": 0.102
+    },
+    {
+      "paramId": "2210303.healRatio.9",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 9,
+      "value": 0.107999995
+    },
+    {
+      "paramId": "2210303.healRatio.10",
+      "effectId": 2210303,
+      "key": "healRatio",
+      "level": 10,
+      "value": 0.114
+    },
+    {
+      "paramId": "2210303.hpThreshold.0",
+      "effectId": 2210303,
+      "key": "hpThreshold",
+      "level": 0,
+      "value": 0.5
+    },
+    {
+      "paramId": "2210303.triggerCooldown.0",
+      "effectId": 2210303,
+      "key": "triggerCooldown",
+      "level": 0,
+      "value": 5
+    },
+    {
+      "paramId": "2210401.damageBonus.0",
+      "effectId": 2210401,
+      "key": "damageBonus",
+      "level": 0,
+      "value": 0.1
+    },
+    {
+      "paramId": "2210401.energyRechargeBonus.0",
+      "effectId": 2210401,
+      "key": "energyRechargeBonus",
+      "level": 0,
+      "value": 0.05
+    },
+    {
+      "paramId": "2211101.hpRatio.0",
+      "effectId": 2211101,
+      "key": "hpRatio",
+      "level": 0,
+      "value": 0.05
+    },
+    {
+      "paramId": "2211101.triggerChance.0",
+      "effectId": 2211101,
+      "key": "triggerChance",
+      "level": 0,
+      "value": 0.3
+    },
+    {
+      "paramId": "2090101.flatDamage.1",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 1,
+      "value": 50
+    },
+    {
+      "paramId": "2090101.flatDamage.2",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 2,
+      "value": 70
+    },
+    {
+      "paramId": "2090101.flatDamage.3",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 3,
+      "value": 90
+    },
+    {
+      "paramId": "2090101.flatDamage.4",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 4,
+      "value": 110
+    },
+    {
+      "paramId": "2090101.flatDamage.5",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 5,
+      "value": 130
+    },
+    {
+      "paramId": "2090101.flatDamage.6",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 6,
+      "value": 150
+    },
+    {
+      "paramId": "2090101.flatDamage.7",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 7,
+      "value": 170
+    },
+    {
+      "paramId": "2090101.flatDamage.8",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 8,
+      "value": 190
+    },
+    {
+      "paramId": "2090101.flatDamage.9",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 9,
+      "value": 210
+    },
+    {
+      "paramId": "2090101.flatDamage.10",
+      "effectId": 2090101,
+      "key": "flatDamage",
+      "level": 10,
+      "value": 230
+    },
+    {
+      "paramId": "2090101.multiplier.1",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 1,
+      "value": 1
+    },
+    {
+      "paramId": "2090101.multiplier.2",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 2,
+      "value": 1.08
+    },
+    {
+      "paramId": "2090101.multiplier.3",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 3,
+      "value": 1.16
+    },
+    {
+      "paramId": "2090101.multiplier.4",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 4,
+      "value": 1.24
+    },
+    {
+      "paramId": "2090101.multiplier.5",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 5,
+      "value": 1.3199999
+    },
+    {
+      "paramId": "2090101.multiplier.6",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 6,
+      "value": 1.4
+    },
+    {
+      "paramId": "2090101.multiplier.7",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 7,
+      "value": 1.48
+    },
+    {
+      "paramId": "2090101.multiplier.8",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 8,
+      "value": 1.56
+    },
+    {
+      "paramId": "2090101.multiplier.9",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 9,
+      "value": 1.64
+    },
+    {
+      "paramId": "2090101.multiplier.10",
+      "effectId": 2090101,
+      "key": "multiplier",
+      "level": 10,
+      "value": 1.72
+    },
+    {
+      "paramId": "2090201.multiplier.1",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 1,
+      "value": 1.2
+    },
+    {
+      "paramId": "2090201.multiplier.2",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 2,
+      "value": 1.3000001
+    },
+    {
+      "paramId": "2090201.multiplier.3",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 3,
+      "value": 1.4000001
+    },
+    {
+      "paramId": "2090201.multiplier.4",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 4,
+      "value": 1.5
+    },
+    {
+      "paramId": "2090201.multiplier.5",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 5,
+      "value": 1.6
+    },
+    {
+      "paramId": "2090201.multiplier.6",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 6,
+      "value": 1.7
+    },
+    {
+      "paramId": "2090201.multiplier.7",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 7,
+      "value": 1.8000001
+    },
+    {
+      "paramId": "2090201.multiplier.8",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 8,
+      "value": 1.9000001
+    },
+    {
+      "paramId": "2090201.multiplier.9",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 9,
+      "value": 2
+    },
+    {
+      "paramId": "2090201.multiplier.10",
+      "effectId": 2090201,
+      "key": "multiplier",
+      "level": 10,
+      "value": 2.1000001
+    },
+    {
+      "paramId": "2090202.slowRatio.1",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 1,
+      "value": 0.3
+    },
+    {
+      "paramId": "2090202.slowRatio.2",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 2,
+      "value": 0.32000002
+    },
+    {
+      "paramId": "2090202.slowRatio.3",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 3,
+      "value": 0.34
+    },
+    {
+      "paramId": "2090202.slowRatio.4",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 4,
+      "value": 0.36
+    },
+    {
+      "paramId": "2090202.slowRatio.5",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 5,
+      "value": 0.38
+    },
+    {
+      "paramId": "2090202.slowRatio.6",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 6,
+      "value": 0.4
+    },
+    {
+      "paramId": "2090202.slowRatio.7",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 7,
+      "value": 0.42000002
+    },
+    {
+      "paramId": "2090202.slowRatio.8",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 8,
+      "value": 0.44
+    },
+    {
+      "paramId": "2090202.slowRatio.9",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 9,
+      "value": 0.46
+    },
+    {
+      "paramId": "2090202.slowRatio.10",
+      "effectId": 2090202,
+      "key": "slowRatio",
+      "level": 10,
+      "value": 0.48000002
+    },
+    {
+      "paramId": "2090301.healRatio.1",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 1,
+      "value": 0.25
+    },
+    {
+      "paramId": "2090301.healRatio.2",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 2,
+      "value": 0.26
+    },
+    {
+      "paramId": "2090301.healRatio.3",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 3,
+      "value": 0.27
+    },
+    {
+      "paramId": "2090301.healRatio.4",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 4,
+      "value": 0.28
+    },
+    {
+      "paramId": "2090301.healRatio.5",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 5,
+      "value": 0.29
+    },
+    {
+      "paramId": "2090301.healRatio.6",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 6,
+      "value": 0.3
+    },
+    {
+      "paramId": "2090301.healRatio.7",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 7,
+      "value": 0.31
+    },
+    {
+      "paramId": "2090301.healRatio.8",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 8,
+      "value": 0.32
+    },
+    {
+      "paramId": "2090301.healRatio.9",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 9,
+      "value": 0.32999998
+    },
+    {
+      "paramId": "2090301.healRatio.10",
+      "effectId": 2090301,
+      "key": "healRatio",
+      "level": 10,
+      "value": 0.34
+    },
+    {
+      "paramId": "2090302.multiplier.1",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 1,
+      "value": 1.5
+    },
+    {
+      "paramId": "2090302.multiplier.2",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 2,
+      "value": 1.65
+    },
+    {
+      "paramId": "2090302.multiplier.3",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 3,
+      "value": 1.8
+    },
+    {
+      "paramId": "2090302.multiplier.4",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 4,
+      "value": 1.95
+    },
+    {
+      "paramId": "2090302.multiplier.5",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 5,
+      "value": 2.1
+    },
+    {
+      "paramId": "2090302.multiplier.6",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 6,
+      "value": 2.25
+    },
+    {
+      "paramId": "2090302.multiplier.7",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 7,
+      "value": 2.4
+    },
+    {
+      "paramId": "2090302.multiplier.8",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 8,
+      "value": 2.5500002
+    },
+    {
+      "paramId": "2090302.multiplier.9",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 9,
+      "value": 2.7
+    },
+    {
+      "paramId": "2090302.multiplier.10",
+      "effectId": 2090302,
+      "key": "multiplier",
+      "level": 10,
+      "value": 2.85
+    },
+    {
+      "paramId": "2090401.defPercent.0",
+      "effectId": 2090401,
+      "key": "defPercent",
+      "level": 0,
+      "value": 0.15
+    },
+    {
+      "paramId": "2090401.hpThreshold.0",
+      "effectId": 2090401,
+      "key": "hpThreshold",
+      "level": 0,
+      "value": 0.5
+    },
+    {
+      "paramId": "9010101.flatDamage.1",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 1,
+      "value": 30
+    },
+    {
+      "paramId": "9010101.flatDamage.2",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 2,
+      "value": 45
+    },
+    {
+      "paramId": "9010101.flatDamage.3",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 3,
+      "value": 60
+    },
+    {
+      "paramId": "9010101.flatDamage.4",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 4,
+      "value": 75
+    },
+    {
+      "paramId": "9010101.flatDamage.5",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 5,
+      "value": 90
+    },
+    {
+      "paramId": "9010101.flatDamage.6",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 6,
+      "value": 105
+    },
+    {
+      "paramId": "9010101.flatDamage.7",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 7,
+      "value": 120
+    },
+    {
+      "paramId": "9010101.flatDamage.8",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 8,
+      "value": 135
+    },
+    {
+      "paramId": "9010101.flatDamage.9",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 9,
+      "value": 150
+    },
+    {
+      "paramId": "9010101.flatDamage.10",
+      "effectId": 9010101,
+      "key": "flatDamage",
+      "level": 10,
+      "value": 165
+    },
+    {
+      "paramId": "9010101.multiplier.0",
+      "effectId": 9010101,
+      "key": "multiplier",
+      "level": 0,
+      "value": 1
+    }
+  ]
+}

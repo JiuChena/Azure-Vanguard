@@ -21,7 +21,8 @@
       "stopLateralOffset": 0.15,
       "blockRadius": 0.8,
       "guardPointDamage": 1,
-      "energyOnKill": 15
+      "energyOnKill": 15,
+      "isBoss": ""
     }
   ]
 }

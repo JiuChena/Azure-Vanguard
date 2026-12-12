@@ -24,6 +24,13 @@ MonoBehaviour:
     - Panels
     - UI
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ce3c5e0045d266b4fa2516b6a8a438ef
+    m_Address: TeamEditPanel
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Panels
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 49e2e1e62230b544c95661d2b842fb1e
     m_Address: CombatSelectPanel
     m_ReadOnly: 0
@@ -31,8 +38,29 @@ MonoBehaviour:
     - Panels
     - UI
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 52255dfaad3ed8e4ba06b4e547db1585
+    m_Address: StatPanel
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Panels
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 54832f51d67986e44a0b81e8b0e651b3
     m_Address: CultivatePanel
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Panels
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 56ad6f1423f8f6d44b9f914b60a54e5d
+    m_Address: CombatStatePanel
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Panels
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 844b03871cf3402a875f99e2eb397f91
+    m_Address: LoadingPanel
     m_ReadOnly: 0
     m_SerializedLabels:
     - Panels

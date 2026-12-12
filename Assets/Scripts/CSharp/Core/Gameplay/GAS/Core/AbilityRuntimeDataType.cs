@@ -17,6 +17,7 @@ namespace Framework.Gameplay.Abilities
         Stat,
         Display,
         Buff,
+        HUD,
         // </auto-generated>
     }
 }

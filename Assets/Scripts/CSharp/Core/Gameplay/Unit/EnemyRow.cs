@@ -23,6 +23,9 @@ namespace Framework.Gameplay.Unit
         [Key("camp")]
         public string Camp;
 
+        [Key("isBoss")]
+        public string IsBoss;
+
         // 1 级基准生命（随单位等级按 LevelTable.multiplier 成长，与角色同机制；v1 复用角色曲线，
         // 将来独立敌用曲线 = 换表名一行）——BattleDataModule 装配期按出兵等级折算
         [Key("hp")]
@@ -88,6 +91,14 @@ namespace Framework.Gameplay.Unit
         // 暴击伤害加成倍率（不含 1.0 基数）；v1 恒 0，列先备
         [Key("critDmg")]
         public float CritDmg;
+
+        // 最终伤害规则使用的攻击属性 ID。
+        [Key("attackAttribute")]
+        public string AttackAttribute;
+
+        // 最终伤害规则使用的护甲属性 ID。
+        [Key("armorAttribute")]
+        public string ArmorAttribute;
 
         /// <summary>表行主键。</summary>
         [IgnoreMember]

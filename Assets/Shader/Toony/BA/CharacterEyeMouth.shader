@@ -35,25 +35,25 @@ Shader "GTS/BACharacterEyeMouth"
         [Toggle(_DEBUG_EYELIGHT_ON)] _DebugEyeLight("调试:显示眼睛提亮度", Float) = 0
         [Toggle(_DEBUG_PARALLAX_ON)] _DebugParallax("调试:显示视差范围", Float) = 0
 
-        [Enum(Off, Write, Read)] _StencilMode("模板测试模式", Float) = 0
-        _StencilRef("模板值", Range(0, 255)) = 1
-        [Enum(UnityEngine.Rendering.CompareFunction)] _StencilCompare("模板比较", Float) = 6
-        [HideInInspector] _StencilForwardComp("Stencil Forward Comp", Float) = 8
-        [HideInInspector] _StencilForwardOp("Stencil Forward Op", Float) = 2
+        [Enum(Other,0,Hair,1,Face,2)] _HairFaceType("材质种类", Float) = 0
+        _HairFaceBlend("眉眼透出强度", Range(0, 1)) = 0.5
+        _HairFaceAngleStart("淡出起始角度", Range(0, 90)) = 30
+        _HairFaceAngleEnd("淡出结束角度", Range(0, 90)) = 80
+        [HideInInspector] _HairFaceStencilRef("Stencil Ref", Float) = 0
     }
     SubShader
     {
-        // Geometry-10：先于头发(Geometry)渲染并写入模板标记，供头发模板测试读取（眉毛透过头发组装）
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="TransparentCutout" "Queue"="Geometry-10" }
         LOD 100
-
-        //模板测试（前向门控）：写入模式=标记缓冲区；读取模式=比较通过才渲染（不过不画）；关闭=中立
-        Stencil { Ref [_StencilRef] Comp [_StencilForwardComp] Pass [_StencilForwardOp] }
 
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
             Blend [_BlendSrc] [_BlendDst]
+            Cull Back
+            ZWrite On
+            ZTest LEqual
+            Stencil { Ref [_HairFaceStencilRef] ReadMask 1 WriteMask 1 Comp Always Pass Replace }
 
             HLSLPROGRAM
             
@@ -98,9 +98,14 @@ Shader "GTS/BACharacterEyeMouth"
             float _BlendSrc;
             float _BlendDst;
             float _Transparency;
+            float _HairFaceType;
+            float _HairFaceBlend;
+            float _HairFaceAngleStart;
+            float _HairFaceAngleEnd;
 
             CBUFFER_END
             
+            float _HairFacePass;
             sampler2D _EyeTexture;
             sampler2D _MouthTexture;
             sampler2D _EyeMouthMask;
@@ -150,6 +155,8 @@ Shader "GTS/BACharacterEyeMouth"
             
             half4 frag(VertextOutput o) : SV_Target
             {
+                if (_HairFacePass < -0.5 && _HairFaceType > 0.5) discard;
+                if (_HairFacePass > 0.5 && _HairFaceType < 1.5) discard;
                 // 眼睛视差采样：视线方向→模型空间 XY 作 UV 偏移（凹面瞳孔立体感）
                 float3 viewDirWS = normalize(_WorldSpaceCameraPos.xyz - o.worldPosition);
                 float3 viewDirOS = TransformWorldToObjectDir(viewDirWS);
@@ -258,6 +265,18 @@ Shader "GTS/BACharacterEyeMouth"
                     finalColor.rgb = lerp(finalColor.rgb, 0, mark * (1 - mask));
                 #endif
 
+                if (_HairFacePass > 0.5)
+                {
+                    clip(0.5 - mask);
+                    float facing = saturate(dot(SafeNormalize(o.worldNormal), GetWorldSpaceNormalizeViewDir(o.worldPosition)));
+                    float angle = degrees(acos(saturate(facing)));
+                    float fadeStart = min(_HairFaceAngleStart, 89.99);
+                    float fadeEnd = min(max(_HairFaceAngleEnd, fadeStart + 0.01), 90.0);
+                    float angleWeight = 1.0 - smoothstep(fadeStart, fadeEnd, angle);
+                    finalColor.a *= saturate(_HairFaceBlend) * angleWeight;
+                    finalColor.rgb *= finalColor.a;
+                }
+                if (_HairFaceType > 0.5) clip(finalColor.a - 0.0001);
                 return finalColor;
             }
             

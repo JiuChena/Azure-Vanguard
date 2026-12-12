@@ -92,7 +92,6 @@ namespace Framework.Gameplay.Progression
         private const string TableNameCharacter = "CharacterTable";
         private const string TableNameCharacterLevel = "CharacterLevelTable";
         private const string TableNameBreakthrough = "BreakthroughTable";
-        private const string TableNameUnlockNode = "UnlockNodeTable";
         private const string TableNameWeapon = "WeaponTable";
         private const string TableNameWeaponLevel = "WeaponLevelTable";
         private const string TableNameItem = "ItemTable";
@@ -101,12 +100,11 @@ namespace Framework.Gameplay.Progression
         private static CharacterProgressionManager instance;
         public static CharacterProgressionManager Instance => instance ??= new CharacterProgressionManager();
 
-        // 八张养成表：EnsureTablesAsync 后可用（加载失败为 null，下次操作自动重试）
+        // 七张养成表：EnsureTablesAsync 后可用（加载失败为 null，下次操作自动重试）
         // 角色表、武器表与物品表主键为字符串 id（CH0221 / 技能书 1011）；其余五表主键为 int
         private DataTable<CharacterRow, string> characterTable;
         private DataTable<CharacterLevelRow, int> levelTable;
-        private DataTable<BreakthroughRow, int> breakthroughTable;
-        private DataTable<UnlockNodeRow, int> unlockNodeTable;
+        private DataTable<BreakthroughRow, string> breakthroughTable;
         private DataTable<WeaponRow, string> weaponTable;
         private DataTable<WeaponLevelRow, int> weaponLevelTable;
         private DataTable<ItemRow, string> itemTable;
@@ -117,10 +115,10 @@ namespace Framework.Gameplay.Progression
         #region 表接入
 
         /// <summary>
-        /// 确保八张养成表已加载；LoadTableAsync 命中缓存时直接短路，重复调用无代价。
+        /// 确保七张养成表已加载；LoadTableAsync 命中缓存时直接短路，重复调用无代价。
         /// 同步查询（GetLevelCap / GetUpgradeCost）或养成 UI 首次展示前 await 一次。
         /// </summary>
-        /// <returns>八张表全部就绪返回 true；任一加载失败返回 false（失败详情由 DataTableManager 报错定位）。</returns>
+        /// <returns>七张表全部就绪返回 true；任一加载失败返回 false（失败详情由 DataTableManager 报错定位）。</returns>
         public async Task<bool> EnsureReadyAsync()
         {
             return await EnsureTablesAsync();
@@ -129,9 +127,10 @@ namespace Framework.Gameplay.Progression
         /// <summary>
         /// 指定突破阶段的等级上限：stage 0 = 初始上限常量，stage N = 突破表行。
         /// </summary>
+        /// <param name="unitId">角色 id（突破表按角色一行）。</param>
         /// <param name="breakStage">突破阶段（0 = 未突破）。</param>
         /// <returns>等级上限；表未加载或行缺失时按初始上限兜底并报错。</returns>
-        public int GetLevelCap(int breakStage)
+        public int GetLevelCap(string unitId, int breakStage)
         {
             if (breakStage <= 0) return InitialLevelCap;
 
@@ -141,9 +140,13 @@ namespace Framework.Gameplay.Progression
                 return InitialLevelCap;
             }
 
-            if (breakthroughTable.TryGet(breakStage, out BreakthroughRow row)) return row.LevelCap;
+            if (breakthroughTable.TryGet(unitId, out BreakthroughRow row))
+            {
+                int cap = row.GetLevelCap(breakStage);
+                if (cap > 0) return Math.Min(cap, CharacterBaseStatsService.MaxLevel);
+            }
 
-            Debug.LogError($"突破表无阶段 {breakStage} 的行，按初始上限兜底");
+            Debug.LogError($"突破表无角色 {unitId} 的阶段 {breakStage}，按初始上限兜底");
             return InitialLevelCap;
         }
 
@@ -201,11 +204,12 @@ namespace Framework.Gameplay.Progression
             }
 
             int lv = level;
+            cap = Math.Min(cap, CharacterBaseStatsService.MaxLevel);
             int remain = (int)total;
             while (lv < cap)
             {
                 int required = ExpToNext(lv);
-                if (remain < required) break;
+                if (required <= 0 || remain < required) break;
                 remain -= required;
                 lv++;
             }
@@ -249,14 +253,22 @@ namespace Framework.Gameplay.Progression
             }
 
             // 结算在本地值上进行，算好后一次落账，避免逐级写仓库触发多次存档+广播
-            int cap = GetLevelCap(entry.breakStage);
+            int cap = GetLevelCap(unitId, entry.breakStage);
+            int oldLevel = entry.level;
+            int oldExp = entry.exp;
             SettleExp(entry.level, entry.exp, amount, cap, out int newLevel, out int newExp, out int discarded);
 
-            // 未拥有已在上方拦截，两个写入口此处必成功
-            if (newLevel != entry.level) CharacterWarehouseManager.Instance.SetLevel(unitId, newLevel);
+            // 升级前先取齐目标基础值，加载失败不能提交新等级或错误属性。
+            CharacterBaseStatsRow targetStats = null;
+            if (newLevel != oldLevel) targetStats = await CharacterBaseStatsService.LoadAsync(unitId, newLevel);
+            if (!CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry current)
+                || !ReferenceEquals(entry, current) || entry.level != oldLevel || entry.exp != oldExp)
+                return LevelUpResult.Failed;
+            if (targetStats != null && !CharacterWarehouseManager.Instance.SetLevelAndBaseStats(unitId, targetStats))
+                return LevelUpResult.Failed;
             CharacterWarehouseManager.Instance.SetExp(unitId, newExp);
 
-            return new LevelUpResult(true, entry.level, newLevel, discarded);
+            return new LevelUpResult(true, oldLevel, newLevel, discarded);
         }
 
         #endregion
@@ -264,7 +276,7 @@ namespace Framework.Gameplay.Progression
         #region 突破
 
         /// <summary>
-        /// 突破：校验等级达当前上限且材料足够 → 整体扣耗 → breakStage+1 → 免费解锁突破表附带节点。
+        /// 突破：校验等级达当前上限且材料足够 → 整体扣耗 → breakStage+1（加成按阶推导，不写已解锁节点）。
         /// </summary>
         /// <param name="unitId">单位 ID。</param>
         /// <returns>成功返回 true；表未就绪、未拥有该角色、已达最高阶段、等级未达上限或材料不足返回 false 且不扣耗。</returns>
@@ -278,14 +290,16 @@ namespace Framework.Gameplay.Progression
             }
 
             int nextStage = entry.breakStage + 1;
-            if (!breakthroughTable.TryGet(nextStage, out BreakthroughRow row))
+            if (!breakthroughTable.TryGet(unitId, out BreakthroughRow row)
+                || nextStage > BreakthroughRow.StageCount
+                || row.GetLevelCap(nextStage) <= 0)
             {
                 NotifyPlayer("Already at max breakthrough stage");
                 return false;
             }
 
             // 前置一：等级达当前上限
-            int cap = GetLevelCap(entry.breakStage);
+            int cap = GetLevelCap(unitId, entry.breakStage);
             if (entry.level < cap)
             {
                 NotifyPlayer("Level has not reached the cap");
@@ -293,7 +307,7 @@ namespace Framework.Gameplay.Progression
             }
 
             // 前置二：材料足够（校验先行，全部足够才扣，不做部分扣除）
-            ItemCost[] costs = row.CostList;
+            ItemCost[] costs = row.GetCosts(nextStage);
             foreach (ItemCost cost in costs)
             {
                 if (!InventoryManager.Instance.HasEnough(cost.ItemId, cost.Count))
@@ -315,14 +329,8 @@ namespace Framework.Gameplay.Progression
                     }
                 }
 
+                // 突破加成由 breakStage 逐阶推导，不再写入已解锁节点集合
                 CharacterWarehouseManager.Instance.SetBreakStage(unitId, nextStage);
-
-                // 突破附带节点免费解锁（UnlockNode 幂等，重复无副作用）
-                foreach (int nodeId in row.UnlockNodeIdList)
-                {
-                    CharacterWarehouseManager.Instance.UnlockNode(unitId, nodeId);
-                }
-
                 return true;
             }, false);
         }
@@ -533,7 +541,7 @@ namespace Framework.Gameplay.Progression
             }
 
             // 到顶提前拒绝：升级无意义，不扣耗（玩家可触发，走弹窗）
-            int cap = GetLevelCap(entry.breakStage);
+            int cap = GetLevelCap(unitId, entry.breakStage);
             int oldLevel = isWeapon ? Math.Max(1, entry.weaponLevel) : entry.level;
             int oldExp = isWeapon ? entry.weaponExp : entry.exp;
             if (oldLevel >= cap)
@@ -544,6 +552,14 @@ namespace Framework.Gameplay.Progression
 
             // 预结算定目标级（纯函数无副作用）：信用点只按实际跨过的级数收，跨级前不扣
             SettleExp(oldLevel, oldExp, totalExp, cap, out int newLevel, out int newExp, out int discarded);
+
+            // 角色升级先验证目标成长行；武器使用自己的成长表，不读取角色成长表。
+            CharacterBaseStatsRow targetStats = null;
+            if (!isWeapon && newLevel != oldLevel) targetStats = await CharacterBaseStatsService.LoadAsync(unitId, newLevel);
+            if (!CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry current)
+                || !ReferenceEquals(entry, current)
+                || (isWeapon ? Math.Max(1, entry.weaponLevel) : entry.level) != oldLevel
+                || (isWeapon ? entry.weaponExp : entry.exp) != oldExp) return LevelUpResult.Failed;
 
             // 库存对账：技能书 + 跨级信用点，先验后扣任一不足整体拒绝（玩家可触发，走弹窗）
             foreach (KeyValuePair<string, long> pair in merged)
@@ -592,7 +608,8 @@ namespace Framework.Gameplay.Progression
                 }
                 else
                 {
-                    if (newLevel != oldLevel) CharacterWarehouseManager.Instance.SetLevel(unitId, newLevel);
+                    if (targetStats != null && !CharacterWarehouseManager.Instance.SetLevelAndBaseStats(unitId, targetStats))
+                        return LevelUpResult.Failed;
                     CharacterWarehouseManager.Instance.SetExp(unitId, newExp);
                 }
 
@@ -656,7 +673,7 @@ namespace Framework.Gameplay.Progression
 
             int curLevel = isWeapon ? Math.Max(1, entry.weaponLevel) : entry.level;
             long curExp = isWeapon ? entry.weaponExp : entry.exp;
-            int cap = GetLevelCap(entry.breakStage);
+            int cap = GetLevelCap(unitId, entry.breakStage);
 
             // 预预算：从当前级逐级试买，书本经验预算或逐级消耗（信用点）任一不足即为目标级
             long budget = totalAvail;
@@ -786,8 +803,10 @@ namespace Framework.Gameplay.Progression
                 return Array.Empty<ItemCost>();
             }
 
-            if (!breakthroughTable.TryGet(entry.breakStage + 1, out BreakthroughRow row)) return Array.Empty<ItemCost>();
-            return row.CostList;
+            int nextStage = entry.breakStage + 1;
+            if (!breakthroughTable.TryGet(unitId, out BreakthroughRow row)
+                || nextStage > BreakthroughRow.StageCount) return Array.Empty<ItemCost>();
+            return row.GetCosts(nextStage);
         }
 
         #endregion
@@ -852,6 +871,8 @@ namespace Framework.Gameplay.Progression
             try
             {
                 T result = body();
+                // 明确的失败返回也必须回滚，不能把已经扣除的部分材料作为成功提交。
+                if (EqualityComparer<T>.Default.Equals(result, failedResult)) return failedResult;
                 open = false;
                 EndOpBatches();
                 BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
@@ -885,11 +906,11 @@ namespace Framework.Gameplay.Progression
         public static void RecoverInterruptedOp()
         {
             ProgressionOpJournal journal = ReadJournalSnapshot();
-            BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
             if (journal == null) return;
 
             InventoryManager.Instance.RestoreData(journal.bag);
             CharacterWarehouseManager.Instance.RestoreData(journal.warehouse);
+            BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
             Debug.LogWarning("[CharacterProgressionManager] 检测到上次养成操作被中断，已回滚到操作前状态");
         }
 
@@ -912,73 +933,6 @@ namespace Framework.Gameplay.Progression
         {
             InventoryManager.Instance.EndBatch();
             CharacterWarehouseManager.Instance.EndBatch();
-        }
-
-        #endregion
-
-        #region 节点解锁
-
-        /// <summary>
-        /// 独立解锁节点：校验未解锁、非突破附带节点且材料足够 → 扣耗 → 仓库登记。
-        /// 突破附带的节点（cost 为空）只能随突破解锁；重复解锁幂等拒绝。
-        /// </summary>
-        /// <param name="unitId">单位 ID。</param>
-        /// <param name="nodeId">节点 ID（UnlockNodeTable 主键）。</param>
-        /// <returns>成功返回 true；表未就绪、未拥有该角色、已解锁、节点不存在、随突破解锁或材料不足返回 false 且不扣耗。</returns>
-        public async Task<bool> UnlockNodeAsync(string unitId, int nodeId)
-        {
-            if (!await EnsureTablesAsync()) return false;
-            if (!CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry))
-            {
-                Debug.LogError($"解锁节点失败：角色未拥有 unitId={unitId}");
-                return false;
-            }
-
-            // 已解锁幂等拒绝（在扣耗之前拦截）
-            if (entry.unlockedNodes.Contains(nodeId)) return false;
-
-            if (!unlockNodeTable.TryGet(nodeId, out UnlockNodeRow node))
-            {
-                Debug.LogError($"解锁节点失败：UnlockNodeTable 无节点 {nodeId}");
-                return false;
-            }
-
-            if (node.UnlockWithBreakthrough)
-            {
-                NotifyPlayer("This node unlocks with breakthrough");
-                return false;
-            }
-
-            ItemCost[] costs = node.CostList;
-            foreach (ItemCost cost in costs)
-            {
-                if (!InventoryManager.Instance.HasEnough(cost.ItemId, cost.Count))
-                {
-                    NotifyPlayer("Not enough materials");
-                    return false;
-                }
-            }
-
-            return RunProgressionOp(() =>
-            {
-                foreach (ItemCost cost in costs)
-                {
-                    // 校验后扣除失败属于异常路径（单线程下不应发生），如实报错；事务整体回滚
-                    if (!InventoryManager.Instance.TryRemove(cost.ItemId, cost.Count))
-                    {
-                        Debug.LogError($"解锁节点扣耗异常：{ItemCost.Format(costs)}（节点 {nodeId}）");
-                        return false;
-                    }
-                }
-
-                // 登记失败（参数/重复等异常路径）同样触发事务整体回滚，材料不丢
-                if (!CharacterWarehouseManager.Instance.UnlockNode(unitId, nodeId))
-                {
-                    Debug.LogError($"解锁节点登记失败：unitId={unitId}, nodeId={nodeId}");
-                    return false;
-                }
-                return true;
-            }, false);
         }
 
         #endregion
@@ -1006,10 +960,41 @@ namespace Framework.Gameplay.Progression
                 return default;
             }
 
-            // 等级系数：脏档越界时按 1.0 兜底并报错（正常结算下等级恒在表范围内）
-            float mult = 1f;
-            if (levelTable.TryGet(entry.level, out CharacterLevelRow levelRow)) mult = levelRow.Multiplier;
-            else Debug.LogError($"属性结算：CharacterLevelTable 无等级 {entry.level} 的行，系数按 1.0 兜底（unitId={unitId}）");
+            // 当前等级只读存档快照，缺失才短暂读取本角色成长表。
+            CharacterBaseStatsRow baseStats = await GetBaseStatsAsync(unitId);
+            return await CalculateFromBaseStatsAsync(entry, baseStats, star);
+        }
+
+        /// <summary>读取角色当前等级的独立基础属性快照，供战斗装配和外部面板共用。</summary>
+        /// <param name="unitId">已拥有的角色 ID。</param>
+        /// <returns>不含武器、饰品、突破或效果的基础属性副本。</returns>
+        public Task<CharacterBaseStatsRow> GetBaseStatsAsync(string unitId)
+        {
+            return CharacterBaseStatsService.EnsureSnapshotAsync(unitId);
+        }
+
+        /// <summary>按需计算指定等级的预览属性，不修改当前等级或存档快照。</summary>
+        /// <param name="unitId">已拥有的角色 ID。</param>
+        /// <param name="level">预览等级，范围 1 至 80。</param>
+        /// <param name="star">当前未启用的星级参数。</param>
+        /// <returns>保持当前装备和突破的目标等级属性。</returns>
+        public async Task<CharacterStats> CalculateStatsAtLevelAsync(string unitId, int level, int star = 1)
+        {
+            if (!await EnsureTablesAsync()) return default;
+            if (!CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry)
+                || !characterTable.TryGet(unitId, out CharacterRow _)) return default;
+            CharacterBaseStatsRow baseStats = await CharacterBaseStatsService.LoadAsync(unitId, level);
+            return await CalculateFromBaseStatsAsync(entry, baseStats, star);
+        }
+
+        /// <summary>把基础快照与当前武器、饰品和突破加成提交给统一属性计算器。</summary>
+        /// <param name="entry">当前角色养成条目。</param>
+        /// <param name="baseStats">当前或预览等级的基础属性。</param>
+        /// <param name="star">当前未启用的星级参数。</param>
+        /// <returns>通过 GAS 属性公式结算的属性。</returns>
+        private async Task<CharacterStats> CalculateFromBaseStatsAsync(CharacterEntry entry, CharacterBaseStatsRow baseStats, int star)
+        {
+            string unitId = entry.unitId;
 
             // 武器贡献解析失败时返回无武器载荷，角色侧属性照常结算
             WeaponStatContribution weapon = await GetWeaponContributionAsync(unitId);
@@ -1017,35 +1002,37 @@ namespace Framework.Gameplay.Progression
             // 装备贡献解析失败时返回无装备载荷，角色侧属性照常结算
             TrinketStatContribution trinkets = await TrinketManager.Instance.GetTrinketContributionAsync(unitId);
 
-            return CharacterStatsCalculator.Calculate(row, mult, entry.unlockedNodes, LookupNode, weapon, trinkets, star);
+            // 突破加成：按 1..breakStage 逐阶展开（同一表达式允许重复，出现几次加几次）
+            List<string> breakthroughBonuses = new List<string>();
+            if (breakthroughTable.TryGet(unitId, out BreakthroughRow breakthroughRow))
+            {
+                int lastStage = Math.Min(entry.breakStage, BreakthroughRow.StageCount);
+                for (int stage = 1; stage <= lastStage; stage++)
+                    breakthroughBonuses.AddRange(breakthroughRow.GetBonusSpecs(stage));
+            }
+
+            return CharacterStatsCalculator.Calculate(baseStats, weapon, trinkets, star, breakthroughBonuses);
         }
 
         #endregion
 
         #region Private
 
-        /// <summary>确保八张养成表已加载并缓存到字段；某张失败为 null 时下次调用自动重试。</summary>
+        /// <summary>确保七张养成表已加载并缓存到字段；某张失败为 null 时下次调用自动重试。</summary>
         private async Task<bool> EnsureTablesAsync()
         {
             characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>(TableNameCharacter);
             levelTable = await DataTableManager.Instance.LoadTableAsync<CharacterLevelRow, int>(TableNameCharacterLevel);
-            breakthroughTable = await DataTableManager.Instance.LoadTableAsync<BreakthroughRow, int>(TableNameBreakthrough);
-            unlockNodeTable = await DataTableManager.Instance.LoadTableAsync<UnlockNodeRow, int>(TableNameUnlockNode);
+            breakthroughTable = await DataTableManager.Instance.LoadTableAsync<BreakthroughRow, string>(TableNameBreakthrough);
             weaponTable = await DataTableManager.Instance.LoadTableAsync<WeaponRow, string>(TableNameWeapon);
             weaponLevelTable = await DataTableManager.Instance.LoadTableAsync<WeaponLevelRow, int>(TableNameWeaponLevel);
             itemTable = await DataTableManager.Instance.LoadTableAsync<ItemRow, string>(TableNameItem);
             skillLevelTable = await DataTableManager.Instance.LoadTableAsync<CharacterSkillLevelRow, int>(TableNameCharacterSkillLevel);
 
             return characterTable != null && levelTable != null
-                && breakthroughTable != null && unlockNodeTable != null
+                && breakthroughTable != null
                 && weaponTable != null && weaponLevelTable != null
                 && itemTable != null && skillLevelTable != null;
-        }
-
-        /// <summary>节点查询委托：表未命中返回 null，由计算器跳过该节点。</summary>
-        private UnlockNodeRow LookupNode(int nodeId)
-        {
-            return unlockNodeTable.TryGet(nodeId, out UnlockNodeRow node) ? node : null;
         }
 
         #endregion

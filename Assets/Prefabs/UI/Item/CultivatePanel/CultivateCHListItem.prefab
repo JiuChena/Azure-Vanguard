@@ -534,7 +534,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2399486779750651967}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ToggleExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 6
         m_Arguments:
@@ -567,7 +567,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8235137407719576650}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: 8cc5abd6b1764c9db95f425315444056, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}

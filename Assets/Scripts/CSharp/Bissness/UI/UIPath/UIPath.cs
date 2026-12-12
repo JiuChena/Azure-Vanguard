@@ -12,8 +12,13 @@ public static class UIPath
     public static string COMBATSELECTPANEL = "CombatSelectPanel";
     //编队（战备）面板（Prefab-UI-Panels-Normal 组；作战选择面板选关进入）
     public static string FORMATIONPANEL = "FormationPanel";
+    public const string TEAMEDITPANEL = "TeamEditPanel";
     //战斗 HUD 面板（Prefab-UI-Panels-Normal 组；战斗场景装配完成后打开）
     public static string COMBATPANEL = "CombatPanel";
+    //战斗状态过渡面板（Prefab-UI-Panels-Normal 组；UILayer.Top，高于 CombatPanel，播战斗开始/胜利/失败动画）
+    public static string COMBATSTATEPANEL = "CombatStatePanel";
+    public static string STATPANEL = "StatPanel";
+    public static string LOADINGPANEL = "LoadingPanel";
     //HSM 状态调试面板（Prefab-UI-Panels-Normal 组；战斗场景 F1 切换开/关，左键点击角色选中）
     public static string HSMDEBUGPANEL = "HsmDebugPanel";
 }

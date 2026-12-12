@@ -1,44 +1,58 @@
 using Core.Gear;
-using System;
-using System.Collections.Generic;
 using MessagePack;
+using System.Globalization;
 
 namespace Framework.Gameplay.Battle
 {
     /// <summary>
-    /// 关卡波次序列表行：对应 Assets/Module/Battle/Excel/StageTable.xlsx。
-    /// 一行 = 一关的波次推进序列（静态参数在 LevelConfig SO 配置）。
-    /// waveIds 以分号分隔（如 W0001;W0002），按书写顺序驱动波次推进。行主键 = id 列。
+    /// 关卡索引表行：对应 Assets/Module/Battle/Excel/StageTable.xlsx。
+    /// 每行配置一个关卡的显示名、场景、波次表和评级阈值；表行顺序决定解锁顺序。
+    /// 静态战斗参数（守点血量/点数经济/胜负策略）仍由 LevelConfig SO 配置；行主键 = id 列。
     /// </summary>
     [MessagePackObject]
     public sealed class StageRow : IConfigTableRow<string>
     {
-        // 行主键（如 LV_0001），全表唯一
+        // 关卡 id（如 LV_0001），全表唯一；选关注入与日志定位键
         [Key("id")]
         public string Id;
 
-        // 波次推进序列（分号分隔，如 W0001;W0002）
-        [Key("waveIds")]
-        public string WaveIdsText;
+        // 关卡显示名（选关条目主标题）
+        [Key("name")]
+        public string Name;
 
-        [IgnoreMember]
-        private string[] waveIds;
+        // 该关卡波次所在的关卡波次表名（如 Wave_LV_0001；一关一张表，表内含 stageId 列）
+        [Key("waveTable")]
+        public string WaveTable;
 
-        /// <summary>波次推进序列（懒解析 waveIds 分号拆分 + trim；空串返回空数组）。</summary>
-        [IgnoreMember]
-        public string[] WaveIds => waveIds ??= ParseWaveIds();
+        // Unity 构建列表中的战斗场景名。
+        [Key("sceneName")]
+        public string SceneName;
 
-        private string[] ParseWaveIds()
+        // 从 S 到 C 依次排列的最低守点剩余血量百分比，以冒号分隔。
+        [Key("rankThresholds")]
+        public string RankThresholds;
+
+        /// <summary>读取四个严格递减的正整数百分比；配置非法时不使用默认值。</summary>
+        /// <param name="thresholds">按 S、A、B、C 排列的百分比；失败时为空。</param>
+        /// <returns>格式及范围合法时返回 true。</returns>
+        public bool TryGetRankThresholds(out int[] thresholds)
         {
-            if (string.IsNullOrWhiteSpace(WaveIdsText)) return Array.Empty<string>();
-            string[] parts = WaveIdsText.Split(';');
-            List<string> ids = new List<string>(parts.Length);
-            for (int i = 0; i < parts.Length; i++)
+            thresholds = null;
+            string[] parts = RankThresholds?.Split(':');
+            if (parts == null || parts.Length != 4) return false;
+
+            var percentages = new int[parts.Length];
+            int upperBound = 101;
+            for (int index = 0; index < parts.Length; index++)
             {
-                string waveId = parts[i].Trim();
-                if (!string.IsNullOrEmpty(waveId)) ids.Add(waveId);
+                if (!int.TryParse(parts[index].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int percent)
+                    || percent <= 0 || percent >= upperBound) return false;
+                percentages[index] = percent;
+                upperBound = percent;
             }
-            return ids.ToArray();
+
+            thresholds = percentages;
+            return true;
         }
 
         /// <summary>表行主键。</summary>

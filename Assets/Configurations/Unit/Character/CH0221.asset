@@ -32,10 +32,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4b335a1a9c111994aa68f2e5fa8fdcdf, type: 2}
   - {fileID: 11400000, guid: 93120516fae70ca46b162741624226aa, type: 2}
   - {fileID: 11400000, guid: be1206baf0a46ad429c8b0e9735eb904, type: 2}
-  dataTables:
-  - {fileID: 4900000, guid: 5fe637c219abaa44f813053c448fffb7, type: 3}
-  - {fileID: 4900000, guid: b0fba601722a07b4296d0d19417285cc, type: 3}
-  - {fileID: 4900000, guid: afb67818dd2fec441926b9f43077e531, type: 3}
-  - {fileID: 4900000, guid: 1e503a241ab413f4ca90b6ccbf911bc5, type: 3}
-  - {fileID: 4900000, guid: e6785269ff06d774fab650fa7017a20d, type: 3}
-  breakthroughTable: {fileID: 4900000, guid: 3bf923f8dc22b594f8b805706b113457, type: 3}
+  normalAttackBulletPrefab: {fileID: 6446921699568542146, guid: 36ba956664d8c524483e29bd15b0527d, type: 3}
+  normalAttackHitEffectId: 2210101

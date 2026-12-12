@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Framework.Gameplay.Abilities.Stat;
 using UnityEngine;
 
 namespace Framework.Gameplay.Battle
@@ -39,6 +40,9 @@ namespace Framework.Gameplay.Battle
         // 统一数值（装配期定，战斗内不变）
         public BattleUnitStats Stats { get; }
 
+        // 单位唯一属性中间态，模拟结算和GAS展示借用同一份实例。
+        public StatRuntimeData StatData { get; }
+
         public BattleUnitState(string unitId, BattleCamp camp, BattleUnitStats stats, Vector3 position,
             IReadOnlyList<Vector3> route = null, string statsKey = null)
         {
@@ -46,12 +50,31 @@ namespace Framework.Gameplay.Battle
             StatsKey = statsKey ?? unitId;
             Camp = camp;
             Stats = stats;
+            // 数据包是本次单位装配的权威输入，不能从全局同ID缓存覆盖独立模拟夹具。
+            StatData = new StatRuntimeData(new Dictionary<StatType, float>
+            {
+                [StatType.MaxHp] = stats.MaxHp,
+                [StatType.Atk] = stats.Atk,
+                [StatType.Def] = stats.Def,
+                [StatType.CritRate] = stats.CritRate,
+                [StatType.CritDmg] = stats.CritDmg,
+                [StatType.EnergyRecharge] = stats.EnergyRecharge,
+                [StatType.DamageBonus] = stats.DamageBonus,
+                [StatType.HealBonus] = stats.HealBonus,
+                [StatType.MoveSpeed] = stats.MoveSpeed,
+                [StatType.Range] = stats.Range,
+            });
             Position = position;
             // 移动目的地初始为出生点：语义"原地已到位"，防目的地默认零向量被距离判定误读为移动中
             MoveDestination = position;
             Route = route;
             Hp = stats.MaxHp;
         }
+
+        /// <summary>读取GAS运算器算出的当前最终属性。</summary>
+        /// <param name="type">属性键。</param>
+        /// <returns>最终值。</returns>
+        public float GetStat(StatType type) => StatData.TryGetFinal(type, out float value) ? value : 0f;
 
         // ---- 路线制机动数据（出生时定，战斗内不变） ----
 
@@ -119,18 +142,12 @@ namespace Framework.Gameplay.Battle
         // 最后命中本单位的攻击者 id（子弹命中回调写；击杀归属——Step 死亡扫描据此回能，null = 无来源）
         public string LastHitBy;
 
-        // 当前能量（0~MaxEnergy；命中/击杀/技能施放回能入账，Q 大招消耗；上限 = Stats.MaxEnergy，
+        // 当前能量（0~MaxEnergy；命中/击杀/技能施放回能入账，技能按EnergyCost消费；上限 = Stats.MaxEnergy，
         // 角色表 maxEnergy 列，敌人无能量恒 0——能量管理器统一入账，clamp 到各自上限）
         public int Energy { get; internal set; }
 
         // 当前释放中的技能 id（skill 态进入写、结束清；技能效果执行器读它取 effectIds）
         public int CastingSkillId;
-
-        // 减速效果剩余秒（slow 效果行 duration 写入，Step 推进恢复；0 = 未减速）
-        public float SlowRemaining;
-
-        // 移动速度乘数（slow 效果应用，默认 1 = 不减速；移动执行乘此值）
-        public float MoveSlowFactor = 1f;
 
         // 能量上限（装配自角色表 maxEnergy 列；能量管理器注册时传参依据）
         public int MaxEnergy => Stats.MaxEnergy;

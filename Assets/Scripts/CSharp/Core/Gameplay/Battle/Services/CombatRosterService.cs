@@ -131,19 +131,6 @@ namespace Framework.Gameplay.Battle
             service?.RaiseUnitSpawned(state);
         }
 
-        /// <summary>推进减速状态（SlowRemaining 递减 / 移速乘数恢复）。</summary>
-        /// <param name="dt">本拍时长（秒）。</param>
-        public void TickStatuses(float dt)
-        {
-            for (int i = 0; i < units.Count; i++)
-            {
-                BattleUnitState unit = units[i];
-                if (unit.SlowRemaining <= 0f) continue;
-                unit.SlowRemaining = Mathf.Max(0f, unit.SlowRemaining - dt);
-                if (unit.SlowRemaining <= 0f) unit.MoveSlowFactor = 1f;
-            }
-        }
-
         /// <summary>把指定下标的角色标记为倒地并外发 UnitDowned。</summary>
         /// <param name="index">units 列表下标。</param>
         public void MarkDownedAt(int index)

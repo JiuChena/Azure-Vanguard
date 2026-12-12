@@ -449,7 +449,6 @@ GameObject:
   - component: {fileID: 6426900304354379686}
   - component: {fileID: 8311734666709207173}
   - component: {fileID: 725100482827283551}
-  - component: {fileID: 738479125237055370}
   m_Layer: 5
   m_Name: SortType
   m_TagString: Untagged
@@ -575,33 +574,8 @@ MonoBehaviour:
       m_Image: {fileID: 0}
   m_OnValueChanged:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 738479125237055370}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
-        m_MethodName: PlayAudio
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
   m_AlphaFadeSpeed: 0.15
---- !u!114 &738479125237055370
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1058451927471970599}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
 --- !u!1 &1146904674917120227
 GameObject:
   m_ObjectHideFlags: 0
@@ -799,7 +773,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8259390763682808151}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -819,7 +793,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1332640202812154858}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: f0a1c30bc3934378a4a83a956b8e5af2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
@@ -1118,7 +1092,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2775384767423170384}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -1138,7 +1112,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1600274592980778265}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: f0a1c30bc3934378a4a83a956b8e5af2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
@@ -1677,7 +1651,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5752172505477008574}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -1697,7 +1671,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2526514565627097260}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: f0a1c30bc3934378a4a83a956b8e5af2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
@@ -2251,7 +2225,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1754183466331795224}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -2271,7 +2245,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 3339484382412029802}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: f0a1c30bc3934378a4a83a956b8e5af2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
@@ -3281,7 +3255,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 7913389998257540345}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -3301,7 +3275,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 5201395782742033998}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: f0a1c30bc3934378a4a83a956b8e5af2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
@@ -3724,6 +3698,9 @@ GameObject:
   m_Component:
   - component: {fileID: 1323620968447597829}
   - component: {fileID: 5606441151937349439}
+  - component: {fileID: 900001}
+  - component: {fileID: 900002}
+  - component: {fileID: 900003}
   m_Layer: 5
   m_Name: CharacterListPanel
   m_TagString: Untagged
@@ -3731,6 +3708,33 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!223 &900001
+Canvas:
+  m_GameObject: {fileID: 6258848408350645149}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 1
+  m_PlaneDistance: 10
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 1
+  m_AdditionalShaderChannelsFlag: 25
+  m_SortingOrder: 1002
+--- !u!114 &900002
+MonoBehaviour:
+  m_GameObject: {fileID: 6258848408350645149}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
+  m_UiScaleMode: 1
+  m_ReferencePixelsPerUnit: 100
+  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_MatchWidthOrHeight: 1
+--- !u!114 &900003
+MonoBehaviour:
+  m_GameObject: {fileID: 6258848408350645149}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
+  m_IgnoreReversedGraphics: 1
+  m_BlockingObjects: 0
 --- !u!224 &1323620968447597829
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3768,6 +3772,7 @@ MonoBehaviour:
   hideDelay: 0
   gearBar: {fileID: 7283216878704632658}
   chListView: {fileID: 2103894448534166071}
+  sortChangeClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}
   itemPrefab: {fileID: 3335555311227108449, guid: c93d537007131814f98e495dac970eb0,
     type: 3}
   avatarAtlas: {fileID: 100100200, guid: e6b8777ec8f24ab498cf027166f78015, type: 3}
@@ -4895,7 +4900,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 3377194992296322619}
-        m_TargetAssemblyTypeName: InteractionAudioHelper, Assembly-CSharp
+        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -4915,7 +4920,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 9051145963130700831}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00c02f0f5357c4846a0be1265fd39bc3, type: 3}
+  m_Script: {fileID: 11500000, guid: f0a1c30bc3934378a4a83a956b8e5af2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   audioClip: {fileID: 8300000, guid: 4fbf545bfdf3a904eaa9ee0d197f0151, type: 3}

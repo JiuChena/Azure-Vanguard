@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Framework.Gameplay.Abilities;
 using UnityEngine;
 
 namespace BehaviorEditor
@@ -18,8 +17,6 @@ namespace BehaviorEditor
         private BehaviorEvent[] sortedEvents = Array.Empty<BehaviorEvent>();
         // 下一个尚未执行事件的索引。
         private int nextEventIndex;
-        // 事件执行期间复用的可写上下文。
-        private readonly BehaviorEventContext eventContext = new BehaviorEventContext();
 
         /// <summary>事件轨道的执行顺序。</summary>
         public int ExecutionOrder => data.executionOrder;
@@ -53,7 +50,7 @@ namespace BehaviorEditor
             for (int index = 0; index < sourceEvents.Length; index++)
             {
                 BehaviorEvent behaviorEvent = sourceEvents[index];
-                if (behaviorEvent != null && behaviorEvent.execute != null) validEvents.Add(behaviorEvent);
+                if (behaviorEvent != null && behaviorEvent.HasCallback) validEvents.Add(behaviorEvent);
             }
 
             for (int index = 1; index < validEvents.Count; index++)
@@ -81,8 +78,7 @@ namespace BehaviorEditor
         {
             while (nextEventIndex < sortedEvents.Length && sortedEvents[nextEventIndex].time <= elapsedTime)
             {
-                ExecuteEvent(sortedEvents[nextEventIndex], elapsedTime);
-                nextEventIndex++;
+                ExecuteEvent(sortedEvents[nextEventIndex++], elapsedTime);
             }
         }
 
@@ -96,13 +92,13 @@ namespace BehaviorEditor
         }
 
         /// <summary>
-        /// 解析事件世界位姿并交由其 ScriptableObject 执行配置处理。
+        /// 解析事件世界位姿，再调用配置的 Lua 入口。
         /// </summary>
         /// <param name="behaviorEvent">当前到期的事件。</param>
         /// <param name="elapsedTime">事件实际执行时的行为经过时间。</param>
         private void ExecuteEvent(BehaviorEvent behaviorEvent, float elapsedTime)
         {
-            if (behaviorEvent?.execute == null || context.OwnerTransform == null) return;
+            if (!behaviorEvent.HasCallback || context.OwnerTransform == null) return;
 
             // 世界空间事件使用原始偏移；骨骼事件通过共享解析服务计算位姿。
             bool useWorldSpace = string.IsNullOrWhiteSpace(behaviorEvent.referenceBone);
@@ -111,21 +107,17 @@ namespace BehaviorEditor
             Vector3 position = useWorldSpace ? behaviorEvent.positionOffset : anchor.TransformPoint(behaviorEvent.positionOffset);
             Quaternion rotation = useWorldSpace ? Quaternion.Euler(behaviorEvent.rotationOffset) : anchor.rotation * Quaternion.Euler(behaviorEvent.rotationOffset);
 
-            // 填充复用上下文，具体业务由执行配置子类决定。
-            eventContext.OwnerContext = context.OwnerContext;
-            eventContext.OwnerGameObject = context.OwnerGameObject;
-            eventContext.OwnerTransform = context.OwnerTransform;
-            eventContext.ReferenceTransform = reference;
-            eventContext.ReferenceBonePath = behaviorEvent.referenceBone;
-            eventContext.Position = position;
-            eventContext.Rotation = rotation;
-            eventContext.Scale = behaviorEvent.scaleOffset;
-            eventContext.TriggerTime = behaviorEvent.time;
-            eventContext.ElapsedTime = elapsedTime;
-            behaviorEvent.execute.Execute(eventContext);
+            // 使用已解析的位姿，为 Lua 提供独立的触发快照。
+            BehaviorLuaCallbacks lua = context.LuaCallbacks;
+            using var luaContext = lua.CreateContext(reference, behaviorEvent.referenceBone, position, rotation,
+                behaviorEvent.scaleOffset, behaviorEvent.time, elapsedTime);
+            lua.Invoke(behaviorEvent.luaScript, behaviorEvent.luaEntry, luaContext);
 
-            if (data.logEvents)
-                Debug.Log($"[{context.OwnerGameObject.name}] 触发事件：{behaviorEvent.execute.name} | Time={behaviorEvent.time:F2}s | Bone={(useWorldSpace ? "<World>" : behaviorEvent.referenceBone)}", context.OwnerGameObject);
+            if (data.logEvents && context.OwnerGameObject != null)
+            {
+                string callbackName = behaviorEvent.luaScript.name;
+                Debug.Log($"[{context.OwnerGameObject.name}] 触发事件：{callbackName} | Time={behaviorEvent.time:F2}s | Bone={(useWorldSpace ? "<World>" : behaviorEvent.referenceBone)}", context.OwnerGameObject);
+            }
         }
     }
 }

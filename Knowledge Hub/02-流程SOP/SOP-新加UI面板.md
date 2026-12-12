@@ -85,7 +85,8 @@ updated: 2026-10-14
 
 - **Addressables**：预制体入组 `Prefab-UI-Panels-Normal`（或面板图集所在组），地址 = 面板名（`AgentScripts` 建 AddressableAssetEntry，先例 SetupConfigTablesAddressables 的组操作模式）
 - **UIPath**：`Bissness/UI/UIPath/UIPath.cs` 加常量
-- **入口按钮**：上游面板 `EventInit` 绑 `OpenPanel<T>(UIPath.X, layer, callback)`
+- **入口按钮**：上游面板 `EventInit` 绑 `OpenPanel<T>(UIPath.X, layer, index, callback)`，显式声明大层级和层内索引（0–999）。
+- **根组件**：面板预制体根节点带 `Canvas`（开启 `Override Sorting`）、`CanvasScaler` 和 `GraphicRaycaster`，无交互面板可禁用 Raycaster。
 - **Prewarm**（如需常驻）：Preloader 预热清单加行
 - 图标/美术：**一律 🖐 用户操作**，🤖 出需求表（命名/规格/组），见 [[02-流程SOP/SOP-新加角色]] 步骤 5 模式
 

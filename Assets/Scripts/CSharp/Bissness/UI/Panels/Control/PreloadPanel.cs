@@ -110,7 +110,7 @@ public class PreloadPanel : PanelBase
         return info.shortNameHash != displayStateHash || info.normalizedTime >= 1f;
     }
 
-    public override void OnEscapePressed() { }
+    public override void Reback() { }
 
     /// <summary>
     /// 销毁时反注册进度监听；事件中心为静态单例，不反注册会持有已销毁面板的回调。

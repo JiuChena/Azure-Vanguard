@@ -33,9 +33,9 @@ namespace BehaviorEditor
                     continue;
 
                 context.ConsiderEndTime(clip.end);
-                if (asset.eventData?.execute == null)
+                if (asset.eventData?.HasCallback != true)
                 {
-                    context.AddWarning($"Behavior Events 轨道中的片段 '{clip.displayName}' 未配置执行资产，已跳过。");
+                    context.AddWarning($"Behavior Events 轨道中的片段 '{clip.displayName}' 未配置 Lua 脚本，已跳过。");
                     continue;
                 }
 
@@ -48,7 +48,8 @@ namespace BehaviorEditor
                     positionOffset = asset.eventData.positionOffset,
                     rotationOffset = asset.eventData.rotationOffset,
                     scaleOffset = asset.eventData.scaleOffset,
-                    execute = asset.eventData.execute
+                    luaScript = asset.eventData.luaScript,
+                    luaEntry = asset.eventData.luaEntry
                 });
             }
         }
@@ -81,10 +82,10 @@ namespace BehaviorEditor
                 result = string.Compare(left.authoringTrackName, right.authoringTrackName, StringComparison.Ordinal);
                 if (result != 0) return result;
                 result = string.Compare(left.referenceBone, right.referenceBone, StringComparison.Ordinal);
-                return result != 0 ? result : string.Compare(
-                    left.execute != null ? left.execute.name : string.Empty,
-                    right.execute != null ? right.execute.name : string.Empty,
-                    StringComparison.Ordinal);
+                if (result != 0) return result;
+                result = string.Compare(left.luaScript != null ? left.luaScript.name : string.Empty,
+                    right.luaScript != null ? right.luaScript.name : string.Empty, StringComparison.Ordinal);
+                return result != 0 ? result : string.Compare(left.luaEntry, right.luaEntry, StringComparison.Ordinal);
             });
 
             context.GetOrCreateTrackData<EventTrackData>().events = Events.ToArray();

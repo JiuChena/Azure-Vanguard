@@ -8,6 +8,15 @@ namespace BehaviorEditor
     /// </summary>
     public sealed class BehaviorExecutionContext
     {
+        // 仅配置了 Lua 的轨道才会建立本次播放的脚本缓存。
+        private BehaviorLuaCallbacks luaCallbacks;
+
+        /// <summary>两种轨道共享本次播放的 Lua 实例。</summary>
+        internal BehaviorLuaCallbacks LuaCallbacks => luaCallbacks ??= new BehaviorLuaCallbacks(this);
+
+        /// <summary>释放停止播放或循环结束时的 Lua 实例。</summary>
+        internal void ReleaseLua() => luaCallbacks?.Dispose();
+
         /// <summary>宿主 GAS 能力上下文（技能方案第 0 步：BHSM 能力创建 data 时注入，效果段直接访问能力）。</summary>
         public AbilityOwnerContext OwnerContext { get; }
 

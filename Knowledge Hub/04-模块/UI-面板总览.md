@@ -19,7 +19,8 @@ updated: 2026-10-14
 | CharacterListPanel（角色列表） | CharacterListPanel.cs | Mid | 菜单栏 cultivated 入口 | 本文 §CharacterListPanel |
 | CultivatePanel（角色养成） | CultivatePanel.cs | Top | 列表项点击 | [[04-模块/面板-CultivatePanel]] |
 | NoticePanel（提示弹窗） | NoticePanel.cs | — | 代码请求（如 TrinketManager 拒绝提示） | 本文 §NoticePanel |
-| FormationPanel（编队） | FormationPanel.cs | — | 未接入 | — |
+| FormationPanel（战备/编队） | FormationPanel.cs | Addressables: FormationPanel | 已接入 | 本文 §FormationPanel |
+| TeamEditPanel（独立编队编辑） | TeamEditPanel.cs | Addressables: TeamEditPanel | 已接入 | 本文 §FormationPanel |
 
 View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/Generic/`（GearBar）。通用小组件在 `UI/Item/`（ToggleHelper/ToggleMarkList/SwitchScene/Tag）。
 
@@ -65,15 +66,18 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 - CombatReadinessPanel 只剩 `RegisterGoBack` 一行接线
 - **HomePanel_Status 仍是独立分区未并入 GearBar（归并待拍板）**，但主城添加模式已于 2026-10-06 在 Control 接线（字段名注意：主城 View 是小写 `starlightStoneAddButton`，GearBar 是大写 L）
 
-## CombatReadinessPanel（战备界面，2026-09-26）
+## FormationPanel（战备界面）
 
-MVC 同惯例；场景常驻于 Preload.unity（尚未走 PanelManager Addressables 流程）。
+`CombatSelectPanel` 通过 PanelManager 打开 Addressables 的 `FormationPanel` 预制体；返回原选关面板。
 
-- 结构：根节点挂 Control（兼拖拽事件处理器）；`CHList1/CHList2` = 左右两页根（`CHInfoList` 挂页根，整页 SetActive 切换，wrap 两页互换）；页内 `CH1~CH4` 槽位 = 展示层（LayerInBGUI/LayerGeaterThanCH）+ `CHInfo` 信息栏（`CharacterInformation`，兄弟节点）
-- **拖拽换位**：根节点实现 IDragHandler 三件套靠 UGUI 冒泡接收全树拖拽；用 `EventSystem.RaycastAll` + 节点**向上**找 `tag=character`（子节点不继承 tag，不能只查命中节点）；隐藏页不被射线命中 → 左换左/右换右天然成立；元组赋值互换 position
-- 信息栏跟随：标签打在展示层时信息栏不随角色走 → 元组互换两个信息栏 transform.position；标签打在槽位根（信息栏在子层级）则自动跳过，两种打标方式兼容
-- **索引页签**：`InitTeamToggles()` 运行时保证单选（无 ToggleGroup 则补建、`allowSwitchOff=false`），默认选中第 1 套；`SwitchTeam(index)` 记录索引，配置 JSON 接入后在此加载刷新
-- TODO：编队/战斗按钮、加号获取途径、设置面板、主城跳转、返回按钮接线后的真实关闭流程
+- `LeftBar/Scroll View/Viewport/Content`：编队单选页签，按已有样式补齐至存档定义的六套编队，点击刷新八个槽位。
+- `CHTeam-1/CHTeam-2` 分别承载槽位 1–4、5–8 的模型与信息，两组只显示一组；`Bot/TeamOtherList` 显示另一组的头像、等级、星级和角色定位，使用 `LeftBar/SwitchCHPage`（`ChangePage`）切换。底部列表的布局可以从右向左适配，但逻辑槽位始终按画面从左到右排列为 1、2、3、4 或 5、6、7、8。大小槽位都固定保留，空位仅显示槽内的 `Empty`，有角色时显示信息栏（大槽 `CHInfo`、小槽 `Display`）。
+- `RightBar/TeamEdit` 打开独立的 `TeamEditPanel`，面板接收当前编队索引并直接复用既有仓库、配置表和 `FormationTeamManager`；关闭或完成后战备面板刷新当前槽位和模型展示。
+- 独立编辑页使用 `TeamEditPanel.prefab` 的布局。右侧候选名单、左上角色详情和底部八槽的头像都使用预制体原配的 `CHAvatar_Small_{unitId}`，不回退到其他头像版式。
+- 技能与装备仍由原有两个单选页签切换。装备页的前三格对应当前角色穿戴的三个饰品，图标在预制体原框内等比显示。第四格仅保留节点，不显示、不绑定；角色专属武器不占饰品格。
+- 动态素材沿用既有 Addressables 分组与标签：头像 `Sprite-Character-Avatar-Small` / `CHAvatar_Small`，技能图标 `Sprite-Character-Skill-Icon` / `CHSkillIcon`，饰品图标 `Sprite-ItemIcon-Trinket` / `Trinket`，定位图集 `Tag`。单图和 `Tag` 图集均绑定 `TeamEditPanel.ResourceScope`；关闭面板后由作用域释放。若图集加载与关板竞态，迟到的租约会显式归还。配置表通过共享 `DataTableManager` 加载，字节资源读完即释放，表数据作为共享缓存保留。
+- `Bot/Combat/Button` 走原有编队校验及 LoadingPanel 入战流程。拖拽换位通过 `CharacterInformation` 查找槽位并交换存档数据，不修改布局位置。
+- `TeamEffect`、`SupportSkills` 和 `EnemyInfo` 保留面板预留入口，未接入新业务。
 
 ## CharacterListPanel（角色列表面板，2026-10-06）
 

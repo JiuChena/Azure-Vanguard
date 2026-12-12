@@ -6,7 +6,7 @@ namespace Framework.Gameplay.Unit
     /// <summary>
     /// 角色等级表行：对应 Assets/Module/Unit/Character/Excel/CharacterLevelTable.xlsx
     /// （2026-11-02 由 LevelTable 与 UpgradeCostTable 合并改名）。
-    /// 全角色共享一条成长曲线：最终属性 = base × multiplier(level)；
+    /// 只配置升级经验和材料，角色属性按角色独立成长表读取；
     /// expToNext = 本级升到下一级所需经验（满级 0，经验以本表为准）；
     /// costItems = 本级升到下一级的消耗（满级空）。武器升级沿用同一张表（经验/消耗共用口径）。
     /// </summary>
@@ -16,10 +16,6 @@ namespace Framework.Gameplay.Unit
         // 等级，全表唯一主键（1..80）
         [Key("level")]
         public int Level;
-
-        // 该等级的全属性成长系数（相对 1 级白板值）
-        [Key("multiplier")]
-        public float Multiplier;
 
         // 升到下一级所需经验（满级 0；口径 = 80 × level^1.5 向上取整，已配入表）
         [Key("expToNext")]

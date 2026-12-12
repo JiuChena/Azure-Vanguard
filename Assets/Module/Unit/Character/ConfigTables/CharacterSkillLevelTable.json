@@ -3,6 +3,10 @@
   "tableName": "CharacterSkillLevelTable",
   "rows": [
     {
+      "id": 1,
+      "costItems": "Currency_StarlightStone:5000,Material_UpgradeManual:2"
+    },
+    {
       "id": 2,
       "costItems": "Currency_CreditPoint:2400,Material_UpgradeManual:2"
     },

@@ -71,24 +71,20 @@ namespace Framework.Gameplay.Abilities
             bool downed = _unit.IsDowned;
             bool wantTalent = _unit.WantTalent;
 
-            // 技能意图（角色侧；敌人无技能）：E CD 就绪优先（CH0221 先 E 后 Q，优先级将来可配进表），
-            // E 未就绪且 Q 能量满 → Q。Q 无 CD（能量门槛由 Energy 表达，上限 = 角色表 maxEnergy）。
+            // 技能意图沿用E优先，再判断Q；两槽均使用配置的能量消耗与冷却。
             // 技能意图需 GAS Buff 能力就绪：BuffAbilityRuntime 懒就绪（等 BattleUnit+Stat），
             // 若首帧技能先于能力就绪施放，施加 buff 会丢（ResolveBuffData 拿不到 Buff 键）——等就绪再放
             bool buffReady = OwnerContext.TryGet(AbilityRuntimeDataType.Buff, out BuffRuntimeData _);
             bool wantSkill = false;
             SkillSlot pendingSkill = SkillSlot.None;
-            if (_unit.Camp == BattleCamp.Character && !downed && buffReady)
+            if (_unit.Camp == BattleCamp.Character && !downed && buffReady && _controller != null)
             {
-                if (_controller != null && _unit.Stats.SkillEId > 0
-                    && _controller.Cooldowns.IsReady(_unit, _unit.Stats.SkillEId))
+                if (_controller.Resources.CanCastSkill(_unit, _unit.Stats.SkillEId))
                 {
                     wantSkill = true;
                     pendingSkill = SkillSlot.E;
                 }
-                else if (_unit.Stats.SkillQId > 0 && _unit.MaxEnergy > 0
-                    && _unit.Energy >= _unit.MaxEnergy
-                    && _controller.Cooldowns.IsReady(_unit, _unit.Stats.SkillQId))
+                else if (_controller.Resources.CanCastSkill(_unit, _unit.Stats.SkillQId))
                 {
                     wantSkill = true;
                     pendingSkill = SkillSlot.Q;

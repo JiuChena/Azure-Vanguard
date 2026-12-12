@@ -30,7 +30,7 @@ public class CultivatePanelModel
     //当前等级上限（按突破阶段查表；未就绪时按初始上限兜底）
     public int LevelCap => Entry == null
         ? CharacterProgressionManager.InitialLevelCap
-        : CharacterProgressionManager.Instance.GetLevelCap(Entry.breakStage);
+        : CharacterProgressionManager.Instance.GetLevelCap(Entry.unitId, Entry.breakStage);
 
     //升到下一级所需经验（升级/突破结算共用公式）
     public int ExpToNext => Entry == null ? 0 : CharacterProgressionManager.ExpToNext(Entry.level);

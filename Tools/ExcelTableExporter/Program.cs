@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using MessagePack;
 
@@ -33,8 +32,9 @@ namespace ExcelTableExporter
     ///
     /// Excel 约定：
     ///   第 1 行 = 字段名（与运行时行类型的 [Key("字段名")] 一一对应）；以 # 开头为注释列，不导出
-    ///   第 2 行 = 类型（int/long/float/bool/string/skillparams，可空格后追加中文注释）；第一个空字段名即停止读列
-    ///   第 3 行起 = 数据行；整行（有效列）全空视为空行跳过
+    ///   第 2 行 = 类型（int/long/float/bool/string，只读首个空白分隔 token）；第一个空字段名即停止读列
+    ///   第 3 行 = 注释行（人读的列说明，不导出，可整行留空）
+    ///   第 4 行起 = 数据行；整行（有效列）全空视为空行跳过
     ///   每个工作表 = 一张表，表名 = 页签名；第 1 列即主键（推荐命名 id，也允许 skillId 等语义化命名，全表唯一）
     /// </summary>
     internal static class Program
@@ -60,7 +60,11 @@ namespace ExcelTableExporter
                     return 0;
                 }
 
-                // 无参数即全量导出
+                // 正式管线只有一套目录，无参数转换全部工作簿。
+                if (args.Length > 0)
+                {
+                    throw new ArgumentException("未知参数，请使用 --help 查看用法。");
+                }
                 ExportAll();
                 return Errors.Count == 0 ? 0 : 1;
             }
@@ -85,7 +89,7 @@ namespace ExcelTableExporter
             Console.WriteLine("  生成模板     dotnet run --project Tools/ExcelTableExporter -- --init <表名> <字段:类型>...");
             Console.WriteLine("               示例：--init ItemTable id:int name:string icon:string type:int quality:int maxStack:int price:int desc:string");
             Console.WriteLine();
-            Console.WriteLine("Excel 约定：第 1 行字段名(#开头=注释列)；第 2 行类型(int/long/float/bool/string/skillparams+注释)；第 3 行起数据；每个页签一张表，必须有 id 列。");
+            Console.WriteLine("Excel 约定：第 1 行字段名(#开头=注释列)；第 2 行类型(int/long/float/bool/string)；第 3 行注释(不导出)；第 4 行起数据；每个页签一张表，第一列为主键。");
         }
 
         #region 模板生成
@@ -134,15 +138,16 @@ namespace ExcelTableExporter
                 (string name, TableColumnType type) = columns[i];
                 sheet.Cell(1, i + 1).Value = name;
                 sheet.Cell(2, i + 1).Value = type.ToString().ToLowerInvariant();
-                SetSampleValue(sheet.Cell(3, i + 1), MakeSampleValue(name, type, 1));
-                SetSampleValue(sheet.Cell(4, i + 1), MakeSampleValue(name, type, 2));
-                SetSampleValue(sheet.Cell(5, i + 1), MakeSampleValue(name, type, 3));
+                // 第 3 行 = 注释行：留空待人填，导出工具跳过不读
+                SetSampleValue(sheet.Cell(4, i + 1), MakeSampleValue(name, type, 1));
+                SetSampleValue(sheet.Cell(5, i + 1), MakeSampleValue(name, type, 2));
+                SetSampleValue(sheet.Cell(6, i + 1), MakeSampleValue(name, type, 3));
             }
             sheet.Columns().AdjustToContents();
             workbook.SaveAs(path);
 
             Console.WriteLine($"[OK] 模板已创建：{path}");
-            Console.WriteLine("第 1 行=字段名，第 2 行=类型（可在类型后空格追加中文注释），第 3 行起=数据；#开头字段名为注释列不导出。");
+            Console.WriteLine("第 1 行=字段名，第 2 行=类型，第 3 行=注释（不导出，留空待填），第 4 行起=数据；#开头字段名为注释列不导出。");
         }
 
         /// <summary>
@@ -205,10 +210,12 @@ namespace ExcelTableExporter
         {
             (Path.Combine("Assets", "Module", "Items", "Excel"), Path.Combine("Assets", "Module", "Items")),
             (Path.Combine("Assets", "Module", "Unit", "Character", "Excel"), Path.Combine("Assets", "Module", "Unit", "Character", "ConfigTables")),
+            (Path.Combine("Assets", "Module", "Unit", "Character", "Excel", "Growth"), Path.Combine("Assets", "Module", "Unit", "Character", "ConfigTables", "Growth")),
             (Path.Combine("Assets", "Module", "Unit", "Weapon", "Excel"), Path.Combine("Assets", "Module", "Unit", "Weapon", "ConfigTables")),
             (Path.Combine("Assets", "Module", "Unit", "Trinket", "Excel"), Path.Combine("Assets", "Module", "Unit", "Trinket", "ConfigTables")),
             (Path.Combine("Assets", "Module", "Unit", "Enemy", "Excel"), Path.Combine("Assets", "Module", "Unit", "Enemy", "ConfigTables")),
             (Path.Combine("Assets", "Module", "Battle", "Excel"), Path.Combine("Assets", "Module", "Battle", "ConfigTables")),
+            (Path.Combine("Assets", "Module", "Effects", "Excel"), Path.Combine("Assets", "Module", "Effects", "ConfigTables")),
         };
 
         /// <summary>
@@ -292,7 +299,7 @@ namespace ExcelTableExporter
         /// </summary>
         private static void ExportSheet(IXLWorksheet sheet, string outDir)
         {
-            // 1) 解析表头：第 1 行字段名（第一个空名即停止），第 2 行类型
+            // 1) 解析表头：第 1 行字段名（第一个空名即停止），第 2 行类型（第 3 行注释不读）
             List<ColumnSpec> columns = new List<ColumnSpec>();
             for (int col = 1; ; col++)
             {
@@ -313,7 +320,7 @@ namespace ExcelTableExporter
                 if (!TryParseColumnType(typeRaw, out TableColumnType type))
                 {
                     AddError(sheet.Name, sheet.Cell(2, col).Address.ToString(),
-                        $"类型非法：'{typeRaw.Trim()}'（应为 int/long/float/bool/string/skillparams，可在类型后空格追加注释）");
+                        $"类型非法：'{typeRaw.Trim()}'（应为 int/long/float/bool/string）");
                     continue;
                 }
                 columns.Add(new ColumnSpec(col, name, type, col == 1));
@@ -325,11 +332,11 @@ namespace ExcelTableExporter
                 AddError(sheet.Name, "A1", "缺少主键列（第 1 列），无法导出。");
             }
 
-            // 2) 读数据行：第 3 行起，整行全空跳过
+            // 2) 读数据行：第 4 行起（第 3 行为注释行），整行全空跳过
             int lastRow = sheet.LastRowUsed()?.RowNumber() ?? 0;
             List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
             HashSet<object> seenIds = new HashSet<object>();
-            for (int row = 3; row <= lastRow; row++)
+            for (int row = 4; row <= lastRow; row++)
             {
                 if (columns.All(c => string.IsNullOrWhiteSpace(sheet.Cell(row, c.Index).GetString())))
                 {
@@ -421,8 +428,6 @@ namespace ExcelTableExporter
             Bool,
             String,
 
-            // 技能参数占位符集：{键:初值:成长, ...}，按 string 透传，仅增加导出期格式校验
-            SkillParams,
         }
 
         /// <summary>
@@ -441,7 +446,6 @@ namespace ExcelTableExporter
                 case "float": type = TableColumnType.Float; return true;
                 case "bool": type = TableColumnType.Bool; return true;
                 case "string": type = TableColumnType.String; return true;
-                case "skillparams": type = TableColumnType.SkillParams; return true;
                 default: return false;
             }
         }
@@ -452,7 +456,7 @@ namespace ExcelTableExporter
         private static object ConvertCell(ColumnSpec column, string text, out string error, string sheetName, string cellAddress)
         {
             error = null;
-            if (column.Type is not (TableColumnType.String or TableColumnType.SkillParams) && string.IsNullOrEmpty(text))
+            if (column.Type != TableColumnType.String && string.IsNullOrEmpty(text))
             {
                 error = "必填单元格为空";
                 return null;
@@ -474,16 +478,6 @@ namespace ExcelTableExporter
                         if (lowered == "0" || lowered == "false") return false;
                         error = "bool 取值需为 0/1/true/false";
                         return null;
-                    case TableColumnType.SkillParams:
-                        // 空 = 该技能无参数；非空必须是 {键:初值:成长, ...} 形态
-                        if (string.IsNullOrEmpty(text)) return string.Empty;
-                        string paramsError = ValidateSkillParams(text);
-                        if (paramsError != null)
-                        {
-                            error = paramsError;
-                            return null;
-                        }
-                        return text;
                     default:
                         return text;
                 }
@@ -493,56 +487,6 @@ namespace ExcelTableExporter
                 error = $"无法按 {column.Type} 解析 '{text}'：{ex.Message}";
                 return null;
             }
-        }
-
-        /// <summary>
-        /// 校验技能参数占位符集格式：整体花括号包裹，逗号分隔「键:初值:成长」三元组；
-        /// 键小写字母开头仅小写字母/数字/下划线且不重复，初值/成长为不变文化数字。
-        /// 返回 null 表示合法，否则返回错误说明。
-        /// </summary>
-        private static string ValidateSkillParams(string text)
-        {
-            string body = text.Trim();
-            if (!body.StartsWith("{") || !body.EndsWith("}"))
-            {
-                return "参数需整体花括号包裹：{键:初值:成长, ...}";
-            }
-            body = body.Substring(1, body.Length - 2);
-            if (string.IsNullOrWhiteSpace(body))
-            {
-                return "花括号内为空（无参数请整列留空）";
-            }
-
-            HashSet<string> seen = new HashSet<string>();
-            foreach (string item in body.Split(','))
-            {
-                string token = item.Trim();
-                if (token.Length == 0) continue;
-
-                string[] parts = token.Split(':');
-                if (parts.Length != 3)
-                {
-                    return $"'{token}' 需为 键:初值:成长 三段";
-                }
-                string key = parts[0].Trim();
-                if (!Regex.IsMatch(key, "^[a-z][a-z0-9_]*$"))
-                {
-                    return $"键 '{key}' 需为小写字母开头，仅小写字母/数字/下划线";
-                }
-                if (!seen.Add(key))
-                {
-                    return $"键重复：{key}";
-                }
-                if (!float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-                {
-                    return $"初值 '{parts[1].Trim()}' 不是合法数字";
-                }
-                if (!float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-                {
-                    return $"成长 '{parts[2].Trim()}' 不是合法数字";
-                }
-            }
-            return null;
         }
 
         /// <summary>登记一条校验错误（工具退出码由此决定）。</summary>

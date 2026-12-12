@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Core.Gear;
+using Framework.Gameplay.Battle;
 using Framework.Gameplay.Player;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,24 +40,17 @@ public class CombatSelectPanel : PanelBase
     // 当前页面下标：0 = MainPage（出击主页），1 = MainStagePage（主关卡页）
     private int currentPageIndex;
 
-    /// <summary>关卡简单展示数据结构。</summary>
+    /// <summary>关卡展示数据：由 StageTable 行列表遍历构造。</summary>
     private struct StageDisplayInfo
     {
         public string StageId;
         public string StageName;
-        public string ScoreRank;
+        public string WaveTable;
+        public string SceneName;
     }
 
-    // 默认主线第一章关卡数据样例
-    private static readonly StageDisplayInfo[] DefaultStages = new[]
-    {
-        new StageDisplayInfo { StageId = "101", StageName = "1-1 Encounter", ScoreRank = "S" },
-        new StageDisplayInfo { StageId = "102", StageName = "1-2 Advance", ScoreRank = "S" },
-        new StageDisplayInfo { StageId = "103", StageName = "1-3 Vanguard", ScoreRank = "S" },
-        new StageDisplayInfo { StageId = "104", StageName = "1-4 Defense Line", ScoreRank = "S" },
-        new StageDisplayInfo { StageId = "105", StageName = "1-5 Ambush", ScoreRank = "S" },
-        new StageDisplayInfo { StageId = "106", StageName = "1-6 Breakthrough", ScoreRank = "S" },
-    };
+    // 当前选关列表（打开面板时读一次 StageTable，不建缓存）
+    private readonly List<StageDisplayInfo> stageList = new List<StageDisplayInfo>();
 
     #region PanelBase 生命周期
 
@@ -83,24 +78,55 @@ public class CombatSelectPanel : PanelBase
             levelItemPrefab = view.mainStagePage.levelItemPrefab;
         }
 
-        // 默认显示主页
-        ShowPage(0);
+        if (gearBar != null) gearBar.RegisterReback(Reback);
+        ShowPage(currentPageIndex);
 
         // 异步加载并展示玩家大厅选择的角色 3D 模型
         _ = LoadMainPageCharacterAsync();
 
-        // 初始化主关卡页面数据与列表
+        // 读一次 StageTable 构造关卡条目（不建主键缓存，面板关闭即丢）
+        _ = LoadStageListAsync();
+    }
+
+    /// <summary>
+    /// 按需读取 StageTable 行列表并构造关卡条目；遍历构造，不做主键查询。
+    /// </summary>
+    private async Task LoadStageListAsync()
+    {
+        IReadOnlyList<StageRow> rows = Array.Empty<StageRow>();
+        try
+        {
+            rows = await DataTableManager.Instance.LoadRowsAsync<StageRow>("StageTable");
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"[CombatSelectPanel] 关卡表加载失败：{exception.Message}");
+        }
+
+        // 面板可能在 await 期间关闭
+        if (this == null) return;
+
+        stageList.Clear();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            StageRow row = rows[i];
+            if (row == null) continue;
+            stageList.Add(new StageDisplayInfo
+            {
+                StageId = row.Id,
+                StageName = row.Name,
+                WaveTable = row.WaveTable,
+                SceneName = row.SceneName,
+            });
+        }
         InitMainStagePage();
     }
 
     /// <summary>
-    /// 事件监听与按钮绑定：绑定主关卡进入、副本未开放提示、角色点击反馈及 GearBar 返回。
+    /// 绑定出击菜单按钮和角色点击交互。
     /// </summary>
     protected override void EventInit()
     {
-        // 初始化 GearBar 返回按钮：主页状态下点击返回则关闭当前面板
-        UpdateGearBarGoBack();
-
         if (view == null || view.mainPage == null) return;
         CombatSelectMainPageView main = view.mainPage;
 
@@ -159,52 +185,29 @@ public class CombatSelectPanel : PanelBase
                 view.mainStagePage.gameObject.SetActive(pageIndex == 1);
             }
         }
-
-        // 页面切换时同步切换 GearBar 的返回按钮语义
-        UpdateGearBarGoBack();
     }
 
     /// <summary>
-    /// 进入主关卡页面。
+    /// 打开主关卡列表，战斗结算后返回选关时也使用此入口。
     /// </summary>
-    private void EnterMainStagePage()
+    public void EnterMainStagePage()
     {
         ShowPage(1);
     }
 
     /// <summary>
-    /// 从主关卡页面返回到出击主页面。
+    /// 在关卡列表中先返回出击主页；在出击主页再退出面板。
     /// </summary>
-    private void ReturnToMainPage()
+    public override void Reback()
     {
-        ShowPage(0);
-    }
-
-    /// <summary>
-    /// 刷新 GearBar 返回按钮事件：
-    /// - 若当前处于主关卡页（MainStagePage），返回事件为切回出击主页（MainPage）；
-    /// - 若当前处于出击主页（MainPage），返回事件为关闭本面板。
-    /// </summary>
-    private void UpdateGearBarGoBack()
-    {
-        if (gearBar == null) return;
+        if (!PanelManager.Instance.IsOpen(this)) return;
 
         if (currentPageIndex == 1)
         {
-            // 在主关卡页：返回主页
-            gearBar.RegisterGoBack(ReturnToMainPage);
+            ShowPage(0);
+            return;
         }
-        else
-        {
-            // 在主页：关闭面板
-            gearBar.RegisterGoBack(CloseSelf);
-        }
-    }
-
-    /// <summary>关闭当前面板。</summary>
-    private void CloseSelf()
-    {
-        PanelManager.Instance.ClosePanel(this);
+        base.Reback();
     }
 
     /// <summary>绑定未开放功能的提示按钮。</summary>
@@ -350,11 +353,11 @@ public class CombatSelectPanel : PanelBase
         }
         if (stagePage.processText != null)
         {
-            stagePage.processText.text = "6 / 6";
+            stagePage.processText.text = $"{stageList.Count} / {stageList.Count}";
         }
         if (stagePage.completeMark != null)
         {
-            stagePage.completeMark.gameObject.SetActive(true);
+            stagePage.completeMark.gameObject.SetActive(stageList.Count > 0);
         }
 
         // 刷新关卡条目列表
@@ -380,9 +383,9 @@ public class CombatSelectPanel : PanelBase
         }
 
         // 生成关卡列表项
-        for (int i = 0; i < DefaultStages.Length; i++)
+        for (int i = 0; i < stageList.Count; i++)
         {
-            StageDisplayInfo stage = DefaultStages[i];
+            StageDisplayInfo stage = stageList[i];
             GameObject itemGo = ObjectsPool.Instance.Get(levelItemPrefab, content);
             if (itemGo == null) continue;
 
@@ -405,16 +408,15 @@ public class CombatSelectPanel : PanelBase
             {
                 itemView.enterButtonText.text = "Battle";
             }
-            if (itemView.scoreIcon != null)
-            {
-                itemView.scoreIcon.gameObject.SetActive(!string.IsNullOrEmpty(stage.ScoreRank));
-            }
+            itemView.SetRank(StageProgressManager.Instance.GetBestRank(stage.StageId));
 
             // 绑定进入关卡点击事件
             if (itemView.enterButton != null)
             {
                 itemView.enterButton.onClick.RemoveAllListeners();
-                itemView.enterButton.onClick.AddListener(() => OnStageEnterClicked(stage));
+                bool unlocked = i == 0 || StageProgressManager.Instance.IsCleared(stageList[i - 1].StageId);
+                itemView.enterButton.interactable = unlocked;
+                if (unlocked) itemView.enterButton.onClick.AddListener(() => OnStageEnterClicked(stage));
             }
         }
     }
@@ -424,8 +426,10 @@ public class CombatSelectPanel : PanelBase
     /// </summary>
     private void OnStageEnterClicked(StageDisplayInfo stage)
     {
-        Debug.Log($"[CombatSelectPanel] 进入关卡: {stage.StageName} (ID={stage.StageId})");
-        PanelManager.Instance.OpenPanel<FormationPanel>(UIPath.FORMATIONPANEL, UILayer.Mid);
+        // 构造条目时已带上关卡 id 与波次表名，出击回调一并注入 CombatService；战斗侧按需加载波次表
+        CombatService.Instance.SetPendingStage(stage.StageId);
+        Debug.Log($"[CombatSelectPanel] 进入关卡: {stage.StageName} (ID={stage.StageId}, Scene={stage.SceneName})");
+        PanelManager.Instance.OpenPanel<FormationPanel>(UIPath.FORMATIONPANEL, UILayer.Mid, 5, rebackPanel: this);
     }
 
     #endregion

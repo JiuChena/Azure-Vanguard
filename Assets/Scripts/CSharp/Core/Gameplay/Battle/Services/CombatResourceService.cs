@@ -1,4 +1,6 @@
 using UnityEngine;
+using Framework.Gameplay.Abilities.Stat;
+using Framework.Gameplay.Unit;
 
 namespace Framework.Gameplay.Battle
 {
@@ -63,16 +65,13 @@ namespace Framework.Gameplay.Battle
         public void AddEnergy(BattleUnitState unit, int amount)
         {
             if (unit == null || !unit.IsAlive || unit.MaxEnergy <= 0 || amount <= 0) return;
-            float aura = service != null && service.Effects != null
-                ? service.Effects.GetEnergyRecharge(unit.UnitId)
-                : 0f;
-            float energyRecharge = unit.Stats.EnergyRecharge + aura;
+            float energyRecharge = unit.GetStat(StatType.EnergyRecharge);
             int gained = Mathf.RoundToInt(amount * energyRecharge);
             if (gained <= 0) return;
             unit.Energy = Mathf.Min(unit.MaxEnergy, unit.Energy + gained);
         }
 
-        /// <summary>消耗能量（Q 技能等；返回实际扣除量）。</summary>
+        /// <summary>抽取能量，允许部分扣除；技能施放必须使用 TryStartSkillCast 的足额校验。</summary>
         /// <param name="unit">目标单位。</param>
         /// <param name="amount">请求消耗量。</param>
         /// <returns>实际扣除量。</returns>
@@ -82,6 +81,33 @@ namespace Framework.Gameplay.Battle
             int actual = Mathf.Min(unit.Energy, amount);
             unit.Energy -= actual;
             return actual;
+        }
+
+        /// <summary>按技能配置统一判定能量与冷却，零消耗技能不要求能量上限。</summary>
+        /// <param name="unit">施放单位，必须存活。</param>
+        /// <param name="skillId">本次施放的技能编号。</param>
+        /// <returns>技能存在、冷却就绪且能量足额时返回 true。</returns>
+        public bool CanCastSkill(BattleUnitState unit, int skillId)
+        {
+            return unit != null && unit.IsAlive && skillId > 0
+                && BattleDataModule.TryGetSkill(skillId, out CharacterSkillRow row)
+                && row.EnergyCost >= 0 && unit.Energy >= row.EnergyCost
+                && Cooldowns.IsReady(unit, skillId);
+        }
+
+        /// <summary>足额支付配置的技能能量，再启动冷却与施放回能；拒绝时不产生任何资源副作用。</summary>
+        /// <param name="unit">施放单位，必须存活。</param>
+        /// <param name="skillId">本次施放的技能编号。</param>
+        /// <returns>施放资源结算成功时返回 true。</returns>
+        public bool TryStartSkillCast(BattleUnitState unit, int skillId)
+        {
+            if (!CanCastSkill(unit, skillId) || !BattleDataModule.TryGetSkill(skillId, out CharacterSkillRow row)) return false;
+
+            // 支付先于回能，禁止用本次技能回能垫付施放消耗。
+            unit.Energy -= row.EnergyCost;
+            Cooldowns.StartCooldown(unit, skillId, row.Cooldown);
+            AddEnergy(unit, row.EnergyGain);
+            return true;
         }
     }
 }

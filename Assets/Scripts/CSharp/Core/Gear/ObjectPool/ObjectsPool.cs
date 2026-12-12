@@ -117,7 +117,7 @@ namespace Core.Gear
         /// 将池的生命周期绑定到 dependencyKey 对应的 Addressable 资源上，
         /// 该资源释放时自动清理此池的所有缓存实例。
         /// </summary>
-        public GameObject Get(GameObject prefab, string dependencyKey, Transform parent = null, UnityAction<GameObject> callback = null)
+        public GameObject Get(GameObject prefab, string dependencyKey, Transform parent = null, UnityAction<GameObject> callback = null, bool worldPositionStays = true)
         {
             if (prefab == null) return null;
 
@@ -127,7 +127,7 @@ namespace Core.Gear
             if (!string.IsNullOrWhiteSpace(dependencyKey)) RegisterDependency(nameKey, dependencyKey);
 
             // 从缓存池取或即时实例化新对象
-            return GetInternal(prefab, nameKey, parent, callback);
+            return GetInternal(prefab, nameKey, parent, callback, worldPositionStays);
         }
 
         /// <summary>
@@ -147,7 +147,7 @@ namespace Core.Gear
         /// <summary>
         /// 将对象返还对象池。对象会被挂载到池根节点并置为非激活状态。
         /// </summary>
-        public void Put(GameObject obj, UnityAction<GameObject> callback = null)
+        public void Put(GameObject obj, UnityAction<GameObject> callback = null, bool worldPositionStays = true)
         {
             if (obj == null) return;
 
@@ -163,7 +163,7 @@ namespace Core.Gear
 
             // 对象入队，挂到池根节点下并禁用
             queue.Enqueue(obj);
-            obj.transform.SetParent(transform, true);
+            obj.transform.SetParent(transform, worldPositionStays);
             obj.SetActive(false);
         }
 
@@ -320,28 +320,28 @@ namespace Core.Gear
         /// <summary>
         /// 获取对象的内部实现：优先从缓存池出队，池空则即时实例化。
         /// </summary>
-        private GameObject GetInternal(GameObject prefab, string nameKey, Transform parent, UnityAction<GameObject> callback)
+        private GameObject GetInternal(GameObject prefab, string nameKey, Transform parent, UnityAction<GameObject> callback, bool worldPositionStays)
         {
             // 尝试从缓存池取出可用对象
-            if (TryDequeuePooledObject(nameKey, parent, callback, out GameObject pooledObject))
+            if (TryDequeuePooledObject(nameKey, parent, callback, out GameObject pooledObject, worldPositionStays))
             {
                 pooledObject.SetActive(true);
                 return pooledObject;
             }
 
             // 池空，即时实例化新对象并交付
-            return InstantiateAndDeliver(prefab, nameKey, parent, callback);
+            return InstantiateAndDeliver(prefab, nameKey, parent, callback, worldPositionStays);
         }
 
         /// <summary>
         /// 实例化对象并完成交付：命名、设置父节点、执行回调、激活。
         /// </summary>
-        private GameObject InstantiateAndDeliver(GameObject source, string name, Transform parent, UnityAction<GameObject> callback)
+        private GameObject InstantiateAndDeliver(GameObject source, string name, Transform parent, UnityAction<GameObject> callback, bool worldPositionStays = true)
         {
             // 实例化预制体
             GameObject instance = Instantiate(source);
             instance.name = name;
-            instance.transform.SetParent(parent, true);
+            instance.transform.SetParent(parent, worldPositionStays);
 
             // 回调用于外部对实例进行配置（如设置伤害数值、绑定目标等）
             callback?.Invoke(instance);
@@ -369,7 +369,7 @@ namespace Core.Gear
         /// <summary>
         /// 尝试从缓存池出队一个对象。成功返回 true 并执行回调；失败返回 false。
         /// </summary>
-        private bool TryDequeuePooledObject(string objectName, Transform parent, UnityAction<GameObject> callback, out GameObject pooledObject)
+        private bool TryDequeuePooledObject(string objectName, Transform parent, UnityAction<GameObject> callback, out GameObject pooledObject, bool worldPositionStays = true)
         {
             pooledObject = null;
 
@@ -382,7 +382,7 @@ namespace Core.Gear
             if (pooledObject == null) return false;
 
             // 设置父节点并执行回调（如重新定位、重置状态）
-            pooledObject.transform.SetParent(parent, true);
+            pooledObject.transform.SetParent(parent, worldPositionStays);
             callback?.Invoke(pooledObject);
             return true;
         }
@@ -404,6 +404,11 @@ namespace Core.Gear
 
             // 缓存不存在或已失效，通过 Addressables 重新加载并缓存
             ResourceLease<GameObject> prefabLease = await AddressableManager.Instance.AcquireAssetAsync<GameObject>(objectName);
+            if (prefabLeases.TryGetValue(objectName, out cachedLease) && cachedLease != null && !cachedLease.IsReleased)
+            {
+                prefabLease.Dispose();
+                return cachedLease;
+            }
             prefabLeases[objectName] = prefabLease;
             return prefabLease;
         }

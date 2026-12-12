@@ -43,7 +43,12 @@ namespace BehaviorEditor
         [Tooltip("Hitbox 尺寸。Box 为长宽高，Sphere 使用 X 作为半径，Capsule 使用 X 为半径、Y 为高度")]
         public Vector3 size = Vector3.one;
 
-        [Tooltip("命中检测完成后执行的配置资产；为空时仅执行范围检测，不产生玩法结果")]
-        public HitExecuteSO execute;
+        [Header("执行"), Tooltip("拖入返回函数表的 .lua.txt 脚本，命中时调用。")]
+        public TextAsset luaScript;
+
+        [Tooltip("Lua 脚本返回表中的函数名，留空时使用 execute。")]
+        public string luaEntry = "execute";
+
+        public bool HasCallback => luaScript != null;
     }
 }

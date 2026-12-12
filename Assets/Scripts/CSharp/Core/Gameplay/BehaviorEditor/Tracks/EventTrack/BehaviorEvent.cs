@@ -29,7 +29,12 @@ namespace BehaviorEditor
         [Tooltip("传递给执行配置的局部缩放倍率。")]
         public Vector3 scaleOffset = Vector3.one;
         
-        [Space(5), Header("Execute"), Tooltip("事件触发时调用的项目侧执行配置。具体业务逻辑由其子类实现。")]
-        public BehaviorEventExecuteSO execute;
+        [Space(5), Header("执行"), Tooltip("拖入返回函数表的 .lua.txt 脚本，事件到点时调用。")]
+        public TextAsset luaScript;
+
+        [Tooltip("Lua 脚本返回表中的函数名，留空时使用 execute。")]
+        public string luaEntry = "execute";
+
+        public bool HasCallback => luaScript != null;
     }
 }

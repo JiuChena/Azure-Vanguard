@@ -1,7 +1,7 @@
 ---
 tags: [project, sop, onboarding, character]
 created: 2026-10-08
-updated: 2026-10-14
+updated: 2026-11-15
 ---
 
 # SOP-新加角色
@@ -16,19 +16,19 @@ unitId 一处定、六方对齐：
 
 **unitId = SO 资产名 = CharacterTable 主键 = 头像 sprite 名 = 仓库键 = Addressables 地址（SO 组与模型组同址不同型）**
 
-派生 id 编码（角色数字码 = unitId 后三位数字，如 CH0209 → 209）：
+ID命名示例（运行时不根据数字推导，必须填写主表显式槽位）：
 
 | 层 | 编码 | 例（CH0209） |
 |---|---|---|
 | skillId | 数字码×100 + 槽位（1 普攻 / 2 E / 3 Q） | 20901 / 20902 / 20903 |
 | effectId | skillId×100 + 序号 | 2090101、2090201… |
-| nodeId | 数字段×10 + 序号（2091x 天赋 / 2092x 加成） | 20911、20921… |
+| talent | 不再使用独立节点：天赋 = CharacterSkillTable 的第 4 个技能（0→1） | 22104 |
 
 ## 流程总览
 
 | # | 步骤 | 分工 | 依赖 |
 |---|---|---|---|
-| 1 | 四表数据 + 导出 | 🤖（数值/技能设计需 📐） | 技能、数值方案 |
+| 1 | 角色/成长/技能/效果数据 + 导出 | 🤖（数值/技能设计需 📐） | 技能、数值方案 |
 | 2 | UnitConfig SO + Addressables 登记 | 🤖 | 步骤 1 |
 | 3 | 默认持有角色列表 | 🤖（是否默认持有 📐） | 步骤 1 |
 | 4 | 模型预制体接线 + 登记 | 🤖（预制体/TimelineClips 🖐） | 用户备好预制体 |
@@ -37,22 +37,28 @@ unitId 一处定、六方对齐：
 
 ## 步骤 1：数据表（🤖）
 
-- 源表：`Assets/Module/Unit/Character/Excel/*.xlsx`（**唯一真源**，手改 xlsx，不直接改 json/bytes）。
+- 源表：`Assets/Module/Unit/Character/Excel/*.xlsx` + `Assets/Module/Effects/Excel/EffectsTable.xlsx`（**唯一真源**，手改 xlsx，不直接改 json/bytes）。
 - 插行工具：`dotnet run --project Tools/TableRowInserter -- <xlsx路径> <rows.json>`（按表头字段名/类型行写单元格，主键幂等跳过）。
 - 重导出：`dotnet run --project Tools/ExcelTableExporter`（生成 `ConfigTables/*.bytes + *.json`）。
-- 每个新角色四表各加：
-  - **CharacterTable** 1 行（id/name/rarity/profession/camp/cost/hp/atk/def/atkInterval/range/moveSpeed/normalAtkId/skillEId/skillQId/talentIds/bonusIds）
-  - **CharacterSkillTable** 3 行（普攻/E/Q：cd、能量消耗、效果 id 列表）
-  - **SkillEffectTable** 每技能 1~2 行（effectType/damageType/range/ratio/growth/duration 等）
-  - **UnlockNodeTable** 2 天赋 + 4 加成（type/effectKey/effectValue/cost）
-- **📐 接入前需用户给**：定位（profession/camp）、稀有度、费用、基础数值、攻速/射程/移速、技能设计（名称/CD/消耗/效果类型与数值）。
-- **临时政策**：加成节点 cost 必须非空（独立解锁口径）——绕开共享突破表缺陷（见「设计挂账」）；天赋节点可空 cost（随突破解锁）。
+- 每个新角色按以下配置添加：
+  - **CharacterTable** 1 行（身份/部署cost/固定range、moveSpeed、maxEnergy/normalAtkId、skillEId、skillQId、talentSkillId/effectIds；不配成长值或攻击间隔）
+  - **CharacterSkillTable** 4 行（普攻/E/Q 1~10 + 天赋 1，天赋 0→1 即解锁；数值参数写EffectParameterTable）
+  - **EffectsTable** 每效果一行（scriptKey/ownerId/lifetimeType/duration/reapplyPolicy/maxStacks/tickInterval等），并配置EffectParameterTable的命名逐级参数。
+  - **成长工作簿** `Excel/Growth/<角色ID>_BaseStatsTable.xlsx`，80级完整基础属性，工作簿与页签同名；按需读取并生成当前等级快照
+  - **BreakthroughTable** 1 行（characterId + 每阶 cap/cost/bonus；bonus 直接写 `atk:4%` 表达式）
+- **📐 接入前需用户给**：定位（profession/camp）、稀有度、费用、基础数值、攻速/射程/移速、技能设计（名称/CD/消耗/效果类型与数值）、每阶突破 cap/cost/bonus 排列。
+
+### 效果脚本接入
+
+- 在 `Assets/LuaScripts/Combat/Effects/` 下按通用或角色目录添加 `.lua.txt`，模块提供 `activate` 和 `create`，实例按需实现初始化、Tick、叠层变化与注销等回调。生命周期、叠层和属性结算由 C# 管理，脚本负责效果判断和调用公开接口。
+- `EffectsTable.scriptKey` 与 Addressables 地址完全一致；角色依赖的效果 ID 填入 `CharacterTable.effectIds`。通用脚本登记到 `LuaScripts-Combat-Effects-Common`，角色专属脚本登记到 `LuaScripts-Combat-Effects-<角色ID>`；每角色一组并使用独立 bundle，确认所有地址唯一。原 `LuaScripts-Combat-Effects` 组保留为空。
+- 新增 C# 跨语言类型或委托时重新生成 xLua 绑定并验证 IL2CPP；测试首次附加、重施加、清理和事件退订。当前远程路径指向本机测试服务，正式发布需替换服务地址、构建并验证更新链路。
 
 ## 步骤 2：UnitConfig SO + Addressables（🤖）
 
 - `AgentScripts/SetupUnitConfigsAddressables.cs`：NameMap 追加 `(assetName, 显示名)` 一行 → 跑脚本：
   - 创建/复用 `Assets/Configurations/Unit/Character/<unitId>.asset`，写 unitId/unitName；
-  - 接 6 张表引用（CharacterTable/CharacterLevelTable/CharacterSkillTable/SkillEffectTable/UnlockNodeTable + BreakthroughTable）；
+  - 仅保留表现资产引用，不接任何共享数据表或成长表；共享表由DataTableManager及业务索引加载；
   - 入组 **Configuration-UnitConfig**，地址 = unitId（⚠️ 组名不是 "UnitConfigs"——2026-10-08 纠正）。
 - 显示名占位时：定名后改 NameMap 该行 + CharacterTable.name 列，重跑脚本即可（脚本幂等）。
 
@@ -64,8 +70,8 @@ unitId 一处定、六方对齐：
 ## 步骤 4：模型预制体（🤖 接线 + 🖐 素材/摆放）
 
 **🖐 用户先备好**：
-- 非战斗预制体 `Assets/Prefabs/Unit/Character/Non-Combat/<unitId>/<unitId>.prefab`（根挂 PlayableDirector）；
-- TimelineClips：`Non-Combat/<unitId>/TimelineClips/*.playable`（每页配什么动作由用户自定）。
+- 养成预制体 `Assets/Prefabs/Unit/Character/Non-Combat/<unitId>/CultivatePanel/<unitId>.prefab`（根挂PlayableDirector，标签Cultivate）；编队模型在同角色CombatSelectPanel目录，标签CombatSelect；
+- TimelineClips：`Non-Combat/<unitId>/CultivatePanel/TimelineClips/*.playable`（每页动作由用户自定）；战斗预制体另在Combat目录登记Combat标签，已有养成模型不代表已有战斗表现。
 
 **🤖 随后**（模式脚本 `SetupCh0209ModelPrefab`，新角色复制改路径）：
 - CultivateModelDisplay 挂根 + director 引用 + **playOnAwake 关**（播放由面板切页驱动）；
@@ -109,7 +115,7 @@ unitId 一处定、六方对齐：
 
 | 问题 | 现状 | 临时口径 |
 |---|---|---|
-| 突破表无角色维度 | BreakthroughTable 共享表 unlockNodeIds 写死 CH0221 的 22121-22124，任意角色突破都会解锁这些节点 | 属性不受影响（Calculator 只认本角色 bonusIds）；新角色加成节点一律非空 cost 独立解锁；per-character 突破关系待设计（[[05-玩法设计/设计挂账]] #10） |
+| 突破表角色维度 | 已解决（2026-11-08）：BreakthroughTable 一行一个角色，按 capN/costN/bonusN 列配置；bonus 直接写 `atk:4%` 并按阶叠加 | 新角色加 1 行即可；UnlockNodeTable 已整表退役 |
 | 星级乘区 | v1 恒 1，抽卡接入后扩展 | — |
 
 ## 版本记录

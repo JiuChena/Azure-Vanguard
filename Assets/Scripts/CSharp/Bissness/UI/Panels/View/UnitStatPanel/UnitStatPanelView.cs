@@ -1,34 +1,11 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// UnitStatPanel 副面板视图（MVC 的 V，嵌入 CombatPanel 的副面板，非 PanelBase）：
-/// 序列化引用全部由 SetupUnitStatPanel 装配脚本接线（Inspector 拖拽等价物），
-/// 未接线时 <see cref="EnsureBindings"/> 按节点路径 transform.Find 兜底（先例 CombatPanelView）。
-/// 节点约定（对齐用户自搭结构）：
-///   UnitStatPanel/
-///     CloseBtn                                    [Button]
-///     Container/UnitName                          [TMP]
-///     Container/HealthText                        [TMP]
-///     Container/HelathBG/HelathFillContainer/Fill [Image 填充]
-///     Container/UnitAvatar                        [Image]
-///     Container/Toggles/List/Item/BG              [Toggle]  ← Stat 页
-///     Container/Toggles/List/Item (1)/BG          [Toggle]  ← Skills 页
-///     Container/Toggles/List/Item (2)/BG          [Toggle]  ← Effect 页
-///     Container/Page/StatPage / SkillsPage / EffectPage     ← 三页根
-///     Container/Page/StatPage/Scroll View/Viewport/Content/Item..Item (6)
-///         /Name /Number                                        ← 7 静态字段行
-///     Container/Page/StatPage/Archetype/Icon + /Text           ← 职业定位（敌人 v1 无角色表行整块隐藏）
-///     Container/Page/StatPage/Tags/Viewport/Content            ← 角色标签容器（CHTagView 池化）
-///     Container/Page/SkillsPage/SkillsContainer/Scroll View/Viewport/Content/
-///         NormalAttack|Talent|Skill|EX /SkillName /SkillDescription/Viewport/Content /Icon ← 4 技能行
-///         （SkillDescription 自带 ScrollRect，TMP 文本挂在 Viewport/Content 上）
-///     Container/Page/EffectPage/SkillsContainer/Scroll View/Viewport/Content ← buff 动态行容器（池化）
-///         /EffectItem（行模板，当前嵌套实例 1 个）← Buff 行：Icon [Image] / EffectName [TMP]
-///         /EffectDescription/Viewport/Content [TMP + 自带 ScrollRect]
-///   兄弟节点（显示面板时失活）：CharacterList / Status / Pause
+/// Binds the shared unit details and the three tab pages under UnitStatPage.
 /// </summary>
 public class UnitStatPanelView : MonoBehaviour
 {
@@ -42,8 +19,9 @@ public class UnitStatPanelView : MonoBehaviour
     [Tooltip("生命文本（HealthText）")]
     [SerializeField] private TMP_Text healthText;
 
-    [Tooltip("生命填充条（HelathBG/HelathFillContainer/Fill）")]
-    [SerializeField] private Image hpFill;
+    // Clips the sliced health fill without changing its dimensions.
+    [Tooltip("Mask on HelathFillContainer that clips the sliced health fill.")]
+    [SerializeField] private RectMask2D hpMask;
 
     [Tooltip("单位头像（UnitAvatar；敌人 v1 保留默认图）")]
     [SerializeField] private Image avatarImage;
@@ -55,14 +33,7 @@ public class UnitStatPanelView : MonoBehaviour
     [Tooltip("三页根节点（与 pageToggles 同序）")]
     [SerializeField] private GameObject[] pageRoots;
 
-    [Header("StatPage 静态字段行（7 行）")]
-    [Tooltip("字段标签（每行 Name 节点，序 = Item..Item(6)）")]
-    [SerializeField] private TMP_Text[] statRowNames;
-
-    [Tooltip("字段数值（每行 Number 节点，与 statRowNames 同序）")]
-    [SerializeField] private TMP_Text[] statRowValues;
-
-    [Header("StatPage 定位与标签")]
+    [Header("Shared Unit Details")]
     [Tooltip("职业定位整块根节点（敌人 v1 无角色表行时整体失活）")]
     [SerializeField] private GameObject archetypeRoot;
 
@@ -86,9 +57,12 @@ public class UnitStatPanelView : MonoBehaviour
     [Tooltip("buff 动态行模板（Content 下嵌套实例 EffectItem；SetupUnitStatPanel 拖引用，兜底按路径找）")]
     [SerializeField] private GameObject effectRowTemplate;
 
-    [Header("面板打开时失活的兄弟节点")]
-    [Tooltip("显示本面板时失活、关闭时重新激活（CombatPanel 的 CharacterList / Status / Pause）")]
-    [SerializeField] private GameObject[] siblingsToHideOnOpen;
+    // Format captured from the UnitName preview before runtime text replaces it.
+    private string unitNameFormat;
+
+    // Last name and level rendered by the per-frame detail refresh.
+    private string displayedUnitName;
+    private int displayedUnitLevel;
 
     /// <summary>关闭按钮。</summary>
     public Button CloseBtn => closeBtn;
@@ -99,9 +73,6 @@ public class UnitStatPanelView : MonoBehaviour
     /// <summary>生命文本。</summary>
     public TMP_Text HealthText => healthText;
 
-    /// <summary>生命填充条。</summary>
-    public Image HpFill => hpFill;
-
     /// <summary>单位头像。</summary>
     public Image AvatarImage => avatarImage;
 
@@ -111,11 +82,11 @@ public class UnitStatPanelView : MonoBehaviour
     /// <summary>三页根节点（与 Toggle 同序）。</summary>
     public GameObject[] PageRoots => pageRoots;
 
-    /// <summary>StatPage 字段标签（7 行）。</summary>
-    public TMP_Text[] StatRowNames => statRowNames;
+    /// <summary>Stat labels in the visual order of the rows under StatPage.</summary>
+    public TMP_Text[] StatRowNames { get; private set; }
 
-    /// <summary>StatPage 字段数值（7 行）。</summary>
-    public TMP_Text[] StatRowValues => statRowValues;
+    /// <summary>Stat values in the same order as <see cref="StatRowNames"/>.</summary>
+    public TMP_Text[] StatRowValues { get; private set; }
 
     /// <summary>职业定位整块根节点（敌人 v1 隐藏）。</summary>
     public GameObject ArchetypeRoot => archetypeRoot;
@@ -129,6 +100,9 @@ public class UnitStatPanelView : MonoBehaviour
     /// <summary>角色标签容器（CHTagView 池化单元格）。</summary>
     public RectTransform TagContent => tagContent;
 
+    /// <summary>The shared tag section under Container.</summary>
+    public GameObject TagsRoot { get; private set; }
+
     /// <summary>技能行绑定（4 行）。</summary>
     public SkillRowBinding[] SkillRows => skillRows;
 
@@ -138,20 +112,15 @@ public class UnitStatPanelView : MonoBehaviour
     /// <summary>buff 动态行模板（null 表示面板未装配模板，Control 首见告警一次后跳过）。</summary>
     public GameObject EffectRowTemplate => effectRowTemplate;
 
-    /// <summary>面板打开时失活的兄弟节点。</summary>
-    public GameObject[] SiblingsToHideOnOpen => siblingsToHideOnOpen;
-
-    /// <summary>
-    /// 按节点路径补绑未接线的序列化引用（装配脚本优先；本方法只填 null 槽位）。
-    /// 技能行的 skillType 在兜底路径按行节点名推导（NormalAttack→normal / Skill→e / EX→burst / Talent→talent）。
-    /// </summary>
+    /// <summary>Resolves unassigned references and discovers the stat rows from the prefab.</summary>
     public void EnsureBindings()
     {
         Transform t = transform;
         if (closeBtn == null) closeBtn = FindComponent<Button>(t, "CloseBtn");
         if (unitNameText == null) unitNameText = FindComponent<TMP_Text>(t, "Container/UnitName");
-        if (healthText == null) healthText = FindComponent<TMP_Text>(t, "Container/HealthText");
-        if (hpFill == null) hpFill = FindComponent<Image>(t, "Container/HelathBG/HelathFillContainer/Fill");
+        unitNameFormat ??= BuildNameLevelFormat(unitNameText.text);
+        if (healthText == null) healthText = FindComponent<TMP_Text>(t, "Container/HelathBG/HealthText");
+        if (hpMask == null) hpMask = FindComponent<RectMask2D>(t, "Container/HelathBG/HelathFillContainer");
         if (avatarImage == null) avatarImage = FindComponent<Image>(t, "Container/UnitAvatar");
 
         if (pageToggles == null || pageToggles.Length == 0)
@@ -173,24 +142,28 @@ public class UnitStatPanelView : MonoBehaviour
             };
         }
 
-        if (statRowNames == null || statRowNames.Length == 0)
+        // Bind stat rows in hierarchy order and leave decorative children alone.
+        Transform statContent = pageRoots[0].transform.Find("Scroll View/Viewport/Content");
+        var names = new List<TMP_Text>(statContent.childCount);
+        var values = new List<TMP_Text>(statContent.childCount);
+        foreach (Transform row in statContent)
         {
-            statRowNames = new TMP_Text[7];
-            statRowValues = new TMP_Text[7];
-            for (int i = 0; i < 7; i++)
-            {
-                string row = i == 0 ? "Item" : $"Item ({i})";
-                string basePath = $"Container/Page/StatPage/Scroll View/Viewport/Content/{row}";
-                statRowNames[i] = FindComponent<TMP_Text>(t, $"{basePath}/Name");
-                statRowValues[i] = FindComponent<TMP_Text>(t, $"{basePath}/Number");
-            }
+            TMP_Text name = row.Find("Name")?.GetComponent<TMP_Text>();
+            TMP_Text value = row.Find("Number")?.GetComponent<TMP_Text>();
+            if (name == null || value == null) continue;
+            names.Add(name);
+            values.Add(value);
         }
+        StatRowNames = names.ToArray();
+        StatRowValues = values.ToArray();
 
+        // Archetype and tags belong to the details container and stay visible across tabs.
         if (archetypeRoot == null)
-            archetypeRoot = FindGameObject(t, "Container/Page/StatPage/Archetype");
-        if (archetypeText == null) archetypeText = FindComponent<TMP_Text>(t, "Container/Page/StatPage/Archetype/Text");
-        if (archetypeIcon == null) archetypeIcon = FindComponent<Image>(t, "Container/Page/StatPage/Archetype/Icon");
-        if (tagContent == null) tagContent = FindComponent<RectTransform>(t, "Container/Page/StatPage/Tags/Viewport/Content");
+            archetypeRoot = FindGameObject(t, "Container/Archetype");
+        if (archetypeText == null) archetypeText = FindComponent<TMP_Text>(archetypeRoot.transform, "Text");
+        if (archetypeIcon == null) archetypeIcon = FindComponent<Image>(archetypeRoot.transform, "Icon");
+        TagsRoot = FindGameObject(t, "Container/Tags");
+        if (tagContent == null) tagContent = FindComponent<RectTransform>(TagsRoot.transform, "Viewport/Content");
 
         if (skillRows == null || skillRows.Length == 0)
         {
@@ -210,6 +183,13 @@ public class UnitStatPanelView : MonoBehaviour
             }
         }
 
+        // Each skill row keeps the markup from its own preview text.
+        foreach (SkillRowBinding row in skillRows)
+        {
+            if (row?.SkillName == null) continue;
+            row.NameLevelFormat ??= BuildNameLevelFormat(row.SkillName.text);
+        }
+
         if (effectContentRoot == null)
         {
             effectContentRoot = FindGameObject(t,
@@ -223,19 +203,59 @@ public class UnitStatPanelView : MonoBehaviour
                 "Container/Page/EffectPage/SkillsContainer/Scroll View/Viewport/Content/EffectItem");
         }
 
-        if (siblingsToHideOnOpen == null || siblingsToHideOnOpen.Length == 0)
+    }
+
+    /// <summary>Displays the selected unit's name using the prefab's level suffix.</summary>
+    /// <param name="displayName">The unit's current display name.</param>
+    /// <param name="level">The character level, or zero for a name without a suffix.</param>
+    public void SetUnitName(string displayName, int level)
+    {
+        if (displayedUnitName == displayName && displayedUnitLevel == level) return;
+        displayedUnitName = displayName;
+        displayedUnitLevel = level;
+        unitNameText.text = level > 0 ? string.Format(unitNameFormat, displayName, level) : displayName;
+    }
+
+    /// <summary>Builds a two-value format from the prefab's name and Lv. preview.</summary>
+    /// <param name="preview">The authored TMP text.</param>
+    /// <returns>A format for the name and numeric level, or the name alone.</returns>
+    private static string BuildNameLevelFormat(string preview)
+    {
+        int suffixStart = preview.IndexOf('<');
+        if (suffixStart < 0) return "{0}";
+
+        const string levelPrefix = "Lv.";
+        int prefixStart = preview.IndexOf(levelPrefix, suffixStart, StringComparison.Ordinal);
+        if (prefixStart < 0) return "{0}";
+
+        // Replace only the preview name and the digits after Lv., keeping spacing and TMP tags intact.
+        int numberStart = prefixStart + levelPrefix.Length;
+        int numberEnd = numberStart;
+        while (numberEnd < preview.Length && char.IsDigit(preview[numberEnd])) numberEnd++;
+        if (numberEnd == numberStart) return "{0}";
+
+        string beforeLevel = preview.Substring(suffixStart, numberStart - suffixStart);
+        string afterLevel = preview.Substring(numberEnd);
+        return "{0}" + beforeLevel + "{1}" + afterLevel;
+    }
+
+    /// <summary>Clips the health fill from the right while preserving its sliced sprite size.</summary>
+    /// <param name="ratio">Current health divided by maximum health.</param>
+    public void SetHealthRatio(float ratio)
+    {
+        bool visible = ratio > 0f;
+        if (visible)
         {
-            Transform parent = t.parent;
-            if (parent != null)
+            Vector4 padding = hpMask.padding;
+            float rightPadding = Mathf.Max(0f, hpMask.rectTransform.rect.width - padding.x)
+                * (1f - Mathf.Clamp01(ratio));
+            if (!Mathf.Approximately(padding.z, rightPadding))
             {
-                siblingsToHideOnOpen = new[]
-                {
-                    FindChildGameObject(parent, "CharacterList"),
-                    FindChildGameObject(parent, "Status"),
-                    FindChildGameObject(parent, "Pause"),
-                };
+                padding.z = rightPadding;
+                hpMask.padding = padding;
             }
         }
+        if (hpMask.gameObject.activeSelf != visible) hpMask.gameObject.SetActive(visible);
     }
 
     // 行节点名 → 技能表槽位类型（与 CharacterSkillRow.SkillTypes 约定一致；本项目命名 EX = burst/Q）
@@ -274,14 +294,6 @@ public class UnitStatPanelView : MonoBehaviour
         return t == null ? null : t.gameObject;
     }
 
-    // 直接子节点查找（兄弟节点）；缺失抛异常
-    private static GameObject FindChildGameObject(Transform parent, string name)
-    {
-        Transform t = parent.Find(name);
-        if (t == null) throw new InvalidOperationException($"[UnitStatPanelView] 兄弟节点缺失：{name}");
-        return t.gameObject;
-    }
-
     /// <summary>一条技能行的节点绑定（行根 + 三引用 + 槽位类型）。</summary>
     [Serializable]
     public sealed class SkillRowBinding
@@ -306,6 +318,9 @@ public class UnitStatPanelView : MonoBehaviour
 
         /// <summary>技能名。</summary>
         public TMP_Text SkillName => skillName;
+
+        /// <summary>The format captured from this row's name and level preview.</summary>
+        internal string NameLevelFormat { get; set; }
 
         /// <summary>技能描述。</summary>
         public TMP_Text SkillDescription => skillDescription;

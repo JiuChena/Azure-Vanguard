@@ -43,7 +43,7 @@ TextureImporter:
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: 1
+  spriteMode: 2
   spriteExtrude: 1
   spriteMeshType: 1
   alignment: 0
@@ -93,9 +93,232 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: D_Font_Normal_0
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 64
+        width: 51
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d442ea6a2778992408c9db7829b706fa
+      internalID: 1599677377
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_1
+      rect:
+        serializedVersion: 2
+        x: 51
+        y: 64
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1a382af0e6967264f8a1d2f51a7b16a3
+      internalID: 1436990313
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_2
+      rect:
+        serializedVersion: 2
+        x: 102
+        y: 64
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e67448b6edab1e64ca258ec7ca908bfa
+      internalID: 109477784
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_3
+      rect:
+        serializedVersion: 2
+        x: 153
+        y: 64
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cded5e8b938d64c47b86ff622fc4790e
+      internalID: -408153828
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_4
+      rect:
+        serializedVersion: 2
+        x: 204
+        y: 64
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bc468e22fac8ac0418c38f2dc3eb01d7
+      internalID: 1504607825
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_5
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c1e7b27f1472376459d4acd21223164e
+      internalID: 556283533
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_6
+      rect:
+        serializedVersion: 2
+        x: 50
+        y: 0
+        width: 51
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 95220e48fef358c439ddde843cddd92d
+      internalID: -1177956610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_7
+      rect:
+        serializedVersion: 2
+        x: 102
+        y: 0
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 52ff13a4347b2ed4ab3ee1ba94acdf24
+      internalID: -165414327
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_8
+      rect:
+        serializedVersion: 2
+        x: 153
+        y: 0
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3aa10f97b50f7184fba76b2fdd966de5
+      internalID: 1967743082
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: D_Font_Normal_9
+      rect:
+        serializedVersion: 2
+        x: 204
+        y: 0
+        width: 51.2
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 20d23317a859f814988c92cbe382311e
+      internalID: 1696507067
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     physicsShape: []
     bones: []
@@ -106,7 +329,17 @@ TextureImporter:
     edges: []
     weights: []
     secondaryTextures: []
-    nameFileIdTable: {}
+    nameFileIdTable:
+      D_Font_Normal_0: 1599677377
+      D_Font_Normal_1: 1436990313
+      D_Font_Normal_2: 109477784
+      D_Font_Normal_3: -408153828
+      D_Font_Normal_4: 1504607825
+      D_Font_Normal_5: 556283533
+      D_Font_Normal_6: -1177956610
+      D_Font_Normal_7: -165414327
+      D_Font_Normal_8: 1967743082
+      D_Font_Normal_9: 1696507067
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

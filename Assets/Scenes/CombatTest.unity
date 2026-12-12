@@ -96,7 +96,8 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 0}
+  m_LightingDataAsset: {fileID: 112000000, guid: eda2cabae3358574cb4fb0180735d3e1,
+    type: 2}
   m_LightingSettings: {fileID: 4890085278179872738, guid: f79112e89d76f9a49950c2ec68e224a6,
     type: 2}
 --- !u!196 &4
@@ -2207,7 +2208,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 981abf7a53e6a964fba6bc48555ec31a, type: 2}
+  - {fileID: 2100000, guid: 6f7d8b21cf2d43479249bd70f4778c2b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -7043,6 +7044,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   levelConfig: {fileID: 11400000, guid: d0813eee013868f40baa526680abb766, type: 2}
+  debugStageId: LV_0001
+  debugWaveTable: Wave_LV_0001
   deployAreaPointA: {fileID: 180580471}
   deployAreaPointB: {fileID: 2000673330}
   deployCheckRadius: 0.3

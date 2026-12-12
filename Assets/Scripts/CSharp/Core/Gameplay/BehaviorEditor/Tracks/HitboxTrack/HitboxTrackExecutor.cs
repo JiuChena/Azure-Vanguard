@@ -15,8 +15,6 @@ namespace BehaviorEditor
         private readonly BehaviorExecutionContext context;
         // 本次播放中已解析参考骨骼的 Hitbox 列表。
         private readonly List<ActiveHitbox> activeHitboxes = new List<ActiveHitbox>();
-        // HitExecute 调用期间复用的可写命中上下文。
-        private readonly HitContext hitContext = new HitContext();
         // PhysX NonAlloc 查询结果缓冲区。
         private Collider[] overlapResults = Array.Empty<Collider>();
 
@@ -69,35 +67,34 @@ namespace BehaviorEditor
             for (int index = 0; index < activeHitboxes.Count; index++)
             {
                 ActiveHitbox activeHitbox = activeHitboxes[index];
-                HitExecuteSO execute = activeHitbox.Definition.execute;
-                if (!activeHitbox.IsActive(elapsedTime) || execute == null) continue;
+                HitboxDef definition = activeHitbox.Definition;
+                if (!activeHitbox.IsActive(elapsedTime) || !definition.HasCallback) continue;
 
                 activeHitbox.GetWorldPose(context.OwnerTransform, out Vector3 center, out Quaternion rotation, out Vector3 size);
-                int hitCount = QueryOverlap(activeHitbox.Definition, center, rotation, size);
+                int hitCount = QueryOverlap(definition, center, rotation, size);
                 if (hitCount <= 0) continue;
 
-                // 框架只构建普通对象列表，不做目标过滤、去重或玩法判定。
-                hitContext.GameObjects.Clear();
-                hitContext.GameObjects.Add(context.OwnerGameObject);
-                for (int resultIndex = 0; resultIndex < hitCount; resultIndex++)
-                {
-                    Collider collider = overlapResults[resultIndex];
-                    if (collider != null) hitContext.GameObjects.Add(collider.gameObject);
-                }
+                // 把本次查询的原始命中复制到 Lua 快照，由脚本处理目标筛选。
+                BehaviorLuaCallbacks lua = context.LuaCallbacks;
+                using var luaContext = lua.CreateContext(activeHitbox.ReferenceTransform, definition.referenceBone,
+                    center, rotation, definition.scaleOffset, definition.startTime, elapsedTime);
+                luaContext.Set("hitboxName", definition.name);
+                luaContext.Set("size", size);
+                int targetCount = lua.SetHitTargets(luaContext, overlapResults, hitCount);
+                lua.Invoke(definition.luaScript, definition.luaEntry, luaContext);
 
-                execute.Execute(hitContext);
-                if (data.logHitResults)
-                    Debug.Log($"[{context.OwnerGameObject.name}] 执行 HitExecute：Hitbox={GetDisplayName(activeHitbox.Definition)} | Objects={hitContext.GameObjects.Count - 1}", context.OwnerGameObject);
+                if (data.logHitResults && context.OwnerGameObject != null)
+                    Debug.Log($"[{context.OwnerGameObject.name}] 派发命中：Hitbox={GetDisplayName(definition)} | Objects={targetCount}", context.OwnerGameObject);
             }
         }
 
         /// <summary>
-        /// 清理本次播放的 Hitbox 引用和命中上下文。
+        /// 清理本次播放的 Hitbox 引用和物理查询缓存。
         /// </summary>
         public void Stop()
         {
             activeHitboxes.Clear();
-            hitContext.GameObjects.Clear();
+            Array.Clear(overlapResults, 0, overlapResults.Length);
         }
 
         /// <summary>

@@ -15,6 +15,8 @@ using UnityEngine.Video;
 /// </summary>
 public class HomePanel : PanelBase
 {
+    internal override bool IsDefaultRebackPanel => true;
+
     [Header("View 分区")]
     //背景分区：视频背景/渲染贴图/音频
     [SerializeField] private HomePanel_BG bg;
@@ -62,9 +64,9 @@ public class HomePanel : PanelBase
 
         //养成入口：打开角色列表面板（养成 UI 第一层；列表项点击进 CultivatePanel，下一轮接线）
         menuBar.studentsButton.onClick.AddListener(() =>
-            PanelManager.Instance.OpenPanel<CharacterListPanel>(UIPath.CHARACTERLISTPANEL, UILayer.Mid));
+            PanelManager.Instance.OpenPanel<CharacterListPanel>(UIPath.CHARACTERLISTPANEL, UILayer.Mid, 2, rebackPanel: this));
         menuBar.cultivatedButton.onClick.AddListener(() =>
-            PanelManager.Instance.OpenPanel<CultivatePanel>(UIPath.CULTIVATEPANEL, UILayer.Mid));
+            PanelManager.Instance.OpenPanel<CultivatePanel>(UIPath.CULTIVATEPANEL, UILayer.Mid, 4, rebackPanel: this));
         //TODO 菜单栏：menuBar.studentsButton/storeButton/gachaButton → 打开对应功能面板
         //TODO 菜单栏：menuBar.taskButton → 打开任务面板
         //调试期添加模式：加号直接增加持有量，变更即存即广播 BagUpdated → RefreshStatus 自动跟随
@@ -75,7 +77,8 @@ public class HomePanel : PanelBase
         //玩法：gameplay.combatButton → 进入出击/关卡选择面板
         if (gameplay.combatButton != null)
         {
-            gameplay.combatButton.onClick.AddListener(() => PanelManager.Instance.OpenPanel<CombatSelectPanel>(UIPath.COMBATSELECTPANEL, UILayer.Mid));
+            gameplay.combatButton.onClick.AddListener(() =>
+                PanelManager.Instance.OpenPanel<CombatSelectPanel>(UIPath.COMBATSELECTPANEL, UILayer.Mid, 1, rebackPanel: this));
         }
         //TODO 玩家展示：playerDisplay.avatarBtn → 打开头像选择面板，选中后 PlayerInfoManager.Instance.SetAvatar
         

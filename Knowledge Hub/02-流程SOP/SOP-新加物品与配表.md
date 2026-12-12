@@ -38,7 +38,7 @@ updated: 2026-10-14
 
 - 源表：`Assets/Module/Items/Excel/ItemTable.xlsx`（**唯一真源**，不直接改 json/bytes）
 - 单行手改 xlsx；批量插行：`dotnet run --project Tools/TableRowInserter -- <xlsx路径> <rows.json>`（按表头字段名/类型行写单元格，主键幂等跳过）
-- Excel 约定：第 1 行字段名（`#` 开头=注释列）、第 2 行类型、第 3 行起数据；**第 1 列即主键**
+- Excel 约定：第 1 行字段名（`#` 开头=注释列）、第 2 行类型（纯类型）、第 3 行中文注释（不导出）、第 4 行起数据；**第 1 列即主键**
 
 ## 步骤 3：行类核对（🤖）
 

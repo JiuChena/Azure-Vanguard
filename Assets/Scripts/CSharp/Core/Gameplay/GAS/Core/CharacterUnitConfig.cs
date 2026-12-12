@@ -1,30 +1,26 @@
+using Framework.Gameplay.Battle;
 using UnityEngine;
 
 namespace Framework.Gameplay.Abilities
 {
     /// <summary>
-    /// 角色单位配置：UnitConfig 基类 + 角色独有的数据表引用。
-    /// dataTables 收拢角色养成共享表（CharacterTable/CharacterLevelTable/CharacterSkillTable/SkillEffectTable/UnlockNodeTable），
-    /// breakthroughTable 是角色独有的突破表（敌人无养成不引用）；
-    /// 表名一律取资产名（TextAsset.name），运行时按名注入 DataTableManager 缓存全队共享。
+    /// 角色表现配置，保存身份、行为片段及角色共用的表现资源绑定。
     /// </summary>
     [CreateAssetMenu(fileName = "CharacterUnitConfig", menuName = "Framework/Gameplay/Character Unit Config")]
     public sealed class CharacterUnitConfig : UnitConfig
     {
-        [Header("角色养成数据表")]
-        //共享养成表 .bytes 引用；资源生命周期跟本资产走，反序列化结果由 DataTableManager 按表名缓存
-        [Tooltip("养成共享表（CharacterTable/CharacterLevelTable/CharacterSkillTable/SkillEffectTable/UnlockNodeTable 的 .bytes），表名 = 资产名")]
-        [SerializeField] private TextAsset[] dataTables;
+        // 站姿和蹲姿普攻共用的子弹预制体。
+        [SerializeField, Tooltip("角色的普攻子弹预制体，引用根物体上的子弹组件。")]
+        private CombatBullet normalAttackBulletPrefab;
 
-        [Header("突破数据表")]
-        //突破表 .bytes 引用；突破仅角色有
-        [Tooltip("突破表（BreakthroughTable.bytes），角色独有")]
-        [SerializeField] private TextAsset breakthroughTable;
+        // 命中单位时结算的角色普攻效果。
+        [SerializeField, Min(0), Tooltip("普攻子弹命中单位时触发的 EffectsTable ID，0 表示只播放子弹表现。")]
+        private int normalAttackHitEffectId;
 
-        /// <summary>获取角色养成共享表引用列表。</summary>
-        public TextAsset[] DataTables => dataTables;
+        /// <summary>获取角色的普攻子弹预制体。</summary>
+        public CombatBullet NormalAttackBulletPrefab => normalAttackBulletPrefab;
 
-        /// <summary>获取突破表引用。</summary>
-        public TextAsset BreakthroughTable => breakthroughTable;
+        /// <summary>获取角色的普攻命中效果。</summary>
+        public int NormalAttackHitEffectId => normalAttackHitEffectId;
     }
 }

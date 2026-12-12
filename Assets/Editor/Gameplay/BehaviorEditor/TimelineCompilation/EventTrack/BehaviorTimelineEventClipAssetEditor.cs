@@ -29,7 +29,8 @@ namespace BehaviorEditor
             // 先完成空间绑定，再在面板底部配置项目侧执行资产。
             BehaviorTimelineTransformBindingEditorUtility.DrawFields(eventDataProperty, ref referenceBoneTarget);
             UnityEditor.EditorGUILayout.Space(4f);
-            UnityEditor.EditorGUILayout.PropertyField(eventDataProperty.FindPropertyRelative("execute"));
+            UnityEditor.EditorGUILayout.PropertyField(eventDataProperty.FindPropertyRelative("luaScript"));
+            UnityEditor.EditorGUILayout.PropertyField(eventDataProperty.FindPropertyRelative("luaEntry"));
             serializedObject.ApplyModifiedProperties();
         }
     }

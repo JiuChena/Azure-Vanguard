@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: LuaScripts-Combat-Effects-CH0221
+  m_EditorClassIdentifier: 
+  m_GroupName: LuaScripts-Combat-Effects-CH0221
+  m_Data:
+    m_SerializedData: []
+  m_GUID: 1966e4e7887d44f4aa37f66c645a1251
+  m_SerializeEntries:
+  - m_GUID: 09857e9da7c66d642b18928d96723540
+    m_Address: Effects/CH0221/2210301
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0afc7b25f3f7d784fbbdacc779d51b87
+    m_Address: Effects/CH0221/2210202
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0eb81157a603edf45b892b1da78e0900
+    m_Address: Effects/CH0221/2211101
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 15b0e76ef5223b34f93d6263f09737c9
+    m_Address: Effects/CH0221/2210204
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f1173b9287ebc74a8233c1bca0811a5
+    m_Address: Effects/CH0221/2210401
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 31034406517d1cb4cbfd3b58823e23d2
+    m_Address: Effects/CH0221/2210201
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 58709ce2664c0634483cfd1de0d0ba79
+    m_Address: Effects/CH0221/2210101
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6ed01b95241cc334a82ca3f0e42b8295
+    m_Address: Effects/CH0221/2210303
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7e57aea4aac57024ba852226288ec941
+    m_Address: Effects/CH0221/2210203
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: acd3c4aba7bfe0a4daf139d144e64a21
+    m_Address: Effects/CH0221/OfferTalent
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e1fb8c3ece971264fb9c9f0f6090b7ea
+    m_Address: Effects/CH0221/RandomChordBuff
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 3a31803b25917e14183ac8c1b27c5b5f, type: 2}
+    - {fileID: 11400000, guid: 13e6cb14e10a15a458375567af1a2e4c, type: 2}

@@ -45,7 +45,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// <summary>是否倒地；感知镜像 ③ Vital，死亡/复活转移据此仲裁。</summary>
         public bool Downed;
 
-        /// <summary>是否有技能意图（感知层镜像：E CD 就绪 / Q 能量满；→Skill 转移据此仲裁，技能优先于攻击）。</summary>
+        /// <summary>是否有技能意图（技能配置的冷却与能量均满足；技能优先于攻击）。</summary>
         public bool WantSkill;
 
         /// <summary>是否请求播放一次天赋（感知层镜像；→Talent 转移据此仲裁，Talent 播放期间不可被 Attack/Skill/Move 打断）。</summary>
@@ -103,33 +103,33 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
                 : 0f;
 
         /// <summary>
-        /// 技能施放结算（模拟层，2026-10-28 表驱动能量经济）：重设该技能 CD（CharacterSkillTable.Cooldown）+
-        /// 技能释放完回能（CharacterSkillTable.energyGain，配 0 不回能）+ Q 大招消耗满能量。
+        /// 按技能配置再次验证并结算能量、冷却和施放回能，成功后锁定本次技能。
         /// </summary>
         /// <param name="slot">本次施放的技能槽位。</param>
-        public void StartSkillCast(SkillSlot slot)
+        /// <returns>结算成功时返回 true；拒绝时不扣能量、不启动冷却。</returns>
+        public bool StartSkillCast(SkillSlot slot)
         {
-            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)) return;
-            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)) return;
+            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)) return false;
+            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)) return false;
 
             BattleUnitState unit = unitData.Unit;
-            int skillId = slot == SkillSlot.Q ? unit.Stats.SkillQId : unit.Stats.SkillEId;
-            if (skillId <= 0) return;
-
-            if (BattleDataModule.TryGetSkillCooldown(skillId, out float cooldown))
+            int skillId = slot switch
             {
-                worldData.Controller.Cooldowns.StartCooldown(unit, skillId, cooldown);
-            }
-            // 技能释放完回能（表驱动：技能行 energyGain，E=10 / EX=0 可配——配 0 不回能）
-            if (BattleDataModule.TryGetSkillEnergyGain(skillId, out int castGain) && castGain > 0)
+                SkillSlot.E => unit?.Stats.SkillEId ?? 0,
+                SkillSlot.Q => unit?.Stats.SkillQId ?? 0,
+                _ => 0,
+            };
+            if (worldData.Controller == null || !worldData.Controller.Resources.TryStartSkillCast(unit, skillId))
             {
-                worldData.Controller.Resources.AddEnergy(unit, castGain);
+                // 意图到状态进入之间可能发生资源变化，拒绝后等待感知重新评估。
+                WantSkill = false;
+                PendingSkillSlot = SkillSlot.None;
+                return false;
             }
-            // Q 大招消耗满能量（塔防常规）
-            if (slot == SkillSlot.Q) worldData.Controller.Resources.SpendEnergy(unit, unit.MaxEnergy);
 
-            // 释放技能锁定（效果执行器经此读 effectIds；技能态结束 StopCastingSkill 清除）
+            // 技能态结束时清除此锁定，BE回调只在本次技能窗口获取上下文。
             unit.CastingSkillId = skillId;
+            return true;
         }
 
         /// <summary>

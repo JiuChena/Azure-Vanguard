@@ -6,8 +6,8 @@ namespace TableRowInserter
 {
     /// <summary>
     /// 表格行插入工具：向遵循 ExcelTableExporter 约定的 .xlsx 追加数据行（新角色接入等批量造数场景）。
-    /// 约定与导出工具一致：第 1 行字段名（# 开头为注释列）、第 2 行类型（int/long/float/bool/string，可空格追加中文注释）、
-    /// 第 3 行起数据、第 1 列主键；第一个空字段名即停止读列。
+    /// 约定与导出工具一致：第 1 行字段名（# 开头为注释列）、第 2 行类型（int/long/float/bool/string）、
+    /// 第 3 行注释（不导出）、第 4 行起数据、第 1 列主键；第一个空字段名即停止读列。
     /// 用法：dotnet run --project Tools/TableRowInserter -- &lt;xlsx路径&gt; &lt;行json文件&gt;
     /// 行 json 文件 = JSON 对象数组，键与第 1 行字段名对应；缺失字段留空单元格。
     /// 幂等：主键（第 1 列）已存在的行跳过不重复插入；数值按类型行写数值单元格，避免导出端读到文本。
@@ -78,10 +78,10 @@ namespace TableRowInserter
                 types[name] = raw.Length == 0 ? "string" : raw.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
             }
 
-            //既有主键集合（幂等跳过的依据）
+            //既有主键集合（幂等跳过的依据）；第 3 行为注释行，数据从第 4 行起
             HashSet<string> existing = new();
-            int lastRow = sheet.LastRowUsed()?.RowNumber() ?? 2;
-            for (int r = 3; r <= lastRow; r++)
+            int lastRow = sheet.LastRowUsed()?.RowNumber() ?? 3;
+            for (int r = 4; r <= lastRow; r++)
             {
                 string key = sheet.Cell(r, keyColumn).GetString().Trim();
                 if (key.Length > 0) existing.Add(key);

@@ -1,7 +1,7 @@
 ---
 tags: [project, debugging, unitycli, compilation]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-11-15
 ---
 
 # UnityCLI 工作流踩坑
@@ -53,6 +53,14 @@ run_script 执行期间编辑器泵不驱动 await 续延：`Task.Wait(15s)` 永
 
 - **"旧 Item 没入池"真因**：Item.prefab 被重建时丢失 `CHListItem` 组件——"幽灵态"根因不在池，在预制体组件缺失（见 [[08-踩坑与排查/池化与UI]]）
 - **漏 using 三连翻车**：UI / U2D / Addressables 父命名空间三次同型事故——AgentScripts 无 IDE 补全，**写前按命名空间全量过清单**（清单见 [[06-模板/模板-AgentScripts]]）
+
+## 2026-11-15: 截图参数、帧循环与故障暂停
+
+- Console条目截取用 `--tail`，`--limit`并非该命令参数。判断当前编译看groundTruth，历史counts和故障注入错误不能当成当前编译失败。
+- `capture_game_view`的参数是 `--save_path`（下划线）。本轮CLI将传入路径归一到Assets下；写入后务必核对返回路径，将测试截图归档到`production/qa/evidence/`，清理意外生成的Assets截图及meta，不把证据目录变成运行资产。
+- 后台编辑器可能停在极少帧，看到黑屏/数值不动先核对Time.frameCount与isPaused；通过editor_focus恢复焦点，必要时只在Play会话设Application.runInBackground并QueuePlayerLoopUpdate，不为测试改ProjectSettings。
+- Error Pause会在资源错误后暂停；先记录真实错误与缺失资源，再明确恢复/重开验证。不得把暂停期间未推进的观察报为战斗通过。
+- 测试结束先EndBattle验证释放，再停止Play并核对场景isDirty。只有测试前已确认干净的场景，才能重新打开磁盘版本清理测试脏状态；不保存测试实例，也不丢弃用户原有未保存工作。
 
 ## 关联
 

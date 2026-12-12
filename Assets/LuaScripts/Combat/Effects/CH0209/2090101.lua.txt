@@ -1,0 +1,8 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local kind = CS.Framework.Gameplay.Battle.BattleDamageKind
+local activation = CS.Framework.Gameplay.Battle.LuaEffectActivation
+return { activate = function(context) local target = context.Target if activation.Alive(target) then context:Apply(target) end end, create = function()
+    return { initialize = function(self, instance)
+        api.Damage(instance, api.Parameter(instance, "multiplier"), api.Parameter(instance, "flatDamage"), kind.NormalAttack)
+    end }
+end }

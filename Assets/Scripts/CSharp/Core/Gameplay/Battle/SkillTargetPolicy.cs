@@ -1,8 +1,8 @@
 namespace Framework.Gameplay.Battle
 {
     /// <summary>
-    /// 技能目标策略（2026-11-05）：直接复用 SkillEffectTable.target 判断本技能是否需要单目标索敌。
-    /// target = single_target → 需要；self / team_all / team_in_range / enemies_in_range → 不需要。
+    /// 技能目标策略（2026-11-05）：直接读取技能骨架 requiresTarget 判断是否需要单目标索敌。
+    /// BE命中盒与效果内容分别处理实际命中和业务目标选择。
     /// </summary>
     public static class SkillTargetPolicy
     {
@@ -13,20 +13,9 @@ namespace Framework.Gameplay.Battle
         {
             requires = false;
             if (skillId <= 0) return false;
-            if (!BattleDataModule.TryGetSkillEffects(skillId, out var effectIds) || effectIds == null) return false;
-
-            bool anyRow = false;
-            for (int i = 0; i < effectIds.Count; i++)
-            {
-                if (!BattleDataModule.TryGetSkillEffect(effectIds[i], out var row) || row == null) continue;
-                anyRow = true;
-                if (string.Equals(row.Target?.Trim(), "single_target", System.StringComparison.OrdinalIgnoreCase))
-                {
-                    requires = true;
-                    return true;
-                }
-            }
-            return anyRow;
+            if (!BattleDataModule.TryGetSkill(skillId, out var row)) return false;
+            requires = row.RequiresTarget;
+            return true;
         }
 
         /// <summary>该技能是否需要预先锁定一个单目标。</summary>

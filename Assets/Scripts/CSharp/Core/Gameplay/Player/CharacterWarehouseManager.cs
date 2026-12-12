@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using Core.Gear;
+using Framework.Gameplay.Progression;
+using Framework.Gameplay.Unit;
 using UnityEngine;
 
 namespace Framework.Gameplay.Player
 {
     /// <summary>
     /// 全局角色仓库管理器：角色拥有与养成数据的唯一入口与唯一存档者，变更即保存并广播事件。
-    /// 养成业务规则（升级结算、突破校验、节点消耗扣除）在上层养成系统；本类只做数据读写与防御。
+    /// 养成业务规则（升级结算、突破校验、技能消耗扣除）在上层养成系统；本类只做数据读写与防御。
     /// </summary>
     public class CharacterWarehouseManager
     {
@@ -85,22 +87,63 @@ namespace Framework.Gameplay.Player
         }
 
         /// <summary>
-        /// 设置角色等级；上限由养成层按 CharacterLevelTable 控制，此处只做下限防御。
+        /// 设置角色等级并使旧基础快照失效；当前突破上限仍由养成层控制。
         /// </summary>
         /// <param name="unitId">单位 ID。</param>
-        /// <param name="level">目标等级，必须不小于 1。</param>
+        /// <param name="level">目标等级，范围 1 至 80。</param>
         /// <returns>成功返回 true；未拥有该角色或参数非法返回 false。</returns>
         public bool SetLevel(string unitId, int level)
         {
-            if (!TryGetMutableEntry(unitId, out var entry) || level < 1)
+            if (!TryGetMutableEntry(unitId, out var entry) || level < 1 || level > CharacterBaseStatsService.MaxLevel)
             {
                 Debug.LogError($"设置等级无效：unitId={unitId}, level={level}");
                 return false;
             }
 
+            // 等级变化后旧快照不可继续结算，下次读取只重建当前角色。
+            if (entry.level != level) entry.baseStats = null;
             entry.level = level;
             NotifyChanged(EventNames.CharacterDataUpdated);
             return true;
+        }
+
+        /// <summary>保存当前等级的基础属性副本，不改动角色等级。</summary>
+        /// <param name="unitId">已拥有角色的 ID。</param>
+        /// <param name="stats">与当前等级匹配且有效的基础属性。</param>
+        /// <returns>保存成功返回 true，等级不符或参数非法返回 false。</returns>
+        public bool SetBaseStatsSnapshot(string unitId, CharacterBaseStatsRow stats)
+        {
+            if (!TryGetMutableEntry(unitId, out CharacterEntry entry) || stats == null
+                || stats.Level != entry.level || !stats.IsValid()) return false;
+            entry.baseStats = stats.Copy();
+            NotifyChanged(EventNames.CharacterDataUpdated);
+            return true;
+        }
+
+        /// <summary>一次提交角色目标等级与已验证基础属性，避免对外暴露等级和属性不匹配的状态。</summary>
+        /// <param name="unitId">已拥有角色的 ID。</param>
+        /// <param name="stats">目标等级及对应基础属性。</param>
+        /// <returns>提交成功返回 true，非法数据返回 false。</returns>
+        public bool SetLevelAndBaseStats(string unitId, CharacterBaseStatsRow stats)
+        {
+            if (!TryGetMutableEntry(unitId, out CharacterEntry entry) || stats == null || !stats.IsValid()) return false;
+            entry.level = stats.Level;
+            entry.baseStats = stats.Copy();
+            NotifyChanged(EventNames.CharacterDataUpdated);
+            return true;
+        }
+
+        /// <summary>配置更新时清空基础属性快照，统一保存一次并广播一次变更。</summary>
+        public void ClearBaseStatsSnapshots()
+        {
+            bool changed = false;
+            for (int i = 0; i < data.characters.Count; i++)
+            {
+                if (data.characters[i].baseStats == null) continue;
+                data.characters[i].baseStats = null;
+                changed = true;
+            }
+            if (changed) NotifyChanged(EventNames.CharacterDataUpdated);
         }
 
         /// <summary>
@@ -180,7 +223,7 @@ namespace Framework.Gameplay.Player
         }
 
         /// <summary>
-        /// 设置突破阶段；0 = 未突破，1~N 对应 BreakthroughTable 行，阶段校验由养成层负责。
+        /// 设置突破阶段；0 = 未突破，1~N 对应突破表的阶段列，阶段校验由养成层负责。
         /// </summary>
         /// <param name="unitId">单位 ID。</param>
         /// <param name="stage">目标突破阶段，必须不小于 0。</param>
@@ -244,27 +287,6 @@ namespace Framework.Gameplay.Player
         {
             return SetSkillLevel(unitId, level, nameof(SetSkillLevelTalent),
                 (entry, value) => entry.skillLevelTalent = value);
-        }
-
-        /// <summary>
-        /// 解锁指定节点（天赋/属性加成）；解锁即永久，重复解锁幂等拒绝。
-        /// </summary>
-        /// <param name="unitId">单位 ID。</param>
-        /// <param name="nodeId">节点 ID，对应 UnlockNodeTable 主键。</param>
-        /// <returns>新解锁返回 true；未拥有该角色、参数非法或已解锁返回 false。</returns>
-        public bool UnlockNode(string unitId, int nodeId)
-        {
-            if (!TryGetMutableEntry(unitId, out var entry) || nodeId <= 0)
-            {
-                Debug.LogError($"解锁节点参数无效：unitId={unitId}, nodeId={nodeId}");
-                return false;
-            }
-
-            if (entry.unlockedNodes.Contains(nodeId)) return false;
-
-            entry.unlockedNodes.Add(nodeId);
-            NotifyChanged(EventNames.CharacterDataUpdated);
-            return true;
         }
 
         #endregion
@@ -412,11 +434,14 @@ namespace Framework.Gameplay.Player
                 // 字段值下限防御
                 var entry = data.characters[i];
                 if (entry.level < 1) entry.level = 1;
+                if (entry.level > CharacterBaseStatsService.MaxLevel) entry.level = CharacterBaseStatsService.MaxLevel;
+                if (entry.baseStats != null && (entry.baseStats.Level != entry.level || !entry.baseStats.IsValid()))
+                    entry.baseStats = null;
                 if (entry.breakStage < 0) entry.breakStage = 0;
                 if (entry.skillLevelNormal < 1) entry.skillLevelNormal = 1;
                 if (entry.skillLevelE < 1) entry.skillLevelE = 1;
                 if (entry.skillLevelQ < 1) entry.skillLevelQ = 1;
-                if (entry.skillLevelTalent < 1) entry.skillLevelTalent = 1; // 旧档缺 [Key(10)] 反序列化为 0
+                if (entry.skillLevelTalent < 0) entry.skillLevelTalent = 0; // 0 = 未解锁，非法负值归零
                 entry.exp = System.Math.Max(0, entry.exp);
 
                 // 节点列表去重并剔除非法 ID

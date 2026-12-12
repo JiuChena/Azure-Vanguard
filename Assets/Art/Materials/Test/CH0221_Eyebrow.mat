@@ -27,9 +27,10 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: 2000
+  m_CustomRenderQueue: 2490
   stringTagMap: {}
-  disabledShaderPasses: []
+  disabledShaderPasses:
+  - DepthOnly
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -153,14 +154,16 @@ Material:
     - _DiffusePosterizeOffset: -0.27
     - _DiffusePosterizePower: 1
     - _DiffusePosterizeSteps: 3.19
-    - _DiffuseSmooth: 0.1
+    - _DiffuseSmooth: 0.2
     - _DiffuseSteps: 3
-    - _DiffuseWrap: 1
+    - _DiffuseWrap: 0.5
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EmissionIntensity: 1
     - _EnvReflectionStrength: 0
     - _EnvironmentReflections: 1
+    - _GhostAlpha: 0.5
+    - _GhostOn: 0
     - _GlossMapScale: 1
     - _Glossiness: 1
     - _GlossyReflections: 1
@@ -178,6 +181,14 @@ Material:
     - _HairDirectionHighlightSoftness: 0.001
     - _HairDirectionHighlightTangentBlend: 0
     - _HairDirectionHighlightThreshold: -1
+    - _HairFaceAngleEnd: 80
+    - _HairFaceAngleStart: 30
+    - _HairFaceBlend: 0.5
+    - _HairFaceStencilRef: 0
+    - _HairFaceZWrite: 0
+    - _HairFaceType: 2
+    - _HairOutlineStencilComp: 8
+    - _HairOutlineStencilWriteMask: 0
     - _HairSpecBotArea: 0.3
     - _HairSpecBotMultiplier: 11
     - _HairSpecTopLeveler: 2
@@ -251,9 +262,9 @@ Material:
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _StencilCompare: 0
-    - _StencilForwardComp: 0
-    - _StencilForwardOp: 0
-    - _StencilMode: 2
+    - _StencilForwardComp: 8
+    - _StencilForwardOp: 2
+    - _StencilMode: 1
     - _StencilRef: 10
     - _StepOffset: 0
     - _Strength: 0
@@ -292,6 +303,8 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GlowTint: {r: 0, g: 0, b: 0, a: 1}
     - _HColor: {r: 1, g: 1, b: 1, a: 1}
+    - _HairFaceForward: {r: 0, g: 0, b: 1, a: 0}
+    - _HairFaceHeadForward: {r: 0, g: 0, b: 0, a: 0}
     - _OutlineColor: {r: 0.5, g: 0.40176886, b: 0.379717, a: 0}
     - _OutlineWidthParams: {r: 0, g: 20, b: 0.8, a: 1.2}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}

@@ -15,10 +15,3 @@ MonoBehaviour:
   unitId: CH0209
   unitName: "\u82B1\u5B50[\u6CF3\u88C5]"
   behaviorClips: []
-  dataTables:
-  - {fileID: 4900000, guid: 10d41d612305fe347aa49ca18200779f, type: 3}
-  - {fileID: 4900000, guid: 39159231c9955c8479bbb84b504bc21a, type: 3}
-  - {fileID: 4900000, guid: 4eebcea2b7e75ab4abe861cd76651c1c, type: 3}
-  - {fileID: 4900000, guid: fca09afcb1ea9cd4aa5a7f0af3609917, type: 3}
-  - {fileID: 4900000, guid: ede27a6547b311d45a660b49a4bb5cfa, type: 3}
-  breakthroughTable: {fileID: 4900000, guid: 027aebfcd1c0d104291ca8341b5a5a67, type: 3}

@@ -8,7 +8,7 @@ namespace Framework.Gameplay.Unit
     /// 武器与角色 1:1 绑定（抽出自带、不可更换、可升级），主键直接用绑定角色的 unitId——
     /// 武器身份即角色身份，与存档键、武器图标地址（CHWeapon_&lt;unitId&gt;）四方对齐，查询零映射。
     /// 白值三项类型之一随武器等级成长（曲线见 WeaponLevelTable）；主属性一条进属性加法区；
-    /// 特殊词条为行为效果（effectKey 走 UnlockNodeRow talent 的行为逻辑键惯例），
+    /// 特殊词条为行为效果（effectKey 走旧 UnlockNode talent 的行为逻辑键惯例），
     /// 战斗框架落地前只做展示不生效。
     /// </summary>
     [MessagePackObject]
@@ -45,7 +45,7 @@ namespace Framework.Gameplay.Unit
         [Key("baseStatValue")]
         public int BaseStatValue;
 
-        // 主属性键：复用 UnlockNodeTable bonus 词表（atk_pct/crit_rate/crit_dmg/dmg_bonus/heal_bonus…）
+        // 主属性键：复用属性词表（atk_pct/crit_rate/crit_dmg/dmg_bonus/heal_bonus…）
         [Key("mainStatType")]
         public string MainStatType;
 
@@ -53,7 +53,7 @@ namespace Framework.Gameplay.Unit
         [Key("mainStatValue")]
         public float MainStatValue;
 
-        // 特殊词条行为键（行为逻辑键惯例，同 UnlockNodeRow talent；战斗框架接入后消费）
+        // 特殊词条行为键（行为逻辑键惯例；战斗框架接入后消费）
         [Key("specialEffectKey")]
         public string SpecialEffectKey;
 

@@ -19,6 +19,9 @@ namespace BehaviorEditor
 
         // 当前行为按执行顺序排列的轨道执行器。
         private readonly List<IBehaviorTrackExecutor> trackExecutors = new List<IBehaviorTrackExecutor>();
+        // 当前播放的共享状态及正在分发回调的播放，回调切换行为时用于清理旧状态。
+        private BehaviorExecutionContext executionContext;
+        private BehaviorExecutionContext tickingContext;
 
         /// <summary>当前正在播放的行为数据。</summary>
         public BehaviorClip CurrentClip { get; private set; }
@@ -101,13 +104,26 @@ namespace BehaviorEditor
         /// <param name="deltaTime">本帧未缩放时间增量，单位为秒。</param>
         public void Tick(float deltaTime)
         {
-            if (!IsPlaying || CurrentClip == null || CurrentPlaybackSettings == null) return;
+            if (!IsPlaying || CurrentClip == null || CurrentPlaybackSettings == null || tickingContext != null) return;
 
             // 更新全局播放头并将经过时间交给各轨道。
             ElapsedTime += deltaTime * Mathf.Max(0.01f, CurrentPlaybackSettings.speedMultiplier);
             float totalDuration = Mathf.Max(0.01f, CurrentPlaybackSettings.duration);
             NormalizedTime = Mathf.Clamp01(ElapsedTime / totalDuration);
-            for (int index = 0; index < trackExecutors.Count; index++) trackExecutors[index].Tick(ElapsedTime);
+            // 回调可以同步停止或切换行为。本次派发结束后释放旧播放，下一次 Tick 再推进新行为。
+            BehaviorExecutionContext current = executionContext;
+            tickingContext = current;
+            try
+            {
+                for (int index = 0; index < trackExecutors.Count && executionContext == current; index++)
+                    trackExecutors[index].Tick(ElapsedTime);
+            }
+            finally
+            {
+                tickingContext = null;
+                if (executionContext != current) current?.ReleaseLua();
+            }
+            if (executionContext != current) return;
 
             // 仅由总调度器处理播放配置定义的全局播放生命周期。
             if (CurrentPlaybackSettings.wrapMode == WrapMode.Loop)
@@ -145,10 +161,7 @@ namespace BehaviorEditor
             if (logBehaviorFlow && IsPlaying && CurrentClip != null)
                 Debug.Log($"[{(ownerGameObject != null ? ownerGameObject.name : nameof(BehaviorExecutor))}] 停止行为：{CurrentClip.name}", ownerGameObject);
 
-            // 轨道负责清理自身的列表、数组与索引。
-            for (int index = 0; index < trackExecutors.Count; index++)
-                trackExecutors[index].Stop();
-            trackExecutors.Clear();
+            StopTrackExecutors();
 
             CurrentClip = null;
             CurrentPlaybackSettings = null;
@@ -186,17 +199,15 @@ namespace BehaviorEditor
         /// <param name="clip">当前待播放的行为数据；允许为 null。</param>
         private void BuildTrackExecutors(BehaviorClip clip)
         {
-            trackExecutors.Clear();
-            if (clip?.trackData == null) return;
-
-            // 上下文只提供各轨道共享的宿主信息与播放速度。
-            var context = new BehaviorExecutionContext(
+            // 每轮播放独立持有宿主信息、骨骼解析及脚本状态。
+            executionContext = new BehaviorExecutionContext(
                 ownerGameObject,
                 CurrentPlaybackSettings != null ? CurrentPlaybackSettings.speedMultiplier : 1f,
                 ownerContext);
+            if (clip?.trackData == null) return;
             for (int index = 0; index < clip.trackData.Count; index++)
             {
-                IBehaviorTrackExecutor trackExecutor = clip.trackData[index]?.CreateExecutor(context);
+                IBehaviorTrackExecutor trackExecutor = clip.trackData[index]?.CreateExecutor(executionContext);
                 if (trackExecutor != null) trackExecutors.Add(trackExecutor);
             }
 
@@ -212,11 +223,20 @@ namespace BehaviorEditor
             // 先停止上一轮轨道，避免事件索引和命中区域进入下一循环。
             ElapsedTime %= totalDuration;
             NormalizedTime = Mathf.Clamp01(ElapsedTime / totalDuration);
-            for (int index = 0; index < trackExecutors.Count; index++) trackExecutors[index].Stop();
+            StopTrackExecutors();
 
             // 创建新的轨道实例并在回卷时间点开始本轮播放。
             BuildTrackExecutors(CurrentClip);
             for (int index = 0; index < trackExecutors.Count; index++) trackExecutors[index].Begin();
+        }
+
+        /// <summary>停止各轨道，并在本轮回调结束后释放共享 Lua 状态。</summary>
+        private void StopTrackExecutors()
+        {
+            for (int index = 0; index < trackExecutors.Count; index++) trackExecutors[index].Stop();
+            trackExecutors.Clear();
+            if (executionContext != tickingContext) executionContext?.ReleaseLua();
+            executionContext = null;
         }
 
         #endregion

@@ -1,6 +1,7 @@
 using Core.Gear;
 using Framework.Gameplay.Inventory;
 using Framework.Gameplay.Item;
+using Framework.Gameplay.Trinket;
 
 namespace Framework.Gameplay.Player
 {
@@ -14,6 +15,8 @@ namespace Framework.Gameplay.Player
     {
         // 玩家存档在 BinaryDataManager 下的根目录，清空重置时整目录删除；目录不存在即视为新账号
         private const string PlayerDataRoot = "PlayerData";
+        private const string InitializationJournalFolder = "Journal";
+        private const string InitializationJournalName = "NewAccount";
 
         // 新账号默认拥有的角色（初始可选，随 CharacterTable 扩充追加）
         private static readonly string[] DefaultCharacterIds = { "CH0221", "CH0209" };
@@ -29,6 +32,9 @@ namespace Framework.Gameplay.Player
             PlayerInfoManager.Instance.SaveData();
             InventoryManager.Instance.SaveData();
             CharacterWarehouseManager.Instance.SaveData();
+            FormationTeamManager.Instance.SaveData();
+            TrinketManager.Instance.SaveData();
+            StageProgressManager.Instance.SaveData();
         }
 
         /// <summary>
@@ -37,17 +43,22 @@ namespace Framework.Gameplay.Player
         public static void WipeAll()
         {
             BinaryDataManager.Instance.WipeFolder(PlayerDataRoot);
+            BinaryDataManager.Instance.Delete(InitializationJournalFolder, InitializationJournalName);
             PlayerInfoManager.Instance.LoadData();
             InventoryManager.Instance.LoadData();
             CharacterWarehouseManager.Instance.LoadData();
+            FormationTeamManager.Instance.LoadData();
+            TrinketManager.Instance.LoadData();
+            StageProgressManager.Instance.LoadData();
         }
 
         /// <summary>
-        /// 是否为新账号：PlayerData/ 目录不存在 = 从未落过任何玩家存档。
+        /// 是否需要新账号初始化：尚无玩家目录，或初始化日志仍存在。
         /// </summary>
         public static bool IsNewAccount()
         {
-            return !BinaryDataManager.Instance.FolderExists(PlayerDataRoot);
+            return BinaryDataManager.Instance.FileExists(InitializationJournalFolder, InitializationJournalName)
+                || !BinaryDataManager.Instance.FolderExists(PlayerDataRoot);
         }
 
         /// <summary>
@@ -58,15 +69,26 @@ namespace Framework.Gameplay.Player
         {
             if (!IsNewAccount()) return;
 
+            if (string.IsNullOrWhiteSpace(baseCurrencyItemId)) throw new System.ArgumentException("初始货币 ID 不能为空。", nameof(baseCurrencyItemId));
+            if (!BinaryDataManager.Instance.FileExists(InitializationJournalFolder, InitializationJournalName))
+                BinaryDataManager.Instance.Save(InitializationJournalFolder, InitializationJournalName, baseCurrencyItemId);
+            else
+                baseCurrencyItemId = BinaryDataManager.Instance.Load<string>(InitializationJournalFolder, InitializationJournalName)
+                    ?? throw new System.InvalidOperationException("新账号初始化日志无法读取。");
+            if (string.IsNullOrWhiteSpace(baseCurrencyItemId)) throw new System.InvalidOperationException("新账号初始化日志中的货币 ID 无效。");
+
             foreach (string unitId in DefaultCharacterIds)
             {
-                CharacterWarehouseManager.Instance.AddCharacter(unitId);
+                if (!CharacterWarehouseManager.Instance.HasCharacter(unitId)) CharacterWarehouseManager.Instance.AddCharacter(unitId);
             }
 
-            InventoryManager.Instance.AddItem(baseCurrencyItemId, DefaultCreditPointCount);
+            long missingCurrency = DefaultCreditPointCount - InventoryManager.Instance.GetCount(baseCurrencyItemId);
+            if (missingCurrency > 0 && !InventoryManager.Instance.AddItem(baseCurrencyItemId, missingCurrency))
+                throw new System.InvalidOperationException("新账号初始货币发放失败。");
 
             // 各域变更已即存落盘；此处兜底再全量保存一次，保证整个 PlayerData/ 目录完整建立
             SaveAll();
+            BinaryDataManager.Instance.Delete(InitializationJournalFolder, InitializationJournalName);
         }
     }
 }

@@ -531,7 +531,8 @@ MonoBehaviour:
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: 0, z: 0}
     scaleOffset: {x: 1, y: 1, z: 1}
-    execute: {fileID: 11400000, guid: 7d78ad74efafc2640b64f5d7444f1c3d, type: 2}
+    luaScript: {fileID: 4900000, guid: 68fb18d8335940219e6373e01533398e, type: 3}
+    luaEntry: fire
 --- !u!114 &-149315726429200022
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -683,7 +684,8 @@ MonoBehaviour:
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: 0, z: 0}
     scaleOffset: {x: 1, y: 1, z: 1}
-    execute: {fileID: 11400000, guid: 7d78ad74efafc2640b64f5d7444f1c3d, type: 2}
+    luaScript: {fileID: 4900000, guid: 68fb18d8335940219e6373e01533398e, type: 3}
+    luaEntry: fire
 --- !u!114 &5233573524857542186
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -703,7 +705,8 @@ MonoBehaviour:
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: 0, z: 0}
     scaleOffset: {x: 1, y: 1, z: 1}
-    execute: {fileID: 11400000, guid: 7d78ad74efafc2640b64f5d7444f1c3d, type: 2}
+    luaScript: {fileID: 4900000, guid: 68fb18d8335940219e6373e01533398e, type: 3}
+    luaEntry: fire
 --- !u!114 &7165855294154481417
 MonoBehaviour:
   m_ObjectHideFlags: 1

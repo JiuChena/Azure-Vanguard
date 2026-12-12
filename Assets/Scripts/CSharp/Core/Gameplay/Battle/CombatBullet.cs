@@ -52,11 +52,14 @@ namespace Framework.Gameplay.Battle
         protected Collider[] ignoredColliders;
         // 发射者单位（命中回能归属；Init 由生成方传入，null = 无攻击者不回能）
         private BattleUnitState attacker;
-        // 命中效果 SO（2026-11-04：命中时按实际目标结算伤害/效果；空 = 只做表现）
-        private EffectMethodExecuteSO hitEffect;
-        // 发射者 GAS 上下文与战场（命中效果执行用；Init 传入）
-        private AbilityOwnerContext ownerContext;
+        // 命中效果 ID，0 表示只做表现。
+        private int hitEffectId;
+        // 发射者所属战斗，命中时交给统一效果服务。
         private CombatService controller;
+        // 发射时固定的效果参数等级，不随飞行期间切换技能改变。
+        private int effectLevel;
+        // 发射时所属效果战斗代次，阻止旧弹跨战斗命中。
+        private int effectEpoch;
 
         // 是否已初始化并允许飞行；防止出池激活后 Init 前的空跑
         private bool armed;
@@ -71,6 +74,55 @@ namespace Framework.Gameplay.Battle
 
         #region Init
 
+        /// <summary>从对象池获取子弹，按枪口位姿和发射者当前目标初始化。</summary>
+        /// <param name="prefab">角色配置指定的子弹预制体。</param>
+        /// <param name="owner">发射者物体。</param>
+        /// <param name="ownerContext">发射者的能力上下文。</param>
+        /// <param name="position">枪口的世界位置。</param>
+        /// <param name="rotation">枪口的世界旋转。</param>
+        /// <param name="scale">发射缩放，单位缩放时使用预制体尺寸。</param>
+        /// <param name="hitEffectId">子弹命中单位时触发的效果 ID。</param>
+        internal static void Spawn(GameObject prefab, GameObject owner, AbilityOwnerContext ownerContext,
+            Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId)
+        {
+            ObjectsPool.Instance.Get(prefab, callback: instance =>
+            {
+                // 在对象池交付前设置枪口位姿和当前目标。
+                instance.transform.SetPositionAndRotation(position, rotation);
+                instance.transform.localScale = scale == Vector3.one ? prefab.transform.localScale : scale;
+                Vector3 direction = ResolveAimDirection(owner, position, rotation);
+                Collider[] ownerColliders = owner != null ? owner.GetComponentsInChildren<Collider>(true) : null;
+
+                // 保留发射者和战斗归属，供子弹命中时结算。
+                BattleUnitState shooter = ownerContext != null
+                    && ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData shooterData)
+                        ? shooterData.Unit : null;
+                CombatService controller = ownerContext != null
+                    && ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)
+                        ? worldData.Controller : null;
+                instance.GetComponent<CombatBullet>().Init(direction, ownerColliders, shooter: shooter,
+                    hitEffectId: hitEffectId, controller: controller);
+            });
+        }
+
+        /// <summary>按守点、目标实例和目标 ID 查找瞄准点，缺失时沿发射旋转正向飞行。</summary>
+        private static Vector3 ResolveAimDirection(GameObject owner, Vector3 position, Quaternion rotation)
+        {
+            if (owner != null && owner.TryGetComponent(out GameplayAbilitySystem gas) && gas.OwnerContext != null
+                && gas.OwnerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData))
+            {
+                BattleUnitState unit = unitData.Unit;
+                if (unit.TargetIsGuardPoint && FieldUnitRegistry.TryGetHead(FieldUnitRegistry.GuardPointKey, out Transform guardHead))
+                    return BattleAimMath.ResolveDirection(position, guardHead.position, unit.Stats.BulletSpread);
+                if (unit.TargetUnit != null && FieldUnitRegistry.TryGetHead(unit.TargetUnit, out Transform instanceHead))
+                    return BattleAimMath.ResolveDirection(position, instanceHead.position, unit.Stats.BulletSpread);
+                if (unit.TargetUnitId != null && FieldUnitRegistry.TryGetHead(unit.TargetUnitId, out Transform targetHead))
+                    return BattleAimMath.ResolveDirection(position, targetHead.position, unit.Stats.BulletSpread);
+            }
+
+            return rotation * Vector3.forward;
+        }
+
         /// <summary>
         /// 初始化子弹并进入飞行状态；由生成方在摆放完位姿后调用。
         /// </summary>
@@ -78,9 +130,10 @@ namespace Framework.Gameplay.Battle
         /// <param name="ownerColliders">发射方全部碰撞体，命中结果将过滤；可为 null 表示无过滤。</param>
         /// <param name="speedOverride">飞行速度覆盖，单位：米/秒；非正数时使用预制体默认速度。</param>
         /// <param name="shooter">发射者单位（命中回能归属）；可为 null 表示无攻击者。</param>
+        /// <param name="hitEffectId">命中时触发的效果 ID，0 表示只做表现。</param>
+        /// <param name="controller">发射者所属战斗。</param>
         public void Init(Vector3 direction, Collider[] ownerColliders, float speedOverride = 0f,
-            BattleUnitState shooter = null, EffectMethodExecuteSO hitEffect = null,
-            AbilityOwnerContext ownerContext = null, CombatService controller = null)
+            BattleUnitState shooter = null, int hitEffectId = 0, CombatService controller = null)
         {
             // 方向归一化；零向量回退正前方，避免除零与原地不动
             Vector3 normalized = direction.normalized;
@@ -88,9 +141,11 @@ namespace Framework.Gameplay.Battle
             ignoredColliders = ownerColliders;
             currentSpeed = speedOverride > 0f ? speedOverride : moveSpeed;
             attacker = shooter;
-            this.hitEffect = hitEffect;
-            this.ownerContext = ownerContext;
+            this.hitEffectId = hitEffectId;
             this.controller = controller;
+            effectLevel = hitEffectId > 0 && shooter != null
+                ? new EffectActivationContext(hitEffectId, controller, shooter, null).Level : 1;
+            effectEpoch = controller?.Effects.Epoch ?? 0;
 
             // 防御性复位：覆盖出池可能残留的上一轮状态
             recycled = false;
@@ -124,6 +179,12 @@ namespace Framework.Gameplay.Battle
         private void Update()
         {
             if (!armed) return;
+            // 场次已结束或重建时，旧子弹不能向新场次提交效果或回能。
+            if (controller != null && (!controller.IsBattleActive || controller.Effects.Epoch != effectEpoch))
+            {
+                Recycle();
+                return;
+            }
 
             float deltaTime = Time.deltaTime;
             FlyStep(deltaTime);
@@ -138,6 +199,14 @@ namespace Framework.Gameplay.Battle
         {
             if (gotimer != null) gotimer.Clear();
             armed = false;
+            // 池中常驻子弹不得保活来源单位、GAS、战斗或命中目标。
+            attacker = null;
+            hitEffectId = 0;
+            controller = null;
+            ignoredColliders = null;
+            effectLevel = 0;
+            effectEpoch = 0;
+            System.Array.Clear(hitBuffer, 0, hitBuffer.Length);
         }
 
         #endregion
@@ -182,9 +251,9 @@ namespace Framework.Gameplay.Battle
                     if (target != null) target.LastHitBy = attacker.UnitId; // 击杀归属（模拟层 Step 死亡扫描用）
                 }
                 // 命中效果（2026-11-04）：把实际命中单位作为显式目标结算伤害/效果
-                if (hitEffect != null && target != null && attacker != null)
+                if (hitEffectId > 0 && target != null && attacker != null)
                 {
-                    hitEffect.ExecuteHit(ownerContext, attacker, controller, target);
+                    controller?.Effects.Execute(hitEffectId, attacker, target, effectLevel);
                 }
                 OnBulletHit(hitBuffer[i]);
             }

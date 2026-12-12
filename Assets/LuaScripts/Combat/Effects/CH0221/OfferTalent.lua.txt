@@ -1,0 +1,9 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+return { activate = function(context) context:Apply(context.Source) end, create = function()
+    return { initialize = function(self, instance)
+        local level = api.TalentLevel(instance)
+        if level < 1 then return end
+        api.Register(instance, 2210401, level)
+        api.Register(instance, 2211101, level)
+    end }
+end }

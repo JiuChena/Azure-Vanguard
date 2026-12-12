@@ -1,0 +1,7 @@
+local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
+return { activate = function(context) context:Apply(context.Source) end, create = function()
+    return { initialize = function(self, instance)
+        api.Heal(instance, api.Stat(instance, stat.MaxHp) * api.Parameter(instance, "healRatio"))
+    end }
+end }

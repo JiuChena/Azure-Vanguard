@@ -5,29 +5,45 @@ using UnityEngine;
 
 namespace Framework.Gameplay.Battle
 {
-    /// <summary>
-    /// 战斗服务（③心脏 + 全局单例）：上层管理器，持有并驱动单位档案/资源/胜负/指令/Effect 子服务。
-    /// Step(float dt) 统一推进点数供给 → 波次生成 → 死亡/倒地扫描 → 胜负评估 → 快照刷新。
-    /// 伤害不在模拟层自动结算：由 BE 事件链触发写 Hp，本层死亡/倒地扫描只轮询感知。
-    /// 全局单例常驻，进入/离开战斗场景都调用 Reset 清空战斗数据。
-    /// </summary>
-    public sealed class CombatService
+    /// <summary>Owns the runtime battle session and advances its combat subsystems.</summary>
+    public sealed partial class CombatService : MonoBehaviour, IDisposable
     {
         // 敌人进守点判定半径（米；守点交互 2026-10-27——敌人走进守点直接回收 + 扣守点消耗值血量，📐 占位可配）
         private const float GuardPointReachRadius = 1f;
 
-        // 全局单例：常驻，不随场景销毁。
+        // Lazily created runtime singleton; Edit Mode verification uses a transient host.
         private static CombatService instance;
 
-        /// <summary>战斗服务全局单例（无战斗时各门面返回安全空值）。</summary>
-        public static CombatService Instance => instance ??= new CombatService();
+        /// <summary>Gets the singleton, creating its host on first access.</summary>
+        public static CombatService Instance
+        {
+            get
+            {
+                if (instance != null) return instance;
+
+                var host = new GameObject(nameof(CombatService));
+                if (Application.isPlaying) DontDestroyOnLoad(host);
+                else host.hideFlags = HideFlags.HideAndDontSave;
+
+                instance = host.AddComponent<CombatService>();
+                instance.enabled = false;
+                instance.InitializeServices();
+                return instance;
+            }
+        }
 
         // 编辑器关闭 Domain Reload 时，静态单例/静态表会跨 Play 会话存活；进 Play 前统一清一次。
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticsOnPlay()
         {
-            instance?.Reset();
-            instance = null;
+            if (instance != null)
+            {
+                CombatService previous = instance;
+                previous.Reset();
+                instance = null;
+                if (Application.isPlaying) Destroy(previous.gameObject);
+                else DestroyImmediate(previous.gameObject);
+            }
             BattleSelection.Current?.Dispose();
             FieldUnitRegistry.Clear();
             BattleDataModule.Clear();
@@ -46,17 +62,20 @@ namespace Framework.Gameplay.Battle
         /// <summary>指令通道子服务。</summary>
         public CombatCommandService Commands { get; private set; }
 
-        /// <summary>全局 Effect 子服务（角色/敌人分区 + 光环）。</summary>
+        /// <summary>按具体单位持有唯一效果容器的生命周期子服务。</summary>
         public CombatEffectService Effects { get; private set; }
 
         /// <summary>视图桥子服务。</summary>
         public CombatViewService Views { get; private set; }
 
+        /// <summary>负责战斗 HUD 的跳字对象池和动画。</summary>
+        public CombatFloaterService Floater { get; } = new CombatFloaterService();
+
+        // 当前关卡指定的攻击与防御属性转换规则。
+        internal IReadOnlyList<BattleAttributeRule> AttributeRules { get; private set; }
+
         /// <summary>世界侧部署子服务。</summary>
         public CombatDeployService Deploy { get; private set; }
-
-        /// <summary>选中态子服务。</summary>
-        public CombatSelectionService Selection { get; private set; }
 
         /// <summary>事件桥子服务。</summary>
         public CombatEventService Events { get; private set; }
@@ -85,8 +104,21 @@ namespace Framework.Gameplay.Battle
         /// <summary>当前是否有一场装配完成的战斗。</summary>
         public bool IsBattleActive { get; private set; }
 
+        /// <summary>战斗正在异步准备或已经开始时为真。</summary>
+        public bool IsBattlePreparingOrActive => beginInFlight || IsBattleActive;
+
         /// <summary>当前战斗会话号（成功装配后非 0；供 HUD 判定新战斗首帧）。</summary>
         public int BattleSessionId { get; private set; }
+
+        /// <summary>选关面板注入的当前关卡 id，等待下一次选关时覆盖。</summary>
+        public string PendingStageId { get; private set; }
+
+        /// <summary>选关面板点击出击时注入当前关卡 id。</summary>
+        /// <param name="stageId">关卡 id（StageTable 主键）。</param>
+        public void SetPendingStage(string stageId)
+        {
+            PendingStageId = stageId;
+        }
 
         // 异步/会话代际：Reset 自增以作废所有在途 await。
         private int battleEpoch;
@@ -115,9 +147,18 @@ namespace Framework.Gameplay.Battle
         public event Action<int> WaveChanged;                // 波次推进（1 基波号）
         public event Action<BattleOutcome> OutcomeDecided;   // 胜负判定（只发一次）
         public event Action<BattleDamageEvent> DamageDealt;  // 伤害结算（天赋/表现/HUD）
+        internal event Action<BattleUnitState, int> HealingReceived;
 
-        // 单例构造：只初始化无副作用的子服务；战斗依赖由 BeginBattleAsync 注入。
-        private CombatService()
+        /// <summary>Clears the runtime session if Unity destroys its singleton host.</summary>
+        private void OnDestroy()
+        {
+            if (!ReferenceEquals(instance, this)) return;
+            Reset();
+            instance = null;
+        }
+
+        /// <summary>Initializes the subsystems shared by runtime and test instances.</summary>
+        private void InitializeServices()
         {
             Rng = new System.Random();
             Roster = new CombatRosterService();
@@ -127,12 +168,11 @@ namespace Framework.Gameplay.Battle
             Effects = new CombatEffectService();
             Views = new CombatViewService();
             Deploy = new CombatDeployService();
-            Selection = new CombatSelectionService();
             Events = new CombatEventService();
             spawnEnemyCallback = Roster.SpawnEnemy;
         }
 
-        /// <summary>按一套战斗依赖创建实例（验证脚本/临时装配用；正式入口走 Instance）。</summary>
+        /// <summary>Creates an isolated instance that only advances when stepped explicitly.</summary>
         /// <param name="guardPoint">守点模拟状态。</param>
         /// <param name="guardPosition">守点世界坐标。</param>
         /// <param name="ledger">点数台账。</param>
@@ -140,53 +180,43 @@ namespace Framework.Gameplay.Battle
         /// <param name="data">战斗数据包。</param>
         /// <param name="evaluator">胜负评估器。</param>
         /// <param name="rng">随机源；null = 新建。</param>
-        public CombatService(GuardPointState guardPoint, Vector3 guardPosition,
-            PointLedger ledger, IBattleWaveDriver waves, BattleDataPack data,
-            BattleOutcomeEvaluator evaluator, System.Random rng = null)
-        {
-            Rng = rng ?? new System.Random();
-            Waves = waves ?? throw new ArgumentNullException(nameof(waves));
-            DataPack = data ?? throw new ArgumentNullException(nameof(data));
-            if (guardPoint == null) throw new ArgumentNullException(nameof(guardPoint));
-            if (ledger == null) throw new ArgumentNullException(nameof(ledger));
-            if (evaluator == null) throw new ArgumentNullException(nameof(evaluator));
-
-            Roster = new CombatRosterService();
-            Resources = new CombatResourceService();
-            OutcomeService = new CombatOutcomeService();
-            Commands = new CombatCommandService();
-            Effects = new CombatEffectService();
-            Views = new CombatViewService();
-            Deploy = new CombatDeployService();
-            Selection = new CombatSelectionService();
-            Events = new CombatEventService();
-            spawnEnemyCallback = Roster.SpawnEnemy;
-
-            Roster.Begin(this, DataPack);
-            Resources.Begin(this, ledger);
-            OutcomeService.Begin(this, guardPoint, guardPosition, evaluator, Roster.Units);
-            Commands.Begin(this);
-            Effects.Begin(this);
-
-            IsBattleActive = true;
-            BattleSessionId = 1;
-
-            // 快照基线（Points/Wave/守点先行落位，后续刷新只报真实差值）
-            RefreshSnapshot();
-        }
-
-        /// <summary>
-        /// 创建脱离全局单例的模拟实例（验证脚本专用）：不碰 Addressables /
-        /// EventCenter / 全局静态缓存，Reset 只清自身状态。
-        /// </summary>
-        /// <returns>可直接 Step/Submit 的独立战斗实例。</returns>
+        /// <returns>An independent, disabled component owned by the caller.</returns>
         public static CombatService CreateForSimulation(GuardPointState guardPoint, Vector3 guardPosition,
             PointLedger ledger, IBattleWaveDriver waves, BattleDataPack data,
             BattleOutcomeEvaluator evaluator, System.Random rng = null)
         {
-            var service = new CombatService(guardPoint, guardPosition, ledger, waves, data, evaluator, rng);
+            if (waves == null) throw new ArgumentNullException(nameof(waves));
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (guardPoint == null) throw new ArgumentNullException(nameof(guardPoint));
+            if (ledger == null) throw new ArgumentNullException(nameof(ledger));
+            if (evaluator == null) throw new ArgumentNullException(nameof(evaluator));
+
+            var host = new GameObject("Combat Simulation") { hideFlags = HideFlags.HideAndDontSave };
+            host.SetActive(false);
+            CombatService service = host.AddComponent<CombatService>();
+            service.enabled = false;
             service.isolated = true;
-            return service;
+            try
+            {
+                service.InitializeServices();
+                service.Rng = rng ?? service.Rng;
+                service.Waves = waves;
+                service.DataPack = data;
+                service.Roster.Begin(service, data);
+                service.Resources.Begin(service, ledger);
+                service.OutcomeService.Begin(service, guardPoint, guardPosition, evaluator, service.Roster.Units);
+                service.Commands.Begin(service);
+                service.Effects.Begin(service);
+                service.IsBattleActive = true;
+                service.BattleSessionId = 1;
+                service.RefreshSnapshot();
+                return service;
+            }
+            catch
+            {
+                service.Dispose();
+                throw;
+            }
         }
 
         #region 门面（保留原 BattleController / CombatManager 访问名）
@@ -245,6 +275,9 @@ namespace Framework.Gameplay.Battle
             DamageDealt?.Invoke(e);
         }
 
+        /// <summary>广播目标实际恢复的生命值。</summary>
+        internal void RaiseHealingReceived(BattleUnitState target, int amount) => HealingReceived?.Invoke(target, amount);
+
         /// <summary>外发单位出生事件。</summary>
         /// <param name="unit">出生单位。</param>
         internal void RaiseUnitSpawned(BattleUnitState unit) => UnitSpawned?.Invoke(unit);
@@ -276,9 +309,13 @@ namespace Framework.Gameplay.Battle
         /// <summary>战斗结束清理：释放全部子服务状态并复位会话。</summary>
         public void Reset()
         {
+            // Unity can invoke Reset when adding the component in the editor.
+            if (Roster == null) return;
+
             battleEpoch++;
             IsBattleActive = false;
             BattleSessionId = 0;
+            StopSceneBattle();
 
             // 只恢复本服务改过的 timeScale，避免踩掉其他系统的全局暂停
             if (ownsTimeScale)
@@ -288,9 +325,11 @@ namespace Framework.Gameplay.Battle
             }
             SimulationPaused = false;
 
+            Floater.Reset();
+            AttributeRules = null;
             Views?.Reset();
             Deploy?.Reset();
-            Selection?.Reset();
+            if (!isolated) BattleSelection.Current?.Dispose();
             Events?.Reset();
             Effects?.Reset();
             Commands?.Reset();
@@ -312,10 +351,14 @@ namespace Framework.Gameplay.Battle
             }
         }
 
-        /// <summary>战斗结束清理（保留旧 Dispose 名称给验证脚本；等价 Reset）。</summary>
+        /// <summary>Resets the battle and destroys the host if this is an isolated simulation.</summary>
         public void Dispose()
         {
+            if (this == null) return;
             Reset();
+            if (!isolated) return;
+            if (Application.isPlaying) Destroy(gameObject);
+            else DestroyImmediate(gameObject);
         }
 
         /// <summary>按会话号结束战斗：只有当前会话才 Reset，防止旧场景迟到拆除误伤新战斗。</summary>
@@ -351,9 +394,10 @@ namespace Framework.Gameplay.Battle
                 DataPack = result.DataPack;
                 DeployRoster = result.DeployRoster;
                 Rng = new System.Random();
+                AttributeRules = config.LevelConfig != null ? config.LevelConfig.AttributeRules : null;
 
                 WaveService = new CombatWaveService();
-                WaveService.Begin(result.WaveGroups, config);
+                WaveService.Begin(result.WaveGroups, config, () => Roster.AliveEnemyCount);
                 Waves = WaveService;
 
                 Roster.Begin(this, DataPack);
@@ -364,7 +408,7 @@ namespace Framework.Gameplay.Battle
                 Effects.Begin(this);
                 spawnEnemyCallback = Roster.SpawnEnemy;
 
-                Selection.Begin();
+                if (BattleSelection.Current == null) new BattleSelection();
                 Views.Begin(this, config.ViewRoot);
                 Deploy.Begin(this, Views, config);
                 Events.Bind(this);
@@ -397,7 +441,13 @@ namespace Framework.Gameplay.Battle
 
             Views?.Tick();
 
-            if (SimulationPaused || Outcome != BattleOutcome.Ongoing) return;
+            if (SimulationPaused) return;
+            if (Outcome != BattleOutcome.Ongoing)
+            {
+                // The battlefield can remain visible after the result. Let existing timed effects expire.
+                Effects.Tick(dt, runGameplay: false);
+                return;
+            }
             Step(dt);
         }
 
@@ -513,17 +563,22 @@ namespace Framework.Gameplay.Battle
         public void Step(float dt)
         {
             if (!IsBattleActive || Waves == null || Outcome != BattleOutcome.Ongoing) return;
+            // 业务回调可结束或重新装配战斗，本拍只推进开始时的场次。
+            int epoch = battleEpoch;
 
             // 点数供给 + 技能 CD 节拍
             Resources.Tick(dt);
 
-            // 减速效果推进
-            Roster.TickStatuses(dt);
+            // 单位全部效果统一跟随模拟时钟，暂停与倍速共用同一推进入口。
+            Effects.Tick(dt);
+            if (epoch != battleEpoch || !IsBattleActive || Waves == null) return;
 
             // 波次生成（新波触发表经 WaveChanged 外发）
             int waveNumberBefore = CurrentWaveNumber;
             Waves.Tick(dt, spawnEnemyCallback);
+            if (epoch != battleEpoch || !IsBattleActive || Waves == null) return;
             if (CurrentWaveNumber != waveNumberBefore) RaiseWaveChanged(CurrentWaveNumber);
+            if (epoch != battleEpoch || !IsBattleActive) return;
 
             // 敌人进守点（走进守点直接回收 + 按类型守点消耗值扣血）
             GuardPointState guardPoint = OutcomeService.GuardPoint;
@@ -539,6 +594,7 @@ namespace Framework.Gameplay.Battle
                         guardPoint.TakeDamage(unit.Stats.GuardPointDamage);
                         Resources.Cooldowns.Unregister(unit);
                         Roster.RemoveEnemyAt(i);
+                        if (epoch != battleEpoch || !IsBattleActive) return;
                     }
                 }
             }
@@ -564,10 +620,12 @@ namespace Framework.Gameplay.Battle
                     }
                     Roster.RemoveEnemyAt(i);
                 }
+                if (epoch != battleEpoch || !IsBattleActive) return;
             }
 
             // 胜负评估（每拍；判出即冻结）
             OutcomeService.Evaluate(Waves.AllSpawned);
+            if (epoch != battleEpoch || !IsBattleActive) return;
 
             RefreshSnapshot();
         }

@@ -79,11 +79,10 @@ public class CharacterEyeMouthEditor : ShaderGUI
     MaterialProperty debugParallax = null;
 
     //模板测试区
-    MaterialProperty stencilMode = null;
-    MaterialProperty stencilRef = null;
-    MaterialProperty stencilCompare = null;
-    MaterialProperty stencilForwardComp = null;
-    MaterialProperty stencilForwardOp = null;
+    MaterialProperty hairFaceType = null;
+    MaterialProperty hairFaceBlend = null;
+    MaterialProperty hairFaceAngleStart = null;
+    MaterialProperty hairFaceAngleEnd = null;
 
     //半透明区
     MaterialProperty blendSrc = null;
@@ -133,11 +132,10 @@ public class CharacterEyeMouthEditor : ShaderGUI
         debugEyeLight = FindProperty("_DebugEyeLight", props);
         debugParallax = FindProperty("_DebugParallax", props);
 
-        stencilMode = FindProperty("_StencilMode", props);
-        stencilRef = FindProperty("_StencilRef", props);
-        stencilCompare = FindProperty("_StencilCompare", props);
-        stencilForwardComp = FindProperty("_StencilForwardComp", props);
-        stencilForwardOp = FindProperty("_StencilForwardOp", props);
+        hairFaceType = FindProperty("_HairFaceType", props);
+        hairFaceBlend = FindProperty("_HairFaceBlend", props);
+        hairFaceAngleStart = FindProperty("_HairFaceAngleStart", props);
+        hairFaceAngleEnd = FindProperty("_HairFaceAngleEnd", props);
 
         blendSrc = FindProperty("_BlendSrc", props);
         blendDst = FindProperty("_BlendDst", props);
@@ -154,30 +152,8 @@ public class CharacterEyeMouthEditor : ShaderGUI
         FindProperties(props);
         m_MaterialEditor = materialEditor;
 
-        SyncStencilMode();
         ShaderPropertiesGUI();
-    }
-
-    /// <summary>
-    /// 按模板测试模式同步前向 pass 的模板行为：写入=Always+Replace（标记），读取=比较+Keep（门控），关闭=Always+Keep（中立）。
-    /// </summary>
-    private void SyncStencilMode()
-    {
-        float mode = stencilMode.floatValue;
-        float targetComp = 8f; // Always
-        float targetOp = 0f;   // Keep
-        if (mode >= 2f) // Read：比较通过才渲染
-        {
-            targetComp = stencilCompare.floatValue;
-        }
-        else if (mode >= 1f) // Write：写标记
-        {
-            targetOp = 2f;   // Replace
-        }
-        if (!Mathf.Approximately(stencilForwardComp.floatValue, targetComp))
-            stencilForwardComp.floatValue = targetComp;
-        if (!Mathf.Approximately(stencilForwardOp.floatValue, targetOp))
-            stencilForwardOp.floatValue = targetOp;
+        HairFaceMaterialEditor.Sync(materialEditor.targets);
     }
 
     /// <summary>
@@ -374,18 +350,12 @@ public class CharacterEyeMouthEditor : ShaderGUI
         EditorGUILayout.BeginVertical(BoxScopeStyle);
         EditorGUILayout.Space(2);
 
-        GUILayout.Label("Stencil Test", ToonLabelStyle);
+        GUILayout.Label("Hair / Face", ToonLabelStyle);
 
         EditorGUILayout.BeginVertical(BoxScopeStyle);
         EditorGUILayout.Space(2);
 
-        // 模式下拉框
-        int mode = Mathf.RoundToInt(stencilMode.floatValue);
-        var newMode = (StencilTestMode)EditorGUILayout.EnumPopup("模板测试模式", (StencilTestMode)mode);
-        stencilMode.floatValue = (float)newMode;
-
-        DrawProperty(stencilRef);
-        DrawProperty(stencilCompare);
+        HairFaceMaterialEditor.Draw(m_MaterialEditor, hairFaceType, hairFaceBlend, hairFaceAngleStart, hairFaceAngleEnd);
 
         EditorGUILayout.Space(2);
         EditorGUILayout.EndVertical();
@@ -393,11 +363,6 @@ public class CharacterEyeMouthEditor : ShaderGUI
         EditorGUILayout.Space(2);
         EditorGUILayout.EndVertical();
     }
-
-    /// <summary>
-    /// 模板测试模式枚举（与 shader 属性值对应：0=关闭 1=写入 2=读取）。
-    /// </summary>
-    private enum StencilTestMode { Off = 0, Write = 1, Read = 2 }
 
     /// <summary>
     /// 绘制调试组：眼睛提亮度与视差范围可视化开关。

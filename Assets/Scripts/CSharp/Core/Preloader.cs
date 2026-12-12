@@ -9,6 +9,8 @@ using Framework.Gameplay.Player;
 using Framework.Gameplay.Progression;
 using Framework.Gameplay.Unit;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 public class Preloader : MonoBehaviour
 {
@@ -35,8 +37,26 @@ public class Preloader : MonoBehaviour
     private const string StageScene = "scene";
     private const string StageConfig = "config";
 
-    void Start()
+    async void Start()
     {
+        var initialization = Addressables.InitializeAsync(false);
+        try
+        {
+            await initialization.Task;
+            if (initialization.Status != AsyncOperationStatus.Succeeded)
+                throw initialization.OperationException ?? new InvalidOperationException("Addressables 初始化失败。");
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"[Preloader] 资源初始化失败：{exception}");
+            return;
+        }
+        finally
+        {
+            if (initialization.IsValid()) Addressables.Release(initialization);
+        }
+        if (this == null) return;
+
         //网络传输信息注册初始化
         MessageTool.Init();
 
@@ -49,7 +69,7 @@ public class Preloader : MonoBehaviour
 
         //常驻通知面板（系统层）：开局即开、永不关闭，任何系统经 NoticeRequested 事件
         //或 GetPanel<NoticePanel>(UIPath.NOTICEPANEL)?.Submit() 提交提示
-        PanelManager.Instance.OpenPanel<NoticePanel>(UIPath.NOTICEPANEL, UILayer.System);
+        PanelManager.Instance.OpenPanel<NoticePanel>(UIPath.NOTICEPANEL, UILayer.System, 2);
 
         //新账号默认数据发放（无存档发默认角色与初始货币；老账号幂等跳过），须在任何 UI 读档前完成
         PlayerDataCenter.EnsureNewAccountDefaults(defaultBaseCurrencyItemId);
@@ -66,7 +86,7 @@ public class Preloader : MonoBehaviour
         _ = WarmConfigCacheAsync();
 
         //打开加载面板；开场动画播放完毕后由面板回调，才开始异步加载主城场景
-        PanelManager.Instance.OpenPanel<PreloadPanel>(UIPath.PRELOADERPANEL, UILayer.Top, panel =>
+        PanelManager.Instance.OpenPanel<PreloadPanel>(UIPath.PRELOADERPANEL, UILayer.Top, 3, panel =>
         {
             //开场动画（溶解入场）播完后再开始加载，避免动画未播完就切场景
             panel.AddDisplayFinishedListener(() =>
@@ -77,7 +97,7 @@ public class Preloader : MonoBehaviour
                     //框架在 isDone 后补发的最终 1f 广播无人中继，Hub 会卡在 0.8×0.9+0.2×1=92%——
                     //在存活的加载回调里补标场景阶段完成，总进度归一，PreloadPanel 收到 ≥1 关面板
                     LoadProgressHub.Instance.Complete(StageScene);
-                    PanelManager.Instance.OpenPanel<HomePanel>(UIPath.HOMEPANEL, UILayer.Bot);
+                    PanelManager.Instance.OpenPanel<HomePanel>(UIPath.HOMEPANEL, UILayer.Bot, 1);
                 });
             });
         });
@@ -128,16 +148,15 @@ public class Preloader : MonoBehaviour
                 ("CharacterLevelTable", () => DataTableManager.Instance.LoadTableAsync<CharacterLevelRow, int>("CharacterLevelTable")),
                 ("CharacterTable", () => DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable")),
                 ("WeaponTable", () => DataTableManager.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable")),
-                ("BreakthroughTable", () => DataTableManager.Instance.LoadTableAsync<BreakthroughRow, int>("BreakthroughTable")),
-                ("UnlockNodeTable", () => DataTableManager.Instance.LoadTableAsync<UnlockNodeRow, int>("UnlockNodeTable")),
+                ("BreakthroughTable", () => DataTableManager.Instance.LoadTableAsync<BreakthroughRow, string>("BreakthroughTable")),
                 ("WeaponLevelTable", () => DataTableManager.Instance.LoadTableAsync<WeaponLevelRow, int>("WeaponLevelTable")),
                 ("TrinketTable", () => DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable")),
                 ("EnsembleTable", () => DataTableManager.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable")),
-                ("CharacterSkillTable", () => DataTableManager.Instance.LoadTableAsync<CharacterSkillRow, int>("CharacterSkillTable")),
+                ("CharacterSkillTable", () => SkillDataLibrary.EnsureLoadedAsync()),
                 ("CharacterSkillLevelTable", () => DataTableManager.Instance.LoadTableAsync<CharacterSkillLevelRow, int>("CharacterSkillLevelTable")),
-                ("SkillEffectTable", () => DataTableManager.Instance.LoadTableAsync<SkillEffectRow, int>("SkillEffectTable")),
+                ("EffectsTable+EffectParameterTable", () => EffectDataLibrary.EnsureLoadedAsync()),
                 ("EnemyTable", () => DataTableManager.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable")),
-                ("WaveTable", () => DataTableManager.Instance.LoadTableAsync<WaveRow, string>("WaveTable")),
+                // 角色Growth整表、战斗表（StageTable/章波次表）不预热：选关面板与进战斗时按需 LoadRowsAsync
             };
             for (int i = 0; i < warmups.Length; i++)
             {

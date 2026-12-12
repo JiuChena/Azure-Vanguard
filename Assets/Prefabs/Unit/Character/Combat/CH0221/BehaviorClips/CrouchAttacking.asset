@@ -120,19 +120,22 @@ MonoBehaviour:
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
-          execute: {fileID: 11400000, guid: 7d78ad74efafc2640b64f5d7444f1c3d, type: 2}
+          luaScript: {fileID: 4900000, guid: 68fb18d8335940219e6373e01533398e, type: 3}
+          luaEntry: fire
         - authoringTrackName: BulletCreate
           time: 0.18333334
           referenceBone: CH0221/bone_root/Bip001/Bip001_Weapon/fire_01
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
-          execute: {fileID: 11400000, guid: 7d78ad74efafc2640b64f5d7444f1c3d, type: 2}
+          luaScript: {fileID: 4900000, guid: 68fb18d8335940219e6373e01533398e, type: 3}
+          luaEntry: fire
         - authoringTrackName: BulletCreate
           time: 0.33333334
           referenceBone: CH0221/bone_root/Bip001/Bip001_Weapon/fire_01
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
-          execute: {fileID: 11400000, guid: 7d78ad74efafc2640b64f5d7444f1c3d, type: 2}
+          luaScript: {fileID: 4900000, guid: 68fb18d8335940219e6373e01533398e, type: 3}
+          luaEntry: fire
         logEvents: 0

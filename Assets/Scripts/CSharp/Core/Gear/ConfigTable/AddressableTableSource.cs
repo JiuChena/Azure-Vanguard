@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Core.Gear
 {
     /// <summary>
-    /// 默认配置表来源：从 Addressables 读取 TextAsset(.bytes)，地址 = "ConfigTables/&lt;表名&gt;"，常驻不释放。
+    /// 默认配置表来源：从 Addressables 读取 TextAsset(.bytes)，地址 = "ConfigTables/&lt;表名&gt;"。
+    /// 读完 bytes 立即归还 lease（bytes 是托管副本），表数据反序列化后不依赖资源常驻。
     /// </summary>
     public sealed class AddressableTableSource : ITableSource
     {
@@ -18,10 +19,10 @@ namespace Core.Gear
         /// <returns>表二进制内容；加载失败时返回 null 并由上层报错。</returns>
         public async Task<byte[]> LoadTableBytesAsync(string tableName)
         {
-            ResourceLease<TextAsset> lease = await AddressableManager.Instance
+            using ResourceLease<TextAsset> lease = await AddressableManager.Instance
                 .AcquirePersistentAssetAsync<TextAsset>(AddressPrefix + tableName);
 
-            // 常驻资源不主动释放 Lease；TextAsset.bytes 即工具导出的表二进制
+            // TextAsset.bytes 返回托管副本；离开 using 即归还引用，引用归零后资源可被卸载
             return lease.Asset != null ? lease.Asset.bytes : null;
         }
     }

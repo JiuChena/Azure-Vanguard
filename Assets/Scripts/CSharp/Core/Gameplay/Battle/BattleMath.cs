@@ -5,7 +5,7 @@ namespace Framework.Gameplay.Battle
     /// <summary>
     /// 战斗数值核心（双通道伤害，与技能描述文本一致）：
     /// dmg = max(1, round((atk×rate + atkadd) × 暴击乘区) − def)。
-    /// rate/atkadd 由 ①数据层按普攻等级折算（NormalAttackData）。
+    /// rate/atkadd 由效果内容读取 EffectParameterTable 对应等级的命名参数。
     /// rng 显式注入（战斗开局发种子）——服务器按 seed+seq 复核的关键：本类无其他随机源；
     /// rng 传 null 视为不暴击（确定性推演用）。round 取 AwayFromZero（常规四舍五入，避免银行家舍入歧义）。
     /// </summary>

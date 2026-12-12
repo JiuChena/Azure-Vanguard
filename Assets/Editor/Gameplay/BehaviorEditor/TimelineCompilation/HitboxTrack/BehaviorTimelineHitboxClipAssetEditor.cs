@@ -91,7 +91,8 @@ namespace BehaviorEditor
             // 命中执行配置。
             UnityEditor.EditorGUILayout.Space(4f);
             UnityEditor.EditorGUILayout.LabelField("HitExecute", UnityEditor.EditorStyles.boldLabel);
-            UnityEditor.EditorGUILayout.PropertyField(hitboxDataProperty.FindPropertyRelative("execute"));
+            UnityEditor.EditorGUILayout.PropertyField(hitboxDataProperty.FindPropertyRelative("luaScript"));
+            UnityEditor.EditorGUILayout.PropertyField(hitboxDataProperty.FindPropertyRelative("luaEntry"));
 
             // 面板有变更时刷新 Scene 预览。
             bool uiChanged = UnityEditor.EditorGUI.EndChangeCheck();

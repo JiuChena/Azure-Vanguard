@@ -44,9 +44,8 @@ public class NoticePanel : PanelBase
 
     public override void DisplayPanel() { } //常驻面板，无入场逻辑
 
-    public override void OnEscapePressed() { } //常驻面板，ESC 不关闭
+    public override bool ReceivesEscape => false;
 
-    //常驻面板不入关闭栈：CloseAllPanels 清栈与 ESC 弹栈都触不到本面板（仍注册在字典，GetPanel 可查）
     public override bool ResidentPanel => true;
 
     /// <summary>

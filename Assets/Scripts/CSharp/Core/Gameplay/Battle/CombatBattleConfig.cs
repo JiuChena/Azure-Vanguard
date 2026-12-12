@@ -5,13 +5,23 @@ using UnityEngine;
 namespace Framework.Gameplay.Battle
 {
     /// <summary>
-    /// 战斗场景配置载体：由场景入口把 Inspector 拖拽的引用与参数一次性交给 CombatService。
-    /// 只承载数据，不含逻辑；场景入口保留同名序列化字段用于 Gizmos 与回读。
+    /// Battle configuration assembled from authored scene bindings and the selected formation.
     /// </summary>
     public sealed class CombatBattleConfig
     {
-        // 关卡配置（守点血量/点数经济/胜负策略/StageId）。
+        // 关卡配置（守点血量/点数经济/胜负策略）。
         public LevelConfig LevelConfig;
+
+        // 当前关卡 id（选关面板注入；战斗装配身份键，不再走 LevelConfig）。
+        public string StageId;
+
+        // 当前关卡波次所在波次表名（选关面板注入；战斗按需加载、Reset 释放）。
+        public string WaveTable;
+
+        // 当前关卡评级阈值，顺序为 S、A、B、C。
+        public int[] RankThresholds;
+
+        public string[] DeployUnitIds;
 
         // 守点 Transform（索敌锚点/守点判定/子弹锁头）。
         public Transform GuardPoint;
