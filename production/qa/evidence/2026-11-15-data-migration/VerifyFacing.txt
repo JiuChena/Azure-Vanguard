@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":39,"executeMs":18,"assemblyName":"PipelineRunScript_VerifyFacing_fdfcfe3229c1456fb7dad476bc368e71","success":true,"result":"FACING-ALL-PASS 23/23"}	{"file":"AgentScripts/VerifyFacing.cs","entry":"VerifyFacing.Run"}

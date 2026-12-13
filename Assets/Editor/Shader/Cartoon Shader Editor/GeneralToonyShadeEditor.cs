@@ -133,6 +133,8 @@ public class GeneralToonyShadeEditor : ShaderGUI
         MaterialProperty adaptiveWidth = null;
         MaterialProperty outlineMaxScale = null;
         MaterialProperty outlineScreenWidth = null;
+        // 平滑法线模式的目标屏幕像素宽度。
+        MaterialProperty outlinePixelWidth = null;
         MaterialProperty outlineZCorrection = null;
 
     //半透明区
@@ -235,6 +237,7 @@ public class GeneralToonyShadeEditor : ShaderGUI
         adaptiveWidth = FindProperty("_AdaptiveWidth", props);
         outlineMaxScale = FindProperty("_OutlineMaxScale", props);
         outlineScreenWidth = FindProperty("_OutlineScreenWidth", props);
+        outlinePixelWidth = FindProperty("_OutlinePixelWidth", props);
         outlineZCorrection = FindProperty("_OutlineZCorrection", props);
 
         blendSrc = FindProperty("_BlendSrc", props);
@@ -556,7 +559,7 @@ public class GeneralToonyShadeEditor : ShaderGUI
             var newMode = (OutlineMode)EditorGUILayout.EnumPopup("描边模式", (OutlineMode)mode);
             outlineMode.floatValue = (float)newMode;
 
-            // 描边颜色（两种模式共用）
+            // 各模式共用描边颜色。
             DrawProperty(outlineColor);
 
             if (newMode == OutlineMode.WorldNormal)
@@ -568,8 +571,8 @@ public class GeneralToonyShadeEditor : ShaderGUI
             }
             else
             {
-                // 屏幕空间切线：屏幕像素宽度 + 深度修正
-                DrawProperty(outlineScreenWidth);
+                // 两种屏幕模式使用各自的宽度单位。
+                DrawProperty(newMode == OutlineMode.ScreenNormalPixels ? outlinePixelWidth : outlineScreenWidth);
                 DrawProperty(outlineZCorrection);
             }
 
@@ -638,9 +641,9 @@ public class GeneralToonyShadeEditor : ShaderGUI
     }
 
     /// <summary>
-    /// 描边模式枚举（与 shader 属性值对应：0=世界空间法线外推 1=屏幕空间切线膨胀）。
+    /// 描边模式枚举，数值与 Shader 属性对应。
     /// </summary>
-    private enum OutlineMode { WorldNormal = 0, ScreenTangent = 1 }
+    private enum OutlineMode { WorldNormal = 0, ScreenTangent = 1, ScreenNormalPixels = 2 }
 
     /// <summary>
     /// 贴图通道枚举（与 shader 属性值对应：0=R 1=G 2=B 3=A）。

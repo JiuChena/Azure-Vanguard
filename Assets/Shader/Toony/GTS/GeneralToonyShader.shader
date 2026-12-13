@@ -85,7 +85,7 @@ Shader "GTS/General Toony Shader"
 
         [Toggle(_USEOUTLINE_ON)] _UseOutline("描边", Float) = 1
         //描边模式：0=世界空间法线外推（距离自适应），1=屏幕空间切线膨胀（屏幕像素宽度恒定，顶点色.a 控局部粗细）
-        [Enum(WorldNormal,0,ScreenTangent,1)] _OutlineMode("描边模式", Float) = 0
+        [Enum(WorldNormal,0,ScreenTangent,1,ScreenNormalPixels,2)] _OutlineMode("描边模式", Float) = 0
         _OutlineColor("描边颜色", Color) = (0,0,0,1)
         //模式0（世界空间法线外推）参数
         _OutlineWidth("描边宽度", Range(0, 1)) = 1
@@ -93,6 +93,7 @@ Shader "GTS/General Toony Shader"
         _OutlineMaxScale("描边自适应最大宽度", Range(1, 100)) = 20
         //模式1（屏幕空间切线膨胀）参数
         _OutlineScreenWidth("描边宽度(屏幕空间系数)", Range(0, 0.02)) = 0.002
+        _OutlinePixelWidth("描边宽度（像素）", Range(0, 8)) = 2
         _OutlineZCorrection("描边深度修正", Range(-0.0005, 0.0005)) = 0
 
         [Space(8)]
@@ -137,9 +138,13 @@ Shader "GTS/General Toony Shader"
             float _AdaptiveWidth;
             float _OutlineMaxScale;
             float _OutlineScreenWidth;
+            float _OutlinePixelWidth;
             float _OutlineZCorrection;
             float _Transparency;
             CBUFFER_END
+
+            // 离屏合成相机可提供最终显示尺寸；其他相机使用自身画幅。
+            float4 _GTSOutlineDisplaySize;
 
             struct VertexInput
             {
@@ -168,7 +173,7 @@ Shader "GTS/General Toony Shader"
                     worldPos += normalWS * (0.01 * _OutlineWidth * lerpResult);
                     clipPosition = TransformWorldToHClip(worldPos);
                 }
-                else
+                else if (_OutlineMode < 1.5)
                 {
                     //模式1：屏幕空间切线膨胀（复刻 BA 原版描边，屏幕像素宽度恒定）
                     float4 baseClip = TransformObjectToHClip(v.vertex.xyz);
@@ -185,6 +190,27 @@ Shader "GTS/General Toony Shader"
                     clipPosition.xy += offset;
                     clipPosition.z -= _OutlineZCorrection * 2.0;     //深度修正防穿模
                 }
+                else
+                {
+                    float3 worldPos = TransformObjectToWorld(v.vertex.xyz);
+                    float3 normalWS = TransformObjectToWorldNormal(v.normal);
+                    clipPosition = TransformWorldToHClip(worldPos);
+
+                    // 求透视除法后的法线投影方向，包含法线沿深度方向引起的位移。
+                    float4 normalClip = mul(UNITY_MATRIX_VP, float4(normalWS, 0.0));
+                    float2 ndcDirection = normalClip.xy * clipPosition.w - clipPosition.xy * normalClip.w;
+                    float2 displaySize = max(_GTSOutlineDisplaySize.x > 0.0 ? _GTSOutlineDisplaySize.xy : _ScreenParams.xy, 1.0);
+                    float2 directionPixels = ndcDirection * displaySize;
+                    float directionLengthSquared = dot(directionPixels, directionPixels);
+                    if (clipPosition.w > 1e-5 && directionLengthSquared > 1e-8)
+                    {
+                        // 像素空间归一化，再换回裁剪坐标；保留网格烘焙的尖端收边权重。
+                        float2 unitDirectionPixels = directionPixels * rsqrt(directionLengthSquared);
+                        float widthPixels = _OutlinePixelWidth * saturate(v.color.a);
+                        clipPosition.xy += unitDirectionPixels * (2.0 * widthPixels * clipPosition.w / displaySize);
+                        clipPosition.z -= _OutlineZCorrection * 2.0;
+                    }
+                }
                 o.pos = clipPosition;
 #else
                 o.pos = float4(0, 0, 0, 1);
@@ -195,8 +221,8 @@ Shader "GTS/General Toony Shader"
             
             half4 frag(VertexOutput o) : SV_Target
             {
-                // 头发半透明：描边随 _Transparency 一起淡出
-                return _OutlineColor;
+                // 描边是非混合通道；写入不透明覆盖，避免透明 RT 合成时丢掉描边。
+                return half4(_OutlineColor.rgb, 1.0h);
             }
             
             ENDHLSL

@@ -1,0 +1,38 @@
+session=7
+deploy=CH0221; point=(0.00, 0.00, 0.00); accepted=True
+view observation skipped=CH0209; existing Combat prefab missing
+damage=1607; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=300; kind=FollowUp; source=CH0221; target=EN_Solider_AR_0001
+damage=1001; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damage=1607; kind=NormalAttack; source=CH0221; target=EN_Solider_AR_0001
+damageCount=10; characters=1; enemies=0; containers=1; elapsed=15.10092; outcome=Ongoing
+playing=True; paused=False; frame=42827; time=259.1501; timeScale=1
+scene=Assets/Scenes/CombatTest.unity
+canvas=Canvas(Clone); active=True
+camera=UICamera; enabled=True
+camera=Main Camera; enabled=True
+cachedTable=ItemTable
+cachedTable=CharacterLevelTable
+cachedTable=CharacterTable
+cachedTable=WeaponTable
+cachedTable=BreakthroughTable
+cachedTable=WeaponLevelTable
+cachedTable=TrinketTable
+cachedTable=EnsembleTable
+cachedTable=CharacterSkillLevelTable
+cachedTable=EnemyTable
+cachedTable=EnemyLevelTable
+tableSource=AddressableTableSource
+owned=CH0221; level=80; snapshotLevel=80; hp=4455; atk=544.5; def=207.9
+owned=CH0209; level=25; snapshotLevel=25; hp=3080; atk=154; def=209
+battle=True; session=7; units=1; characters=1; enemies=0
+effectContainers=1; effectElapsed=15.10092; points=17; roster=CH0221,CH0209
+unit=CH0221; hp=5201; position=(0.00, 0.01, 0.00)
+
+LIVE-BATTLE PASS

@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":1453,"executeMs":562,"assemblyName":"PipelineRunScript_VerifyEffectMigration_99d0d198bf6f40bf9101201960c92df0","success":true,"result":"EFFECT-MIGRATION PASS 62/62"}	{"file":"AgentScripts/VerifyEffectMigration.cs","entry":"VerifyEffectMigration.Run"}

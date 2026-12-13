@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":59,"executeMs":66,"assemblyName":"PipelineRunScript_VerifyDisplayAbility_0edbd93a6be346e5a51277aba4f1ede6","success":true,"result":"DISPLAY-ALL-PASS 39/39"}	{"file":"AgentScripts/VerifyDisplayAbility.cs","entry":"VerifyDisplayAbility.Run"}

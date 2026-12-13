@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":176,"executeMs":110,"assemblyName":"PipelineRunScript_VerifyGrowthMigration_bf2dadf50d814ec49c2e25579ef67cba","success":true,"result":"GROWTH-MIGRATION PASS 23/23"}	{"file":"AgentScripts/VerifyGrowthMigration.cs","entry":"VerifyGrowthMigration.Run"}

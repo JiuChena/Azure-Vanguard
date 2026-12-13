@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":88,"executeMs":34,"assemblyName":"PipelineRunScript_VerifyCombatDecision_8e7eebf7352443e1ad6679b244fe8e1d","success":true,"result":"DECISION-ALL-PASS 40/40"}	{"file":"AgentScripts/VerifyCombatDecision.cs","entry":"VerifyCombatDecision.Run"}

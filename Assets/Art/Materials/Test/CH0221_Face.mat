@@ -220,9 +220,10 @@ Material:
     - _OcclusionThreshold: 0.5
     - _OcclusionTransparency: 1
     - _OutlineMaxScale: 10
-    - _OutlineMode: 0
+    - _OutlineMode: 2
+    - _OutlinePixelWidth: 1.5
     - _OutlinePosBlend: 0
-    - _OutlineScreenWidth: 0.01
+    - _OutlineScreenWidth: 0.0037
     - _OutlineTextureStrength: 0.6
     - _OutlineType: 0
     - _OutlineWidth: 0.2

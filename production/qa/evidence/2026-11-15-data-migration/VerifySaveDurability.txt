@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":35,"executeMs":14,"assemblyName":"PipelineRunScript_VerifySaveDurability_7a2679c1cf734c43b536105feaa8ca06","success":true,"result":"PASS 5/5｜⑤journal往返=True ①加5重载可见=True ②bak存在=True ③坏档回退=12/12 ④Missing=True"}	{"file":"AgentScripts/VerifySaveDurability.cs","entry":"VerifySaveDurability.Run"}

@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":95,"executeMs":65,"assemblyName":"PipelineRunScript_VerifyStatAbility_b46a3502d9e0412898461864af8a5626","success":true,"result":"STAT-ALL-PASS 28/28"}	{"file":"AgentScripts/VerifyStatAbility.cs","entry":"VerifyStatAbility.Run"}

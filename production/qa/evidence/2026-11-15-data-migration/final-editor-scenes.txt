@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+list_open_scenes	true	{"count":1,"scenes":[{"name":"Preload","path":"Assets/Scenes/Preload.unity","isLoaded":true,"isDirty":false,"isActive":true,"rootCount":5}]}	

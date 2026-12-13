@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":33,"executeMs":10,"assemblyName":"PipelineRunScript_VerifyBulletAim_858fc77604b745aa880e4581916f0a2c","success":true,"result":"AIM-ALL-PASS 27/27"}	{"file":"AgentScripts/VerifyBulletAim.cs","entry":"VerifyBulletAim.Run"}

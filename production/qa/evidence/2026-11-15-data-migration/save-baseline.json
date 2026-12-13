@@ -1,0 +1,34 @@
+[
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Character\\Warehouse.bin",
+    "Hash": "783B80C5E8BF78BA716389F44EFB818FA1C61D043C51873315CD5E0073A34B61"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Character\\Warehouse.bin.bak",
+    "Hash": "45B1D9773F484774097A2F74ED5FDE14C369A5C57D10260394031342E879E42C"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Formation\\Teams.bin",
+    "Hash": "928B9DA05DD695B811E5B3A6F063F81AF4F6C64DAC0D79DF49F8AC81334EF9F0"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Formation\\Teams.bin.bak",
+    "Hash": "9CFDEC4889204D61D9128B70917AE6D1B18DEDF49A2DE89E7999D381ED17F867"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Inventory\\Bag.bin",
+    "Hash": "68F70A727FC351E481A04E203EFC36924AF12E8CC54A3223FBD48BEA6B9CC6D0"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Inventory\\Bag.bin.bak",
+    "Hash": "C8E74EE7D742C48B6FBC1AE22AA0A47B9E39EA4CEC45303871DAC1B456DC5B56"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Player\\Info.bin",
+    "Hash": "46815814C9FCAF6D458BF4B9181E76C39C94D95FDF676C80DF8D4B661644304E"
+  },
+  {
+    "Path": "C:\\Users\\jiiuc\\AppData\\LocalLow\\JiuChen\\Azure Vanguard\\Data\\PlayerData\\Trinket\\Trinkets.bin",
+    "Hash": "13E9290A3009EC0C41827A5BB326CDB6AD5816830D5740D5213764DCFFD48427"
+  }
+]

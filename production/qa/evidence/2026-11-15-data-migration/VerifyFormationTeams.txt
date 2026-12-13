@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":26,"executeMs":26,"assemblyName":"PipelineRunScript_VerifyFormationTeams_ef9de563b6d041b793fc8930c1e0c43d","success":true,"result":"[VerifyFormationTeams] ①新档形状=True ②覆写有序=True ③重复拒绝=True ④超槽拒绝=True ⑤槽位交换=True ⑥非法防御=True ⑦索引=True ⑧存档往返=True ⑨队间独立=True ⑩清空查槽=True | pass=10/10"}	{"file":"AgentScripts/VerifyFormationTeams.cs","entry":"VerifyFormationTeams.Run"}

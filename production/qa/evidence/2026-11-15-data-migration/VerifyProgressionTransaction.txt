@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":1224,"executeMs":144,"assemblyName":"PipelineRunScript_VerifyProgressionTransaction_53c1afd45d6849c0ae24dd91cea0fd5c","success":true,"result":"PROGRESSION-TRANSACTION PASS 13/13"}	{"file":"AgentScripts/VerifyProgressionTransaction.cs","entry":"VerifyProgressionTransaction.Run"}

@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":94,"executeMs":23,"assemblyName":"PipelineRunScript_VerifyBattleSimulation_1af9c48bb85a4679aca3ab93365dec39","success":true,"result":"SIM-ALL-PASS 54/54"}	{"file":"AgentScripts/VerifyBattleSimulation.cs","entry":"VerifyBattleSimulation.RunSim"}

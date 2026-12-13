@@ -44,6 +44,11 @@
 ExportedObj/
 .consulo/
 *.csproj
+# 手写 .NET 工具项目是入口源码，随 Tools 提交。
+!/Tools/ExcelTableExporter/ExcelTableExporter.csproj
+!/Tools/TableRowInserter/TableRowInserter.csproj
+/Tools/**/bin/
+/Tools/**/obj/
 *.unityproj
 *.sln
 *.slnx
@@ -108,3 +113,16 @@ InitTestScene*.unity*
 # CCGS 会话态（本机会话审计/检查点，不入库）
 /production/session-state/
 /production/session-logs/
+
+# 本地 IDE 与知识库界面状态。
+/.idea/
+/.obsidian/
+
+# 本地调试输出与一次性补丁探针。
+/AgentScripts/_backup/
+/AgentScripts/_prefab_head.yaml
+/AgentScripts/_ve_log.txt
+/AgentScripts/*.report.txt
+/console_dump.txt
+/codex-apply-patch-card-probe-*.txt
+/Assets/BehaviorTreeCompareToBHSMTest/Results/*.log.meta

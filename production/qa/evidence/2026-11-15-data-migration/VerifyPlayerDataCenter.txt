@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":23,"executeMs":48,"assemblyName":"PipelineRunScript_VerifyPlayerDataCenter_5fa2af7632144b3fa87870646f3cf86b","success":true,"result":"PLAYER-DATA PASS; wipe ok; all assertions passed"}	{"file":"AgentScripts/VerifyPlayerDataCenter.cs","entry":"VerifyPlayerDataCenter.Run"}

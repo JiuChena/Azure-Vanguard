@@ -1,0 +1,30 @@
+session=5
+deploy=CH0221; point=(0.00, 0.00, -3.00); accepted=True
+deploy=CH0209; point=(0.00, 0.00, -2.00); accepted=True
+damageCount=0; characters=2; enemies=0; containers=2; elapsed=0.0124762; outcome=Ongoing
+playing=True; paused=False; frame=35223; time=209.8872; timeScale=1
+scene=Assets/Scenes/CombatTest.unity
+canvas=Canvas(Clone); active=True
+camera=UICamera; enabled=True
+camera=Main Camera; enabled=True
+cachedTable=ItemTable
+cachedTable=CharacterLevelTable
+cachedTable=CharacterTable
+cachedTable=WeaponTable
+cachedTable=BreakthroughTable
+cachedTable=WeaponLevelTable
+cachedTable=TrinketTable
+cachedTable=EnsembleTable
+cachedTable=CharacterSkillLevelTable
+cachedTable=EnemyTable
+cachedTable=EnemyLevelTable
+tableSource=AddressableTableSource
+owned=CH0221; level=80; snapshotLevel=80; hp=4455; atk=544.5; def=207.9
+owned=CH0209; level=25; snapshotLevel=25; hp=3080; atk=154; def=209
+battle=True; session=5; units=2; characters=2; enemies=0
+effectContainers=2; effectElapsed=0.0124762; points=2; roster=CH0221,CH0209
+unit=CH0221; hp=5201; position=(0.00, 0.00, -3.00)
+unit=CH0209; hp=3136; position=(0.00, 0.00, -2.00)
+
+LIVE-BATTLE FAIL System.InvalidOperationException: No live damage observed
+  at VerifyDataPlay.ObserveBattleAsync () [0x0047f] in D:\Unity3D\Unity Programs\Azure Vanguard\AgentScripts\VerifyDataPlay.cs:135 

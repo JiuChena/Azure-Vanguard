@@ -1,0 +1,18 @@
+{
+  "stage": "official-table-promotion",
+  "result": "PASS",
+  "assertions": 5718,
+  "tables": {
+    "BreakthroughTable": 2,
+    "CharacterLevelTable": 80,
+    "CharacterSkillLevelTable": 10,
+    "CharacterSkillTable": 9,
+    "CharacterTable": 2,
+    "CH0209_BaseStatsTable": 80,
+    "CH0221_BaseStatsTable": 80,
+    "EnemyLevelTable": 80,
+    "EnemyTable": 1,
+    "EffectParameterTable": 161,
+    "EffectsTable": 18
+  }
+}

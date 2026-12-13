@@ -1,0 +1,152 @@
+[
+  {
+    "test": "VerifyAttackExitGate",
+    "success": true,
+    "result": "EXITGATE-ALL-PASS 6/6",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyBattleEntry",
+    "success": true,
+    "result": "ENTRY-ALL-PASS 14/14",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyBattleSimulation",
+    "success": true,
+    "result": "SIM-ALL-PASS 54/54",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyBattleSlice",
+    "success": true,
+    "result": "DATA-ALL-PASS 31/31\nPASS CH0221主表\r\nPASS 固定移速距离\r\nPASS 角色不再包含成长白值和攻击周期\r\nPASS 全部专属效果集中依赖\r\nPASS CH0221普攻骨架\r\nPASS CH0221爆发能量\r\nPASS 旧技能参数字段退役\r\nPASS 普攻效果参数1级\r\nPASS 普攻效果参数10级\r\nPASS 通用近战效果定义\r\nPASS 通用倍率固定值\r\nPASS 敌人等级独立表\r\nPASS 共享角色等级表不再提供成长倍率\r\nPASS 关卡索引引用波次表\r\nPASS 战斗准备装配\r\nPASS CH0221结算及静态字段\r\nPASS 角色无独立攻击周期配置\r\nPASS CH0209结算及静态字段\r\nPASS 敌人1级装配\r\nPASS 技能消耗走新骨架\r\nPASS 技能回能走新骨架\r\nPASS 技能CD走新骨架\r\nPASS 单位状态实例互相隔离\r\nPASS 同ID单位属性修改不串实例\r\nPASS 两波次顺序和归属\r\nPASS 波次时刻人数等级\r\nPASS 两波路线R0001且第二波等待清场\r\nPASS 多时点全角分隔与等级\r\nPASS 战斗数值缓存释放\r\nPASS 波次缓存释放\r\nPASS 清理后波次仍可重新按需读取\r\n",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyBreakthroughBonus",
+    "success": true,
+    "result": "白值 Atk/Hp=110/900；叠加后 Atk/Hp=118/990",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyBulletAim",
+    "success": true,
+    "result": "AIM-ALL-PASS 27/27",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyCh0209Onboarding",
+    "success": true,
+    "result": "[OK] CharacterRow CH0209（name=花子[泳装]）全字段正确\r\n[OK] 四技能 20901/20902/20903/20904 与6个角色效果依赖完整\r\n[OK] 天赋技能 20904 = 0→1，旧节点列已清空\r\n[OK] SO CH0209：unitId=CH0209，仅表现配置\r\n[OK] UnitConfig:CH0209 → Assets/Configurations/Unit/Character/CH0209.asset\r\n[OK] Cultivate:CH0209 → Assets/Prefabs/Unit/Character/Non-Combat/CH0209/CultivatePanel/CH0209.prefab\r\n[OK] Addressables CH0209 按 UnitConfig/Cultivate 标签各有唯一正确资源\r\n[OK] 养成预制体五页 Timeline 完整、Director 已接且不自动播放、无丢失脚本、HaloHelper 引用完整\r\n[完成] CH0209 接入端到端验证通过\r\n",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyCharacterProgression",
+    "success": true,
+    "result": "CHARACTER-PROGRESSION PASS 21/21",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyCharacterTables",
+    "success": true,
+    "result": "[CharacterTable] 行数=2 版本=1（920 B）\r\n[CharacterLevelTable] 行数=80 版本=1（5122 B）\r\n[CharacterSkillTable] 行数=9 版本=1（2952 B）\r\n[EffectsTable] 行数=18 版本=1（4648 B）\r\n[EffectParameterTable] 行数=161 版本=1（13217 B）\r\n[Growth/CH0221_BaseStatsTable] 行数=80 版本=1（9410 B）\r\n[BreakthroughTable] 行数=2 版本=1（1181 B）\r\n行数：chars=2 levels=80 skills=9 effects=18 breaks=2\r\n[OK] CharacterRow CH0221 全字段正确（柚鸟夏[乐队]）\r\n[OK] 技能 22101「Sonic Shot」引用存在\r\n[OK] 技能 22102「Healing Chord」引用存在\r\n[OK] 技能 22103「Resonance」引用存在\r\n[OK] 技能 22104「Harmony」引用存在\r\n[OK] 天赋技能 22104 = 0→1 技能，参数完整\r\n[OK] CH0221 突破 5 阶连续，上限递增至 80\r\n[OK] 等级 1~80 连续，基础生命递增至 4455\r\n[OK] 效果成长按effectId/key/level命名参数读取\r\n[OK] SO表现配置：unitId=CH0221，behaviorClips 17 项\r\n[完成] 角色数值表全链路验证通过\r\n",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyCombatDecision",
+    "success": true,
+    "result": "DECISION-ALL-PASS 40/40",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyDisplayAbility",
+    "success": true,
+    "result": "DISPLAY-ALL-PASS 39/39",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyEffectMigration",
+    "success": true,
+    "result": "EFFECT-MIGRATION PASS 62/62",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyFacing",
+    "success": true,
+    "result": "FACING-ALL-PASS 23/23",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyFormationTeams",
+    "success": true,
+    "result": "[VerifyFormationTeams] ①新档形状=True ②覆写有序=True ③重复拒绝=True ④超槽拒绝=True ⑤槽位交换=True ⑥非法防御=True ⑦索引=True ⑧存档往返=True ⑨队间独立=True ⑩清空查槽=True | pass=10/10",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyGrowthMigration",
+    "success": true,
+    "result": "GROWTH-MIGRATION PASS 23/23",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyPlayerDataCenter",
+    "success": true,
+    "result": "PLAYER-DATA PASS; wipe ok; all assertions passed",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyProgressionTransaction",
+    "success": true,
+    "result": "PROGRESSION-TRANSACTION PASS 13/13",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifySaveDurability",
+    "success": true,
+    "result": "PASS 5/5｜⑤journal往返=True ①加5重载可见=True ②bak存在=True ③坏档回退=12/12 ④Missing=True",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifySkillDataMigration",
+    "success": true,
+    "result": "SKILL-DATA-ALL-PASS 38/38\nPASS CH0221普攻定位\r\nPASS 普攻1级描述100%与50\r\nPASS 普攻10级描述172%与230\r\nPASS 显示等级夹取\r\nPASS 固定参数零级回退\r\nPASS 精度未全局取一位小数\r\nPASS CH0209爆发骨架\r\nPASS CH0209爆发10级34%与285%\r\nPASS 定义持续时长引用\r\nPASS 技能能量字段引用\r\nPASS 缺失参数Try明确失败\r\nPASS 缺失参数Get抛错\r\nPASS 不擅自夹取效果等级\r\nPASS CH0221/normal描述完整\r\nPASS CH0221/e描述完整\r\nPASS CH0221/burst描述完整\r\nPASS CH0221/talent描述完整\r\nPASS CH0209/normal描述完整\r\nPASS CH0209/e描述完整\r\nPASS CH0209/burst描述完整\r\nPASS CH0209/talent描述完整\r\nPASS 来源失败可见\r\nPASS 失败未发布半成品定义\r\nPASS 来源恢复可以重试\r\nPASS 精确等级优先于共享值\r\nPASS 没有精确等级才取共享值\r\nPASS 重复参数拒绝加载\r\nPASS 重复参数不发布定义\r\nPASS 修复重复后原任务不阻塞重试\r\nPASS 重复效果拒绝加载\r\nPASS 描述缺少参数加载失败\r\nPASS 技能失败未发布半成品索引\r\nPASS 技能修复可重试且按显式引用\r\nPASS 敌人直接按技能ID查询\r\nPASS 描述精确值与共享值\r\nPASS 旧params占位符拒绝\r\nPASS 未知显示格式拒绝\r\nPASS 嵌套占位符拒绝\r\n",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifySkillEnergy",
+    "success": true,
+    "result": "SKILL-ENERGY-ALL-PASS 37/37",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifySkillPresentation",
+    "success": true,
+    "result": "SKILL-PRESENTATION-ALL-PASS 11/11\nPASS CH0221/normal: 对命中目标造成172%攻击力加230固定附伤。\r\nPASS CH0221/e: 治疗自身和生命值最低的另一名队友，治疗系数15%。随机为自身附加一种增益，持续10秒：固定攻击+57、暴击率+9.5%或额外暴伤+19%。\r\nPASS CH0221/burst: 为8米内队友附加暴击率+14.5%和额外暴伤+39%，持续12秒。濒危治疗阈值50%，治疗系数11.4%。施放消耗80能量。\r\nPASS CH0221/talent: 在场时为队友提供充能效率+5%与伤害加成+10%；追奏概率30%，生命值系数5%。\r\nPASS CH0209/normal: 对命中目标造成172%攻击力加230固定附伤。\r\nPASS CH0209/e: 对命中敌人造成210%攻击力伤害，并使移速降低48%，持续2秒。\r\nPASS CH0209/burst: 恢复34%最大生命值，并对命中敌人造成285%攻击力伤害。\r\nPASS CH0209/talent: 血量低于50%时，防御提升15%。\r\n",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyStatAbility",
+    "success": true,
+    "result": "STAT-ALL-PASS 28/28",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyTargeting",
+    "success": true,
+    "result": "TARGETING-ALL-PASS 9/9",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyTrinket",
+    "success": true,
+    "result": "TRINKET PASS 52/52",
+    "diagnostics": []
+  },
+  {
+    "test": "VerifyWaveCondition",
+    "success": true,
+    "result": "firstWaveDone=True blocked=True started=True spawned=2",
+    "diagnostics": []
+  }
+]

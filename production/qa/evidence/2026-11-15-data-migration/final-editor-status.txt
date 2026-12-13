@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+editor_status	true	{"status":"ready","compiling":false,"domainReloadInProgress":false,"playMode":"stopped","lastHeartbeat":"2026-11-15T15:54:22.30774Z","projectPath":"D:\\Unity3D\\Unity Programs\\Azure Vanguard","unityVersion":"2022.3.55f1c1"}	

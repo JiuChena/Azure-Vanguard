@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+console_status	true	{"entries":[],"cursor":1120,"session":"a5408df4a12e40e19013b8f16770c6cd","returned":0,"dropped":false,"reset":false,"counts":{"error":34,"warn":223,"log":863},"groundTruth":{"sampledUtc":"2026-11-15T15:50:45.2509652Z","ageMs":110,"compilationFailed":false,"compiling":false,"consoleErrors":0,"consoleWarnings":0,"consoleLogs":0,"seeded":true}}	

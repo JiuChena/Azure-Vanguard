@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":32,"executeMs":6,"assemblyName":"PipelineRunScript_VerifyAttackExitGate_95eaae0990db4bcdb2caf19f4ae576f1","success":true,"result":"EXITGATE-ALL-PASS 6/6"}	{"file":"AgentScripts/VerifyAttackExitGate.cs","entry":"VerifyAttackExitGate.Run"}

@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":55,"executeMs":106,"assemblyName":"PipelineRunScript_VerifyBattleEntry_8e46ee38505f469ea5d4cc175784a1ad","success":true,"result":"ENTRY-ALL-PASS 14/14"}	{"file":"AgentScripts/VerifyBattleEntry.cs","entry":"VerifyBattleEntry.Run"}

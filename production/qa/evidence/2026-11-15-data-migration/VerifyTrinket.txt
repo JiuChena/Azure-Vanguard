@@ -1,0 +1,2 @@
+Command	Success	Result	Parameters
+run_script	true	{"diagnostics":[],"compileMs":92,"executeMs":89,"assemblyName":"PipelineRunScript_VerifyTrinket_24e6d26a6f724ef4a2b63c4a6e40c949","success":true,"result":"TRINKET PASS 52/52"}	{"file":"AgentScripts/VerifyTrinket.cs","entry":"VerifyTrinket.Run"}
