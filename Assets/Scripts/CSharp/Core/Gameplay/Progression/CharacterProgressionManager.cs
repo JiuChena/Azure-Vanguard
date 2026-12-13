@@ -846,72 +846,84 @@ namespace Framework.Gameplay.Progression
         private const string JournalFolder = "Journal";
         private const string JournalFileName = "ProgressionOp";
 
-        /// <summary>
-        /// 以整体事务执行一次养成操作的变更段：进入前把背包+仓库的前状态写快照日志 →
-        /// 批量域内变更（不落盘不出广播）→ 全部成功后统一落盘一次并删日志；
-        /// body 提前结束（任何拒绝/异常）则从快照整体回滚再提交——材料不丢、养成不生效。
-        /// body 内变更段必须全同步（其间不得 await）；拒绝路径直接 return 即可，无需手工回滚。
-        /// </summary>
-        /// <typeparam name="T">操作结果类型。</typeparam>
-        /// <param name="body">变更段：扣耗与落账。</param>
-        /// <param name="failedResult">拒绝时 body 返回的失败值（false / LevelUpResult.Failed 等）。</param>
-        /// <returns>body 的返回值。</returns>
+        /// <summary>同步变更背包和角色，两份数据都提交后才通知外部。</summary>
         private static T RunProgressionOp<T>(Func<T> body, T failedResult)
         {
-            //先写快照日志（写失败异常上抛，此时尚未动任何内存状态）
+            InventoryManager bag = InventoryManager.Instance;
+            CharacterWarehouseManager warehouse = CharacterWarehouseManager.Instance;
             BinaryDataManager.Instance.Save(JournalFolder, JournalFileName, new ProgressionOpJournal
             {
-                bag = InventoryManager.Instance.SnapshotData(),
-                warehouse = CharacterWarehouseManager.Instance.SnapshotData(),
+                bag = bag.SnapshotData(),
+                warehouse = warehouse.SnapshotData(),
             });
 
-            InventoryManager.Instance.BeginBatch();
-            CharacterWarehouseManager.Instance.BeginBatch();
-            bool open = true;
+            T result;
+            bool bagChanged, characterChanged;
+            bool saving = false;
+            bool committed = false;
             try
             {
-                T result = body();
-                // 明确的失败返回也必须回滚，不能把已经扣除的部分材料作为成功提交。
+                bag.BeginBatch();
+                warehouse.BeginBatch();
+                try
+                {
+                    result = body();
+                }
+                finally
+                {
+                    bagChanged = bag.FinishBatch();
+                    characterChanged = warehouse.FinishBatch();
+                }
+
                 if (EqualityComparer<T>.Default.Equals(result, failedResult)) return failedResult;
-                open = false;
-                EndOpBatches();
+                saving = true;
+                if (bagChanged) bag.SaveData();
+                if (characterChanged) warehouse.SaveData();
                 BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
-                return result;
+                committed = true;
             }
             finally
             {
-                if (open)
-                {
-                    //body 提前结束：内存状态可能已部分变更 → 从快照整体回滚，批量域闭合时一次落盘
-                    ProgressionOpJournal journal = ReadJournalSnapshot();
-                    if (journal != null)
-                    {
-                        InventoryManager.Instance.RestoreData(journal.bag);
-                        CharacterWarehouseManager.Instance.RestoreData(journal.warehouse);
-                    }
-                    else
-                    {
-                        Debug.LogError("[CharacterProgressionManager] 事务日志无法读取，回滚失败，保留当前状态（可能部分变更）");
-                    }
-                    EndOpBatches();
-                    BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
-                }
+                if (!committed) RestoreJournal(saving);
             }
+
+            // 监听器执行时两份存档均已生效，监听异常不改变操作结果。
+            if (bagChanged) PublishUpdate(EventNames.BagUpdated);
+            if (characterChanged) PublishUpdate(EventNames.CharacterDataUpdated);
+            return result;
         }
 
-        /// <summary>
-        /// 养成事务中断恢复（启动时调用一次，须在任何读档 UI 与默认发放之前）：
-        /// 存在未提交的事务日志 = 上次操作被打断，按快照整体回滚并清日志；无日志时零开销返回。
-        /// </summary>
+        private static void PublishUpdate(string eventName)
+        {
+            try { EventCenter.Instance.SetEventTrigger(eventName); }
+            catch (Exception exception) { Debug.LogException(exception); }
+        }
+
+        /// <summary>启动时恢复被中断的养成操作，须先于读档界面与默认发放。</summary>
         public static void RecoverInterruptedOp()
         {
-            ProgressionOpJournal journal = ReadJournalSnapshot();
-            if (journal == null) return;
+            if (RestoreJournal(true))
+                Debug.LogWarning("[CharacterProgressionManager] 检测到上次养成操作被中断，已回滚到操作前状态");
+        }
 
-            InventoryManager.Instance.RestoreData(journal.bag);
-            CharacterWarehouseManager.Instance.RestoreData(journal.warehouse);
+        /// <summary>重置玩家数据时一并清除待回滚的养成记录。</summary>
+        internal static void DiscardInterruptedOp() =>
             BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
-            Debug.LogWarning("[CharacterProgressionManager] 检测到上次养成操作被中断，已回滚到操作前状态");
+
+        // 操作被拒绝时只需还原内存。写盘已开始或上次进程中断时，两份存档都要还原。
+        private static bool RestoreJournal(bool restoreFiles)
+        {
+            ProgressionOpJournal journal = ReadJournalSnapshot();
+            if (journal == null) return false;
+            InventoryManager.Instance.RestoreSnapshot(journal.bag);
+            CharacterWarehouseManager.Instance.RestoreSnapshot(journal.warehouse);
+            if (restoreFiles)
+            {
+                InventoryManager.Instance.SaveData();
+                CharacterWarehouseManager.Instance.SaveData();
+            }
+            BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
+            return true;
         }
 
         /// <summary>读取事务日志快照；文件缺失返回 null，损坏/版本不符/字段缺失报错并返回 null（调用方不得据此回滚）。</summary>
@@ -926,13 +938,6 @@ namespace Framework.Gameplay.Progression
                 return null;
             }
             return journal;
-        }
-
-        /// <summary>闭合背包与仓库两个批量域（有脏数据时各自落盘+广播一次）。</summary>
-        private static void EndOpBatches()
-        {
-            InventoryManager.Instance.EndBatch();
-            CharacterWarehouseManager.Instance.EndBatch();
         }
 
         #endregion

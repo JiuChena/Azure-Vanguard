@@ -22,6 +22,8 @@ using UnityEngine.UI;
 /// </summary>
 public class CultivatePanel : PanelBase
 {
+    private bool closing;
+    private int statsVersion;
     [Header("View 分区")]
     //面板视图分区：角色列表/页签/页面/属性页引用
     [SerializeField] private CultivatePanelView view;
@@ -92,7 +94,7 @@ public class CultivatePanel : PanelBase
     [SerializeField] private string[] statBookItemIds = { "Exp_Character_0", "Exp_Character_1", "Exp_Character_2", "Exp_Character_3" };
     [SerializeField] private string[] weaponBookItemIds = { "Exp_Weapon_0", "Exp_Weapon_1", "Exp_Weapon_2", "Exp_Weapon_3" };
 
-    //两页书格运行时缓存（EnsureBookCells 按 bookContent 动态生成，固定 4 格不入池）
+    //两页书格运行时绑定，数量由各页配置决定。
     private CostItemView[] statBookCells;
     private CostItemView[] weaponBookCells;
 
@@ -204,14 +206,42 @@ public class CultivatePanel : PanelBase
         InitAsync();
     }
 
-    /// <summary>
-    /// 面板销毁时撤销事件监听，防止向已销毁的组件写入。
-    /// 池化单元格留在 ObjectsPool 根节点，面板销毁不影响，下次打开直接复用。
-    /// </summary>
+    public override void HidePanel()
+    {
+        closing = true;
+        ReturnPanelItems();
+        base.HidePanel();
+    }
+
+    private void ReturnPanelItems()
+    {
+        if (view == null) return;
+        ReturnBarCells();
+        ReturnBagCells();
+        if (trinketBag != null)
+        {
+            PutTrinketFilterRows(trinketBag.categoryOptionContent);
+            PutTrinketFilterRows(trinketBag.ensembleOptionContent);
+        }
+
+        foreach (CostItemView item in GetComponentsInChildren<CostItemView>(true))
+            ReturnCostItem(item);
+        foreach (CHTagView tag in GetComponentsInChildren<CHTagView>(true))
+        {
+            tag.ClearSprites();
+            ObjectsPool.Existing?.Put(CHTagView.PoolName, tag.gameObject, worldPositionStays: false);
+        }
+        statBookCells = null;
+        weaponBookCells = null;
+    }
+
+    /// <summary>面板销毁时回收条目、释放模型并撤销事件监听。</summary>
     protected override void OnDestroy()
     {
-        //模型展示兜底回收：实例销毁 + 租约归还 + 缓存残留扫漏
-        ReleaseModelAndSweep();
+        if (!closing) ReturnPanelItems();
+        // 仅释放本实例的租约，重开的面板可能已在使用同一资源。
+        closing = true;
+        ReleaseModel();
         EventCenter.Instance.Unregister(EventNames.CharacterAcquired, OnCharacterAcquired);
         EventCenter.Instance.Unregister(EventNames.CharacterDataUpdated, OnCharacterDataUpdated);
         EventCenter.Instance.Unregister(EventNames.TrinketUpdated, OnTrinketUpdated);
@@ -307,7 +337,8 @@ public class CultivatePanel : PanelBase
             //显示名取表行 Name（表驱动：名字随表走，面板不再加载 UnitConfig；行缺失时上面已报错）
             model.UnitName = model.Row != null && !string.IsNullOrEmpty(model.Row.Name) ? model.Row.Name : null;
 
-            model.Stats = await CharacterProgressionManager.Instance.CalculateStatsAsync(unitId);
+            await RefreshStatNumbersAsync(unitId);
+            if (this == null || closing || model.UnitId != unitId) return;
 
             UpdateStatPage();
             UpdateBarSelection();
@@ -332,20 +363,14 @@ public class CultivatePanel : PanelBase
     /// </summary>
     private void RefreshBar()
     {
-        if (view == null || view.characterBar == null
+        if (closing || view == null || view.characterBar == null
             || view.characterBar.content == null || itemPrefab == null) return;
 
-        //旧单元格全部入池（ObjectsPool 挂池根并禁用）
-        for (int i = view.characterBar.content.childCount - 1; i >= 0; i--)
-        {
-            Transform child = view.characterBar.content.GetChild(i);
-            if (child.GetComponent<CultivateCharacterItem>() != null)
-                ObjectsPool.Instance.Put(child.gameObject);
-        }
+        ReturnBarCells();
 
         foreach (CharacterEntry entry in CharacterWarehouseManager.Instance.Snapshot())
         {
-            GameObject go = ObjectsPool.Instance.Get(itemPrefab, view.characterBar.content);
+            GameObject go = ObjectsPool.Instance.Get(CultivateCharacterItem.PoolName, itemPrefab, PanelName, view.characterBar.content, worldPositionStays: false);
             CultivateCharacterItem cell = go != null ? go.GetComponent<CultivateCharacterItem>() : null;
             if (cell == null) continue;
 
@@ -362,14 +387,14 @@ public class CultivatePanel : PanelBase
             cell.unitId = unitId;
             if (cell.toggle != null)
             {
-                //池化复用：清掉上一任数据的监听再重绑；选中即切换角色，取消选中强制弹回（单选语义）
-                cell.toggle.onValueChanged.RemoveAllListeners();
-                cell.toggle.onValueChanged.AddListener(on =>
+                //选中即切换角色，取消选中强制弹回。
+                cell.selectAction = on =>
                 {
                     if (cell.markList != null) cell.markList.ToggleSet(on);
                     if (on) _ = SelectCharacterAsync(unitId);
                     else cell.toggle.SetIsOnWithoutNotify(true);
-                });
+                };
+                cell.toggle.onValueChanged.AddListener(cell.selectAction);
             }
 
             //头像：单图按需（CHAvatar_Small_<unitId>）；未命中保留默认图
@@ -379,11 +404,28 @@ public class CultivatePanel : PanelBase
         }
     }
 
+    private void ReturnBarCells()
+    {
+        if (view == null || view.characterBar == null || view.characterBar.content == null) return;
+        RectTransform content = view.characterBar.content;
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            Transform child = content.GetChild(i);
+            if (!child.TryGetComponent(out CultivateCharacterItem cell)) continue;
+            if (cell.toggle != null && cell.selectAction != null)
+                cell.toggle.onValueChanged.RemoveListener(cell.selectAction);
+            cell.selectAction = null;
+            cell.unitId = null;
+            if (cell.icon != null) cell.icon.sprite = null;
+            ObjectsPool.Existing?.Put(CultivateCharacterItem.PoolName, child.gameObject, worldPositionStays: false);
+        }
+    }
+
     /// <summary>异步填充左列单元格头像；回包时单元格已改绑其他角色（池化复用）则丢弃结果。</summary>
     private async Task FillBarAvatarAsync(CultivateCharacterItem cell, string unitId)
     {
         Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, ResourceScope);
-        if (avatar == null || cell == null || cell.unitId != unitId) return;
+        if (this == null || closing || avatar == null || cell == null || cell.unitId != unitId) return;
         if (cell.icon != null) cell.icon.sprite = avatar;
     }
 
@@ -447,7 +489,7 @@ public class CultivatePanel : PanelBase
     /// <param name="unitId">角色 ID（模型 Addressable 地址，如 CH0221）。</param>
     private async Task ShowModelAsync(string unitId)
     {
-        if (loadedModelId == unitId) return;
+        if (closing || loadedModelId == unitId) return;
 
         int token = ++modelLoadToken;
         ReleaseModel();
@@ -456,17 +498,22 @@ public class CultivatePanel : PanelBase
         ResourceLease<GameObject> lease;
         try
         {
-            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels);
+            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, ResourceScope);
+        }
+        catch (OperationCanceledException) when (closing || this == null)
+        {
+            return;
         }
         catch (Exception e)
         {
+            if (closing || token != modelLoadToken) return;
             loadedModelId = null; //失败清占位，下次刷新可重试
             Debug.LogError($"[CultivatePanel] 角色模型加载失败：{unitId}（未登记 Addressable 或缺 UI/Non-Combat 标签）：{e.Message}");
             return;
         }
 
         //令牌失效：等待期间已切角/关板，新租约立即归还避免悬挂引用（占位已归新链，不清）
-        if (token != modelLoadToken)
+        if (closing || token != modelLoadToken)
         {
             lease.Dispose();
             return;
@@ -507,20 +554,6 @@ public class CultivatePanel : PanelBase
         modelLease?.Dispose();
         modelLease = null;
         loadedModelId = null;
-    }
-
-    /// <summary>
-    /// 卸载并扫漏：面板是模型资源唯一持有者，归还后缓存不应再有该资源；
-    /// 仍有残留说明存在漏释放，记 Error 当场暴露。
-    /// </summary>
-    private void ReleaseModelAndSweep()
-    {
-        //先记下扫漏凭据：模型按标签加载、条目按 InternalId 入账，扫漏必须用租约的精确 ResourceKey（与加载键同模式）
-        string releasedKey = modelLease?.ResourceKey;
-        ReleaseModel();
-        if (string.IsNullOrEmpty(releasedKey)) return;
-        if (AddressableManager.Instance.TryGetDebugInfoByResourceKey(releasedKey, out ResourceDebugInfo info))
-            Debug.LogError($"[CultivatePanel] 扫漏：模型资源未释放干净 {releasedKey}，剩余引用 {info.ReferenceCount}");
     }
 
     #endregion
@@ -794,10 +827,18 @@ public class CultivatePanel : PanelBase
 
     #region 装备页
 
-    /// <summary>装备数据变化（发放/穿脱）→ 装备页回流刷新。</summary>
-    private void OnTrinketUpdated()
+    /// <summary>换装后同步装备页和属性数字，保留当前模型、选中态和喂养暂存。</summary>
+    private async void OnTrinketUpdated()
     {
-        if (model.HasData) _ = RefreshTrinketPageAsync();
+        if (closing || !model.HasData) return;
+        try
+        {
+            await Task.WhenAll(RefreshTrinketPageAsync(), RefreshStatNumbersAsync(model.UnitId));
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+        }
     }
 
     /// <summary>
@@ -807,7 +848,7 @@ public class CultivatePanel : PanelBase
     /// </summary>
     private async Task RefreshTrinketPageAsync()
     {
-        if (view == null || view.trinketPage == null || !model.HasData) return;
+        if (closing || view == null || view.trinketPage == null || !model.HasData) return;
         CultivateTrinketPageView page = view.trinketPage;
         string unitId = model.UnitId;
 
@@ -818,7 +859,7 @@ public class CultivatePanel : PanelBase
         List<TrinketInstance> worn = TrinketManager.Instance.GetWornBy(unitId);
 
         //等待期间已切角则丢弃，防止串写
-        if (model.UnitId != unitId || !model.HasData) return;
+        if (this == null || closing || model.UnitId != unitId || !model.HasData) return;
 
         //先统一捕获词条/套装名模板：必须在任何落显（含空槽 "-" 覆写）之前，否则预制体模板串会丢失
         CaptureTrinketStatTemplates(page);
@@ -1125,7 +1166,7 @@ public class CultivatePanel : PanelBase
             : Array.Empty<ItemCost>();
 
         //等待期间已切角/切格则丢弃（回流重刷兜底）
-        if (!model.HasData || model.UnitId != unitId || abilityDetailIndex != slotIndex) return;
+        if (this == null || closing || !model.HasData || model.UnitId != unitId || abilityDetailIndex != slotIndex) return;
 
         //旧条目入池（ObjectsPool 挂池根并禁用）
         if (content != null)
@@ -1133,7 +1174,7 @@ public class CultivatePanel : PanelBase
             for (int i = content.childCount - 1; i >= 0; i--)
             {
                 GameObject child = content.GetChild(i).gameObject;
-                if (child.GetComponent<CostItemView>() != null) ObjectsPool.Instance.Put(child);
+                if (child.TryGetComponent(out CostItemView item)) ReturnCostItem(item);
             }
         }
 
@@ -1143,7 +1184,7 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            GameObject go = ObjectsPool.Instance.Get(costItemPrefab, content);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
             if (go == null) continue;
             go.transform.localScale = Vector3.one;
             go.transform.localPosition = Vector3.zero;
@@ -1372,21 +1413,26 @@ public class CultivatePanel : PanelBase
         }
     }
 
-    /// <summary>把内容区里的旧筛选项全部入池（含用户模板实例，须已挂 TrinketFilterItemView）。</summary>
+    /// <summary>解绑并归还旧筛选项。</summary>
     private static void PutTrinketFilterRows(RectTransform content)
     {
         if (content == null) return;
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             Transform child = content.GetChild(i);
-            if (child.GetComponent<TrinketFilterItemView>() != null) ObjectsPool.Instance.Put(child.gameObject);
+            if (!child.TryGetComponent(out TrinketFilterItemView item)) continue;
+            if (item.toggle != null && item.filterAction != null)
+                item.toggle.onValueChanged.RemoveListener(item.filterAction);
+            item.filterAction = null;
+            ObjectsPool.Existing?.Put(TrinketFilterItemView.PoolName, child.gameObject, worldPositionStays: false);
         }
     }
 
     /// <summary>出池一行筛选项并绑定文案与开关行为；开关变化即更新过滤集合并重建背包列表。</summary>
     private void SpawnTrinketFilterRow(RectTransform content, string key, bool isEnsemble, string label)
     {
-        GameObject go = ObjectsPool.Instance.Get(filterItemPrefab, content);
+        if (closing || content == null) return;
+        GameObject go = ObjectsPool.Instance.Get(TrinketFilterItemView.PoolName, filterItemPrefab, PanelName, content, worldPositionStays: false);
         TrinketFilterItemView item = go != null ? go.GetComponent<TrinketFilterItemView>() : null;
         if (item == null) return;
 
@@ -1402,15 +1448,15 @@ public class CultivatePanel : PanelBase
         {
             HashSet<string> set = isEnsemble ? trinketEnsembleFilter : trinketCategoryFilter;
             item.toggle.SetIsOnWithoutNotify(set.Contains(key));
-            item.toggle.onValueChanged.RemoveAllListeners();
-            item.toggle.onValueChanged.AddListener(on =>
+            item.filterAction = on =>
             {
                 //池化复用：回包以行上当前 key 为准，闭包不可靠
                 HashSet<string> target = item.isEnsemble ? trinketEnsembleFilter : trinketCategoryFilter;
                 if (on) target.Add(item.filterKey);
                 else target.Remove(item.filterKey);
                 RebuildTrinketBagCells();
-            });
+            };
+            item.toggle.onValueChanged.AddListener(item.filterAction);
         }
     }
 
@@ -1420,14 +1466,9 @@ public class CultivatePanel : PanelBase
     /// </summary>
     private void RebuildTrinketBagCells()
     {
-        if (trinketBag == null || trinketBag.content == null || trinketTable == null) return;
+        if (closing || trinketBag == null || trinketBag.content == null || trinketTable == null) return;
 
-        //旧行入池（含用户模板实例）
-        for (int i = trinketBag.content.childCount - 1; i >= 0; i--)
-        {
-            Transform child = trinketBag.content.GetChild(i);
-            if (child.GetComponent<TrinketBagItemView>() != null) ObjectsPool.Instance.Put(child.gameObject);
-        }
+        ReturnBagCells();
 
         //聚合：itemId → 件数（保表序：首件出现顺序）
         var order = new List<string>();
@@ -1453,7 +1494,7 @@ public class CultivatePanel : PanelBase
             if (trinketEnsembleFilter.Count > 0
                 && (string.IsNullOrEmpty(row.EnsembleId) || !trinketEnsembleFilter.Contains(row.EnsembleId))) continue;
 
-            GameObject go = ObjectsPool.Instance.Get(bagItemPrefab, trinketBag.content);
+            GameObject go = ObjectsPool.Instance.Get(TrinketBagItemView.PoolName, bagItemPrefab, PanelName, trinketBag.content, worldPositionStays: false);
             TrinketBagItemView cell = go != null ? go.GetComponent<TrinketBagItemView>() : null;
             if (cell == null) continue;
 
@@ -1466,8 +1507,8 @@ public class CultivatePanel : PanelBase
             //整行点击 → 给打开背包的槽位换装（音效由同行持久化接线承担）
             if (cell.clickButton != null)
             {
-                cell.clickButton.onClick.RemoveAllListeners();
-                cell.clickButton.onClick.AddListener(() => SwapTrinketAtSlot(cell.boundItemId));
+                cell.equipAction = () => SwapTrinketAtSlot(cell.boundItemId);
+                cell.clickButton.onClick.AddListener(cell.equipAction);
             }
 
             //悬停 → 详情卡（指针事件从 ClickCatcher 冒泡到本格根；覆写赋值，池化复用免解绑）
@@ -1481,12 +1522,32 @@ public class CultivatePanel : PanelBase
         }
     }
 
+    private void ReturnBagCells()
+    {
+        if (trinketBag == null || trinketBag.content == null) return;
+        RectTransform content = trinketBag.content;
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            Transform child = content.GetChild(i);
+            if (!child.TryGetComponent(out TrinketBagItemView cell)) continue;
+            if (cell.clickButton != null && cell.equipAction != null)
+                cell.clickButton.onClick.RemoveListener(cell.equipAction);
+            cell.equipAction = null;
+            cell.boundItemId = null;
+            cell.hoverEntered = null;
+            cell.hoverMoved = null;
+            cell.hoverExited = null;
+            if (cell.iconImg != null) cell.iconImg.sprite = null;
+            ObjectsPool.Existing?.Put(TrinketBagItemView.PoolName, child.gameObject, worldPositionStays: false);
+        }
+    }
+
     /// <summary>异步填充背包条目图标（TrinketRow.icon 单图按需）；回包时格子已改绑其他 id 则丢弃。</summary>
     private async Task FillTrinketBagIconAsync(TrinketBagItemView cell, string itemId, string iconAddress)
     {
         if (string.IsNullOrEmpty(iconAddress)) return;
         Sprite sprite = await IconLibrary.GetAsync(iconAddress, ResourceScope);
-        if (sprite == null || cell == null || cell.boundItemId != itemId) return;
+        if (this == null || closing || sprite == null || cell == null || cell.boundItemId != itemId) return;
         cell.iconImg.sprite = sprite;
     }
 
@@ -1580,31 +1641,10 @@ public class CultivatePanel : PanelBase
         if (trinketBag != null && trinketBag.msgGo != null) trinketBag.msgGo.SetActive(false);
     }
 
-    /// <summary>
-    /// 背包条目点击 = 给打开背包的槽位换装（trinketSwapSlotIndex）：新件穿上、该槽旧件脱下回背包，
-    /// 永不触发"满/已穿"拒绝——无空位由换下动作腾出；同 id 全在身上时点击不动作（背包行计数含在穿件）。
-    /// 新件列表序排在末尾（实例无持久槽位，三自由格属性等价，格序以界面为准）。
-    /// </summary>
+    /// <summary>面板只提交目标角色、槽位与款式，实例选择和穿脱由装备管理器完成。</summary>
     private void SwapTrinketAtSlot(string itemId)
     {
-        if (string.IsNullOrEmpty(itemId) || model == null) return;
-        IReadOnlyList<TrinketInstance> worn = TrinketManager.Instance.GetWornBy(model.UnitId);
-        int slotIndex = Mathf.Clamp(trinketSwapSlotIndex, 0, 2);
-        //同 id 无未穿实例 = 该款全部在穿（背包行计数含在穿件），点击不动作
-        IReadOnlyList<TrinketInstance> snapshot = TrinketManager.Instance.Snapshot();
-        TrinketInstance target = null;
-        for (int i = 0; i < snapshot.Count; i++)
-        {
-            if (snapshot[i].itemId == itemId && string.IsNullOrEmpty(snapshot[i].wearerId))
-            {
-                target = snapshot[i];
-                break;
-            }
-        }
-        if (target == null) return;
-        //换下该槽旧件（腾位）再穿新件——顺序保证 Equip 不撞"已满/已穿"拒绝
-        if (slotIndex < worn.Count) TrinketManager.Instance.Unequip(worn[slotIndex].instanceId);
-        TrinketManager.Instance.Equip(target.instanceId, model.UnitId);
+        if (model != null) TrinketManager.Instance.SwapTrinketAtSlot(model.UnitId, trinketSwapSlotIndex, itemId);
     }
 
     #endregion
@@ -1620,12 +1660,11 @@ public class CultivatePanel : PanelBase
     }
 
     /// <summary>
-    /// 书格动态生成（属性/武器页各一组，固定数格不入池）：缓存缺失或格数与 ids 不符时按 ids 数量
-    /// 从 costItemPrefab Instantiate 进 bookContent（GridLayout 自动排列），生成即绑 Icon/Reduce 点击。
-    /// 容器或预制体引用未接时返回 null（喂养区静默跳过）；重建仅发生在首次访问/书数变化，此时内容区只会有书格。
+    /// 按两页各自的材料配置从公共池领取书格，交给原有布局排列。
     /// </summary>
     private CostItemView[] EnsureBookCells(bool isStatPage)
     {
+        if (closing || view == null) return null;
         RectTransform content = isStatPage
             ? (view.statPage != null ? view.statPage.bookContent : null)
             : (view.weaponPage != null ? view.weaponPage.bookContent : null);
@@ -1634,20 +1673,30 @@ public class CultivatePanel : PanelBase
         if (content == null || costItemPrefab == null) return null;
         if (cached != null && cached.Length == ids.Length) return cached;
 
-        for (int i = content.childCount - 1; i >= 0; i--)
-            Destroy(content.GetChild(i).gameObject);
+        if (cached != null)
+        {
+            foreach (CostItemView cell in cached)
+                if (cell != null) ReturnCostItem(cell);
+        }
         CostItemView[] cells = new CostItemView[ids.Length];
         for (int i = 0; i < ids.Length; i++)
         {
-            CostItemView cell = Instantiate(costItemPrefab, content).GetComponent<CostItemView>();
+            GameObject item = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            item.transform.SetAsLastSibling();
+            CostItemView cell = item.GetComponent<CostItemView>();
             cells[i] = cell;
             if (cell == null) continue;
             int index = i;
-            if (cell.iconButton != null) cell.iconButton.onClick.AddListener(() => OnBookIconClicked(isStatPage, index));
-            if (cell.reduceButton != null) cell.reduceButton.onClick.AddListener(() => OnBookReduceClicked(isStatPage, index));
+            cell.BindBookActions(() => OnBookIconClicked(isStatPage, index), () => OnBookReduceClicked(isStatPage, index));
         }
         if (isStatPage) statBookCells = cells; else weaponBookCells = cells;
         return cells;
+    }
+
+    private static void ReturnCostItem(CostItemView item)
+    {
+        item.ResetBinding();
+        ObjectsPool.Existing?.Put(CostItemView.PoolName, item.gameObject, worldPositionStays: false);
     }
 
     /// <summary>
@@ -1683,7 +1732,7 @@ public class CultivatePanel : PanelBase
         //突破列表与升级/突破互斥显隐共用一次消耗查询（回包已切角则丢弃）
         string unitId = model.UnitId;
         ItemCost[] breakthroughCosts = await CharacterProgressionManager.Instance.GetNextBreakthroughCostsAsync(unitId);
-        if (!model.HasData || model.UnitId != unitId) return;
+        if (this == null || closing || !model.HasData || model.UnitId != unitId) return;
         UpdateSectionVisibility(isStatPage, breakthroughCosts);
         RefreshBreakthroughList(isStatPage, breakthroughCosts);
     }
@@ -1886,14 +1935,14 @@ public class CultivatePanel : PanelBase
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             GameObject child = content.GetChild(i).gameObject;
-            if (child.GetComponent<CostItemView>() != null) ObjectsPool.Instance.Put(child);
+            if (child.TryGetComponent(out CostItemView item)) ReturnCostItem(item);
         }
 
         if (costItemPrefab == null || costs == null || costs.Length == 0 || itemTable == null) return;
 
         foreach (ItemCost cost in costs)
         {
-            GameObject go = ObjectsPool.Instance.Get(costItemPrefab, content);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
             if (go == null) continue;
 
             //挂载后归一变换：与左列单元格同口径（池的 Instantiate 在无父状态克隆会放大尺度）
@@ -1950,13 +1999,13 @@ public class CultivatePanel : PanelBase
         {
             GameObject child = content.GetChild(i).gameObject;
             if (IsBookCell(cells, child)) continue;
-            if (child.GetComponent<CostItemView>() != null) ObjectsPool.Instance.Put(child);
+            if (child.TryGetComponent(out CostItemView item)) ReturnCostItem(item);
         }
         if (costItemPrefab == null || costs.Length == 0) return;
 
         foreach (ItemCost cost in costs)
         {
-            GameObject go = ObjectsPool.Instance.Get(costItemPrefab, content);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
             if (go == null) continue;
             go.transform.localScale = Vector3.one;
             go.transform.localPosition = Vector3.zero;
@@ -2112,7 +2161,7 @@ public class CultivatePanel : PanelBase
         // 无图标配置或未登记 Addressables：保留默认图，下次重试
         if (!itemTable.TryGet(itemId, out ItemRow row) || string.IsNullOrEmpty(row.Icon)) return;
         Sprite sprite = await IconLibrary.GetAsync(row.Icon, ResourceScope);
-        if (sprite == null) return;
+        if (this == null || closing || sprite == null) return;
         costIconCache[itemId] = sprite;
 
         if (item == null || item.itemId != itemId || item.iconImg == null) return;
@@ -2148,7 +2197,7 @@ public class CultivatePanel : PanelBase
     }
 
     /// <summary>
-    /// 刷新属性页：名字/职业/等级/经验进度条/星级（=稀有度显隐）/七格属性面板。
+    /// 刷新属性页的名字、职业、等级、经验进度条与星级。
     /// </summary>
     private void UpdateStatPage()
     {
@@ -2196,11 +2245,21 @@ public class CultivatePanel : PanelBase
                 if (page.stars[i] != null) page.stars[i].gameObject.SetActive(i < model.Row.Rarity);
             }
         }
+    }
 
-        //属性面板：与预制体七格顺序对齐（生命/攻击/防御/充能/暴击率/暴击伤害/伤害加成）
+    /// <summary>选角与换装共用属性结算，只接受当前角色最后一次请求的结果。</summary>
+    private async Task RefreshStatNumbersAsync(string unitId)
+    {
+        int version = ++statsVersion;
+        CharacterStats s = await CharacterProgressionManager.Instance.CalculateStatsAsync(unitId);
+        if (this == null || closing || version != statsVersion || model.UnitId != unitId) return;
+        model.Stats = s;
+        if (view == null || view.statPage == null || !model.HasData) return;
+        CultivateStatPageView page = view.statPage;
+
+        // 与预制体七格顺序对齐（生命/攻击/防御/充能/暴击率/暴击伤害/伤害加成）。
         if (page.statNumbers != null && page.statNumbers.Length >= 7)
         {
-            CharacterStats s = model.Stats;
             SetStatText(page.statNumbers[0], s.MaxHp.ToString());
             SetStatText(page.statNumbers[1], s.Atk.ToString());
             SetStatText(page.statNumbers[2], s.Def.ToString());
@@ -2225,17 +2284,23 @@ public class CultivatePanel : PanelBase
     /// </summary>
     private async Task RefreshTagsAsync(RectTransform content, CharacterTagDecl[] tags, string unitId)
     {
-        if (content == null) return;
-        for (int i = content.childCount - 1; i >= 0; i--) ObjectsPool.Instance.Put(content.GetChild(i).gameObject);
+        if (closing || content == null) return;
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            Transform child = content.GetChild(i);
+            if (!child.TryGetComponent(out CHTagView cell)) continue;
+            cell.ClearSprites();
+            ObjectsPool.Existing?.Put(CHTagView.PoolName, child.gameObject, worldPositionStays: false);
+        }
         if (chTagPrefab == null || tags == null || tags.Length == 0) return;
 
         SpriteAtlas atlas = await EnsureTagAtlasAsync();
-        if (!model.HasData || model.Row.Id != unitId) return;
+        if (this == null || closing || !model.HasData || model.Row.Id != unitId) return;
         if (atlas == null) return; //图集载入失败（已记日志），格子已清空即本帧表现
 
         foreach (CharacterTagDecl tag in tags)
         {
-            GameObject go = ObjectsPool.Instance.Get(chTagPrefab, content);
+            GameObject go = ObjectsPool.Instance.Get(CHTagView.PoolName, chTagPrefab, PanelName, content, worldPositionStays: false);
             if (go == null) continue;
             //挂载后归一变换：与消耗格同口径（池的 Instantiate 在无父状态克隆会放大尺度）
             go.transform.localScale = Vector3.one;
@@ -2243,19 +2308,8 @@ public class CultivatePanel : PanelBase
             CHTagView cell = go.GetComponent<CHTagView>();
             if (cell == null) continue; // 预制体漏挂视图时跳过
 
-            if (cell.tagImage != null)
-            {
-                Sprite tagSprite = atlas.GetSprite($"Tag_{tag.Name}");
-                cell.tagImage.sprite = tagSprite;
-                cell.tagImage.enabled = tagSprite != null;
-            }
-
-            if (cell.emojiImage != null)
-            {
-                Sprite emoji = tag.Extras != null && tag.Extras.Length > 0 ? atlas.GetSprite(tag.Extras[0]) : null;
-                cell.emojiImage.sprite = emoji;
-                cell.emojiImage.enabled = emoji != null;
-            }
+            string emoji = tag.Extras != null && tag.Extras.Length > 0 ? tag.Extras[0] : null;
+            cell.BindSprites(atlas, $"Tag_{tag.Name}", emoji);
         }
     }
 
@@ -2336,32 +2390,11 @@ public class CultivatePanel : PanelBase
     /// <summary>标签图集面板级加载（租约登记进 ResourceScope 随面板释放，任务去重）：失败返回 null 并清任务，下次刷新重试。</summary>
     private async Task<SpriteAtlas> EnsureTagAtlasAsync()
     {
-        if (tagAtlasTask == null) tagAtlasTask = LoadTagAtlasAsync();
+        if (closing || ResourceScope == null || ResourceScope.IsDisposed) return null;
+        tagAtlasTask ??= ResourceScope.TryLoadAssetAsync<SpriteAtlas>(tagAtlasAddress);
         SpriteAtlas atlas = await tagAtlasTask;
         if (atlas == null) tagAtlasTask = null;
         return atlas;
-    }
-
-    private async Task<SpriteAtlas> LoadTagAtlasAsync()
-    {
-        try
-        {
-            if (ResourceScope == null || ResourceScope.IsDisposed) return null;
-            ResourceLease<SpriteAtlas> lease = await AddressableManager.Instance
-                .AcquireAssetAsync<SpriteAtlas>(tagAtlasAddress, ResourceScope);
-            //等待加载期间面板已销毁（作用域已释放）：租约未登记进作用域，手动归还防计数悬挂
-            if (ResourceScope.IsDisposed)
-            {
-                lease?.Dispose();
-                return null;
-            }
-            return lease?.Asset;
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[CultivatePanel] 标签图集加载失败：{tagAtlasAddress}（{e.Message}）");
-            return null;
-        }
     }
 
     /// <summary>暴击数值格式化：0~1 小数 → 整数百分比。</summary>

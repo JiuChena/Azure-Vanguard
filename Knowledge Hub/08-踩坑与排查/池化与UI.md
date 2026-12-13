@@ -6,7 +6,7 @@ updated: 2026-10-14
 
 # 池化与 UI 踩坑
 
-> 池化四铁律见 [[03-框架/对象池-ObjectsPool]]，面板 MVC 惯例见 [[04-模块/UI-面板总览]]、[[06-模板/模板-UI-MVC三件套]]。本篇只记事故。
+> 当前接入方式见 [[03-框架/对象池-ObjectsPool]] 和 [[06-模板/模板-UI-MVC三件套]]。本篇记录历史事故。
 
 ## 108 倍放大（ObjectsPool 取出路径）
 
@@ -14,13 +14,13 @@ updated: 2026-10-14
 
 **根因**：`ObjectsPool.Get` 池空时 `Instantiate(模板)` 在**无父状态**克隆——Unity 把源对象的**局部**变换值落成实例的**世界**变换；随后 `SetParent(parent, true)` 保世界尺度挂回，局部尺度 = 模板局部 / 挂点链 lossyScale。养成面板挂点链 lossyScale ≈ 1/108，新实例正好放大 108 倍。池里有旧实例的复用路径无此问题（世界尺度往返抵消），**只有"池空首取"的新实例中招**。
 
-**修复（用户拍板）**：业务取用点在 `ObjectsPool.Get` 之后 `transform.localScale = Vector3.one`（+位置归零）。GridLayout 不管理 scale，位置自校正，尺度必须显式归一。治本方案（框架 `SetParent(parent, false)`）影响 VFX 等全部消费方，动框架另议（挂账 [[05-玩法设计/设计挂账]]）。
+**当前用法**：动态 UI 列表在 `ObjectsPool.Get` 和 `Put` 中显式传 `worldPositionStays: false`，尺度由预制体和布局决定。旧实现曾通过出池后归一缩放修正问题。
 
 ## 幽灵态（"排序切换旧 Item 未清"根因）
 
 旧 `CharacterListPanel.RefreshList` 用 `Destroy` 清旧 Item——Destroy 是**帧末延迟**，同帧再 `Get` 新 Item 出现**新旧并存的幽灵态**。修复：旧 Item 全部 `ObjectsPool.Put`（**立即移出内容区**）→ 按新排序 `Get` 重新 FillCell。
 
-同时：点击监听 `RemoveAllListeners` 后重绑（池化单元格复用，旧闭包 unitId 必须清）——回池立即移出 + 重绑清闭包，正是四铁律的前两条。
+回池时解除本次绑定的业务回调。使用 `RemoveListener`，保留 `ButtonExpand`、`ToggleExpand` 等控件自身的监听。
 
 ## 串图竞态（异步图标落在复用单元格上）
 
@@ -56,6 +56,6 @@ updated: 2026-10-14
 
 ## 关联
 
-- [[03-框架/对象池-ObjectsPool]] — 四铁律原文
+- [[03-框架/对象池-ObjectsPool]] — 对象池当前调用方式
 - [[04-模块/UI-面板总览]] / [[04-模块/面板-CultivatePanel]] — 事故面板现状
 - [[08-踩坑与排查/UnityCLI工作流]] — 排查时的 CLI 手段

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Framework.Gameplay.Abilities.Stat;
 using Framework.Gameplay.Unit;
@@ -69,6 +70,21 @@ namespace Framework.Gameplay.Battle
             int gained = Mathf.RoundToInt(amount * energyRecharge);
             if (gained <= 0) return;
             unit.Energy = Mathf.Min(unit.MaxEnergy, unit.Energy + gained);
+        }
+
+        /// <summary>按敌人表给仍在场的击杀者增加能量。</summary>
+        /// <param name="enemy">刚被击杀的敌人。</param>
+        internal void RewardEnemyKill(BattleUnitState enemy)
+        {
+            BattleUnitState killer = enemy.LastDamageSource;
+            if (killer == null || killer.Hp <= 0 || !BattleDataModule.TryGetEnemyEnergyOnKill(enemy.UnitId, out int gain)) return;
+            IReadOnlyList<BattleUnitState> units = service.Units;
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (!ReferenceEquals(units[i], killer)) continue;
+                AddEnergy(killer, gain);
+                return;
+            }
         }
 
         /// <summary>抽取能量，允许部分扣除；技能施放必须使用 TryStartSkillCast 的足额校验。</summary>

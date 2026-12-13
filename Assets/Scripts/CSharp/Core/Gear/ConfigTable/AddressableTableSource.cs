@@ -13,7 +13,7 @@ namespace Core.Gear
         private const string AddressPrefix = "ConfigTables/";
 
         /// <summary>
-        /// 按表名从 Addressables 加载表二进制。Lease 挂 Persistent 作用域，表随进程常驻。
+        /// 按表名读取二进制副本后归还租约。解码后的表是否缓存由 DataTableManager 决定。
         /// </summary>
         /// <param name="tableName">表名（不含扩展名）。</param>
         /// <returns>表二进制内容；加载失败时返回 null 并由上层报错。</returns>

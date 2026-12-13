@@ -7,8 +7,9 @@ namespace Core.Gear
 {
     /// <summary>
     /// 事件中心，全局发布-订阅系统。支持无参、一参、二参三种事件类型。
-    /// 通过 <see cref="EventNames"/> 常量指定事件名，类型安全。
+    /// 事件名由业务提供。同一事件的订阅、触发和退订需使用相同的参数类型。
     /// </summary>
+    [XLua.LuaCallCSharp]
     public class EventCenter
     {
         private static readonly EventCenter instance = new EventCenter();
@@ -23,7 +24,7 @@ namespace Core.Gear
         /// <summary>
         /// 添加无参事件监听。
         /// </summary>
-        /// <param name="eventName">事件名称，使用 <see cref="EventNames"/> 常量</param>
+        /// <param name="eventName">调用方约定的事件名</param>
         /// <param name="action">回调委托</param>
         public void Register(string eventName, UnityAction action)
         {
@@ -46,7 +47,7 @@ namespace Core.Gear
         /// 添加一参事件监听。
         /// </summary>
         /// <typeparam name="T">事件参数类型</typeparam>
-        /// <param name="eventName">事件名称，使用 <see cref="EventNames"/> 常量</param>
+        /// <param name="eventName">调用方约定的事件名</param>
         /// <param name="action">回调委托</param>
         public void Register<T>(string eventName, UnityAction<T> action)
         {
@@ -70,7 +71,7 @@ namespace Core.Gear
         /// </summary>
         /// <typeparam name="T">第一个参数类型</typeparam>
         /// <typeparam name="K">第二个参数类型</typeparam>
-        /// <param name="eventName">事件名称，使用 <see cref="EventNames"/> 常量</param>
+        /// <param name="eventName">调用方约定的事件名</param>
         /// <param name="action">回调委托</param>
         public void Register<T, K>(string eventName, UnityAction<T, K> action)
         {
@@ -98,8 +99,9 @@ namespace Core.Gear
         /// </summary>
         public void Unregister(string eventName, UnityAction action)
         {
-            if (events.ContainsKey(eventName) && events[eventName] is EventsContainer container)
-                container.eventsContainer -= action;
+            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer container) return;
+            container.eventsContainer -= action;
+            if (container.eventsContainer == null) events.Remove(eventName);
         }
 
         /// <summary>
@@ -107,8 +109,9 @@ namespace Core.Gear
         /// </summary>
         public void Unregister<T>(string eventName, UnityAction<T> action)
         {
-            if (events.ContainsKey(eventName) && events[eventName] is EventsContainer<T> container)
-                container.eventsContainer -= action;
+            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer<T> container) return;
+            container.eventsContainer -= action;
+            if (container.eventsContainer == null) events.Remove(eventName);
         }
 
         /// <summary>
@@ -116,8 +119,9 @@ namespace Core.Gear
         /// </summary>
         public void Unregister<T, K>(string eventName, UnityAction<T, K> action)
         {
-            if (events.ContainsKey(eventName) && events[eventName] is EventsContainer<T, K> container)
-                container.eventsContainer -= action;
+            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer<T, K> container) return;
+            container.eventsContainer -= action;
+            if (container.eventsContainer == null) events.Remove(eventName);
         }
 
         #endregion

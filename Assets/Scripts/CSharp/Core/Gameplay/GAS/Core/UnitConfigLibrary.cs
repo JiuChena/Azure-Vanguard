@@ -7,7 +7,7 @@ namespace Framework.Gameplay.Abilities
 {
     /// <summary>
     /// 单位配置运行时库：按单位 ID（= Addressables 地址 = SO.unitId）加载 <see cref="UnitConfig"/> 资产。
-    /// 双口径：不传作用域常驻不释放（与 AddressableTableSource 同口径，战斗等全期消费方）；
+    /// 不传作用域时将单位配置保留在常驻缓存中。
     /// 传入 <see cref="ResourceScope"/> 则每次调用登记独立租约、随作用域统一释放（面板类调用方传 PanelBase.ResourceScope），不走静态缓存。
     /// 常驻口径缓存命中直接短路；并发加载经 pending 表去重；加载失败的 id 不入缓存，下次自动重试。
     /// </summary>
@@ -34,28 +34,7 @@ namespace Framework.Gameplay.Abilities
                 return null;
             }
 
-            //作用域口径：每调用一租约，随作用域统一释放（AddressableManager 按 key 去重并发与共享计数）
-            if (scope != null)
-            {
-                if (scope.IsDisposed) return null;
-                try
-                {
-                    ResourceLease<CharacterUnitConfig> lease = await AddressableManager.Instance
-                        .AcquireAssetAsync<CharacterUnitConfig>(unitId, scope);
-                    //等待加载期间作用域已被释放（关板竞态）：租约未登记进作用域，手动归还防计数悬挂
-                    if (scope.IsDisposed)
-                    {
-                        lease?.Dispose();
-                        return null;
-                    }
-                    return lease?.Asset;
-                }
-                catch (System.Exception e)
-                {
-                    Debug.LogWarning($"[UnitConfigLibrary] 配置加载失败：{unitId}（{e.Message}）");
-                    return null;
-                }
-            }
+            if (scope != null) return await scope.TryLoadAssetAsync<CharacterUnitConfig>(unitId);
 
             if (cache.TryGetValue(unitId, out UnitConfig hit)) return hit;
             if (pending.TryGetValue(unitId, out Task<UnitConfig> inflight)) return await inflight;

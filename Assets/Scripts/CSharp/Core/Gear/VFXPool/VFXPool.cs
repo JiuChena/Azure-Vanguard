@@ -9,8 +9,6 @@ namespace Core.Gear
     /// </summary>
     public class VFXPool
     {
-        // 孤儿检查间隔（秒）
-        private static readonly float CheckInterval = 5f;
 
         private static readonly VFXPool instance = new VFXPool();
         public static VFXPool Instance => instance;
@@ -19,9 +17,10 @@ namespace Core.Gear
         private readonly Dictionary<string, Dictionary<string, Queue<GameObject>>> _cachedVfx
             = new Dictionary<string, Dictionary<string, Queue<GameObject>>>();
 
-        // 出池登记表：实例 → (组名, 预制体名)，供 VFXRecycle 反查与孤儿检查
-        private readonly Dictionary<GameObject, (string Group, string Name)> _activeVfx
-            = new Dictionary<GameObject, (string Group, string Name)>();
+        // 出池登记记录归属和到期时刻。
+        private readonly Dictionary<GameObject, (string Group, string Name, double ReturnAt)> _activeVfx = new();
+        // 暂存待归还或销毁的实例，避免边遍历边改登记。
+        private readonly List<GameObject> _expiredVfx = new();
 
         // 池化特效的父节点
         private Transform _root;
@@ -32,7 +31,7 @@ namespace Core.Gear
         private VFXPool() { }
 
         /// <summary>
-        /// 出池或实例化特效并播放，向 GOTimer 注入自动回池回调。
+        /// 出池或实例化特效并播放，由特效池定时收回。
         /// </summary>
         /// <param name="group">特效分组名（如敌人受击、环境特效）。</param>
         /// <param name="prefabName">预制体名称，作为组内池的唯一标识。</param>
@@ -49,7 +48,7 @@ namespace Core.Gear
             if (string.IsNullOrWhiteSpace(group) || string.IsNullOrWhiteSpace(prefabName)) return;
 
             // 自动回池时长必须大于 0，否则是调用方配置错误
-            if (autoRecycleTime <= 0f)
+            if (autoRecycleTime <= 0f || float.IsNaN(autoRecycleTime) || float.IsInfinity(autoRecycleTime))
             {
                 Debug.LogWarning($"VFXSpawn 的 autoRecycleTime 必须大于 0（当前 {autoRecycleTime}），已忽略本次生成。");
                 return;
@@ -66,11 +65,7 @@ namespace Core.Gear
             ApplySpawnTransform(vfx.transform, prefab.transform, position, rotation, scale);
             vfx.SetActive(true);
             RestartSpawnedVfx(vfx);
-            _activeVfx[vfx] = (group, prefabName);
-
-            // 向 GOTimer 注入自动回池回调，到点后按登记信息回池
-            GOTimer timer = vfx.GetComponent<GOTimer>();
-            if (timer != null) timer.Register(autoRecycleTime, () => VFXRecycle(vfx));
+            _activeVfx[vfx] = (group, prefabName, Time.timeAsDouble + autoRecycleTime);
 
             callback?.Invoke(vfx);
         }
@@ -84,11 +79,9 @@ namespace Core.Gear
             if (instance == null) return;
 
             // 未登记或已被孤儿清理的实例直接忽略，表现上与销毁一致
-            if (!_activeVfx.Remove(instance, out (string Group, string Name) entry)) return;
+            if (!_activeVfx.Remove(instance, out var entry)) return;
 
             EnsureRoot();
-            GOTimer timer = instance.GetComponent<GOTimer>();
-            if (timer != null) timer.Clear();
 
             instance.transform.SetParent(_root, false);
             instance.SetActive(false);
@@ -163,30 +156,26 @@ namespace Core.Gear
         /// </summary>
         public void ClearAll()
         {
-            List<string> groups = new List<string>(_cachedVfx.Keys);
-            for (int i = 0; i < groups.Count; i++) ClearGroup(groups[i]);
+            var groups = new HashSet<string>(_cachedVfx.Keys);
+            foreach (var entry in _activeVfx.Values) groups.Add(entry.Group);
+            foreach (string group in groups) ClearGroup(group);
         }
 
-        /// <summary>
-        /// 清理登记表中已随父物体销毁的孤儿实例。由宿主组件按固定间隔调用。
-        /// </summary>
-        internal void CheckOrphaned()
+        /// <summary>按缩放时钟归还到期特效，并移除已随场景销毁的实例。</summary>
+        internal void Tick()
         {
             if (_activeVfx.Count == 0) return;
-
-            // 收集已销毁的实例，避免遍历时修改字典
-            List<GameObject> destroyed = null;
-            foreach (KeyValuePair<GameObject, (string Group, string Name)> pair in _activeVfx)
+            double now = Time.timeAsDouble;
+            foreach (var pair in _activeVfx)
             {
-                if (pair.Key != null) continue;
-
-                destroyed ??= new List<GameObject>();
-                destroyed.Add(pair.Key);
+                if (pair.Key == null || pair.Value.ReturnAt <= now) _expiredVfx.Add(pair.Key);
             }
-
-            if (destroyed == null) return;
-
-            for (int i = 0; i < destroyed.Count; i++) _activeVfx.Remove(destroyed[i]);
+            foreach (GameObject item in _expiredVfx)
+            {
+                if (item == null) _activeVfx.Remove(item);
+                else if (_activeVfx.TryGetValue(item, out var active) && active.ReturnAt <= now) VFXRecycle(item);
+            }
+            _expiredVfx.Clear();
         }
 
         /// <summary>
@@ -216,7 +205,7 @@ namespace Core.Gear
         private void DestroyActiveByGroup(string group)
         {
             List<GameObject> matches = new List<GameObject>();
-            foreach (KeyValuePair<GameObject, (string Group, string Name)> pair in _activeVfx)
+            foreach (var pair in _activeVfx)
             {
                 if (pair.Key != null && pair.Value.Group == group) matches.Add(pair.Key);
             }
@@ -236,7 +225,7 @@ namespace Core.Gear
         private void DestroyActiveByPool(string group, string prefabName)
         {
             List<GameObject> matches = new List<GameObject>();
-            foreach (KeyValuePair<GameObject, (string Group, string Name)> pair in _activeVfx)
+            foreach (var pair in _activeVfx)
             {
                 if (pair.Key != null && pair.Value.Group == group && pair.Value.Name == prefabName)
                     matches.Add(pair.Key);

@@ -69,28 +69,7 @@ namespace Core.Gear
                 return null;
             }
 
-            //作用域口径：每调用一租约，随作用域统一释放
-            if (scope != null)
-            {
-                if (scope.IsDisposed) return null;
-                try
-                {
-                    ResourceLease<Sprite> lease = await AddressableManager.Instance
-                        .AcquireAssetAsync<Sprite>($"{spriteName}[{spriteName}]", scope);
-                    //等待加载期间作用域已被释放（关板竞态）：租约未登记进作用域，手动归还防计数悬挂
-                    if (scope.IsDisposed)
-                    {
-                        lease?.Dispose();
-                        return null;
-                    }
-                    return lease?.Asset;
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning($"[IconLibrary] 图标加载失败：{spriteName}（{e.Message}）");
-                    return null;
-                }
-            }
+            if (scope != null) return await scope.TryLoadAssetAsync<Sprite>($"{spriteName}[{spriteName}]");
 
             if (cache.TryGetValue(spriteName, out Sprite hit)) return hit;
             if (pending.TryGetValue(spriteName, out Task<Sprite> inflight)) return await inflight;

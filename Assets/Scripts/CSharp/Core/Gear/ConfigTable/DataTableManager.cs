@@ -14,7 +14,7 @@ namespace Core.Gear
         private static readonly DataTableManager _instance = new DataTableManager();
         public static DataTableManager Instance => _instance;
 
-        // 表缓存：表名 → 已构建的 DataTable（object 存储，取用时按类型校验）
+        // 同一张表在首读期间保存构建任务，成功后替换为成表，失败后允许重试。
         private readonly Dictionary<string, object> _tables = new Dictionary<string, object>();
 
         // 表二进制数据来源；未注入时默认走 Addressables
@@ -56,11 +56,30 @@ namespace Core.Gear
             if (_tables.TryGetValue(tableName, out object cached))
             {
                 if (cached is DataTable<TRow, TKey> typed) return typed;
+                if (cached is Task<DataTable<TRow, TKey>> pending) return await pending;
                 throw new InvalidOperationException(
                     $"配置表 '{tableName}' 已按 {cached.GetType().Name} 加载，与请求的行类型 {typeof(TRow).Name} 不符。");
             }
 
-            // 加载二进制并反序列化
+            Task<DataTable<TRow, TKey>> loading = BuildTableAsync<TRow, TKey>(tableName);
+            _tables.Add(tableName, loading);
+            try
+            {
+                DataTable<TRow, TKey> table = await loading;
+                if (table != null) _tables[tableName] = table;
+                return table;
+            }
+            finally
+            {
+                if (_tables.TryGetValue(tableName, out object current) && ReferenceEquals(current, loading))
+                    _tables.Remove(tableName);
+            }
+        }
+
+        // 首读者负责读取、解码和建索引，其他调用者等待同一结果。
+        private async Task<DataTable<TRow, TKey>> BuildTableAsync<TRow, TKey>(string tableName)
+            where TRow : class, IConfigTableRow<TKey>
+        {
             _source ??= new AddressableTableSource();
             byte[] bytes = await _source.LoadTableBytesAsync(tableName);
             if (bytes == null || bytes.Length == 0)
@@ -80,10 +99,7 @@ namespace Core.Gear
                 Debug.LogWarning($"配置表 '{tableName}' 文件版本 {file.Version} 高于运行时约定的 {CurrentFileVersion}，可能需要更新客户端。");
             }
 
-            // 构建表并缓存
-            DataTable<TRow, TKey> table = new DataTable<TRow, TKey>(file.Rows, tableName, file.Version);
-            _tables.Add(tableName, table);
-            return table;
+            return new DataTable<TRow, TKey>(file.Rows, tableName, file.Version);
         }
 
         /// <summary>

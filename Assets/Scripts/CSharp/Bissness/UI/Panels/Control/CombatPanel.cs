@@ -14,7 +14,7 @@ using UnityEngine.UI;
 /// - 部署槽位卡片拖放（屏幕侧）：拖动时卡片抬起/放回（CHContainer 本地 y ±50，切换播音效）、
 ///   指针射线落战场落点（deployGroundLayers 优先，未命中兜底 y=0 平面，幽灵始终跟手不拉回）喂幽灵预览、
 ///   松开走世界侧放置校验（CombatService.EndDeployDrag）；
-/// - 暂停按钮转发 CombatService.TogglePause（③ 停推 + timeScale 冻结）。
+/// - 暂停按钮只申请或撤回本面板的手动暂停。
 /// 数据入口：CombatService.Instance（全局战斗服务），未装配时 HUD 保持空白等待。
 /// </summary>
 public class CombatPanel : PanelBase
@@ -80,6 +80,8 @@ public class CombatPanel : PanelBase
 
     // 上一次已播种的战斗会话号（服务常驻，用会话号判断"新战斗首帧"）
     private int lastSessionId;
+    private const string ManualPauseSource = nameof(CombatPanel) + ".Manual";
+    private int manualPauseSession;
 
     #region PanelBase 生命周期
 
@@ -102,7 +104,7 @@ public class CombatPanel : PanelBase
         if (unitStatPanel == null) unitStatPanel = detailsPage?.GetComponent<UnitStatPanel>();
         if (focusCamera == null)
             focusCamera = detailsPage?.Find("Focuse Camera")?.GetComponent<CinemachineVirtualCamera>();
-        if (unitStatPanel != null) unitStatPanel.InitializePages(view.NormalPage);
+        if (unitStatPanel != null) unitStatPanel.InitializePages(this, view.NormalPage);
         if (view.NormalPage != null) view.NormalPage.SetActive(true);
 
         WireDeployCards();
@@ -158,9 +160,17 @@ public class CombatPanel : PanelBase
         focusCamera.LookAt = target;
     }
 
+    public override void HidePanel()
+    {
+        ReleaseManualPause();
+        if (unitStatPanel != null) unitStatPanel.Close();
+        base.HidePanel();
+    }
+
     /// <summary>面板销毁时退订事件 + 取消进行中的拖放（委托句柄逐个注销）。</summary>
     protected override void OnDestroy()
     {
+        ReleaseManualPause();
         if (draggingSlot != -1)
         {
             CombatService.Instance.CancelDeployDrag();
@@ -509,9 +519,18 @@ public class CombatPanel : PanelBase
 
     #endregion
 
-    /// <summary>暂停按钮：转发战斗服务切换模拟暂停。</summary>
+    /// <summary>手动暂停不影响详情页或其他业务持有的请求。</summary>
     private void OnPauseClicked()
     {
-        CombatService.Instance.TogglePause();
+        CombatService battle = CombatService.Instance;
+        if (manualPauseSession != 0 && manualPauseSession == battle.BattleSessionId) ReleaseManualPause();
+        else manualPauseSession = battle.RequestPause(ManualPauseSource);
+    }
+
+    private void ReleaseManualPause()
+    {
+        if (manualPauseSession == 0) return;
+        CombatService.Instance.ReleasePause(ManualPauseSource, manualPauseSession);
+        manualPauseSession = 0;
     }
 }

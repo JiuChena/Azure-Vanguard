@@ -21,8 +21,10 @@ using UnityEngine.UI;
 /// </summary>
 public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    //模型加载标签：与培养面板同源（Cultivate 标签展示模型，实例化后不播 Timeline 即静立 Stat 姿态）
-    private static readonly string[] ModelLabels = { "Cultivate" };
+    private const string EditItemPool = nameof(FormationPanel) + "_TeamEditItem";
+
+    //依角色 ID 和 Formation 标签定位专用展示预制体。
+    private static readonly string[] ModelLabels = { "Formation" };
 
     [Header("View 分区")]
     //顶部状态栏分区：返回/货币/加号/设置/回主页
@@ -39,6 +41,8 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     [SerializeField] private CHInfoList leftInfoList;
     //右页角色列表分区：4 个角色信息栏，挂在 CHList2 页根节点上
     [SerializeField] private CHInfoList rightInfoList;
+    // 两页共用的模型画面，放在底图上方、所有槽位信息下方。
+    [SerializeField, Tooltip("战备两页共用的透视模型预览。")] private FormationModelPreview modelPreview;
 
     [Header("编辑队伍分区")]
     //编辑队伍面板根节点：编队按钮激活，完成按钮收起
@@ -49,7 +53,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     [SerializeField] private RectTransform teamEditContent;
     //完成编辑按钮
     [SerializeField] private Button teamEditCompleteButton;
-    //编辑名单项预制体（面板内预置的 Item 实例，ObjectsPool 以名字池化复用）
+    //旧编辑区引用的独立名单项预制体。
     [SerializeField] private GameObject editItemTemplate;
     [Header("编辑队伍详情")]
     [SerializeField, Tooltip("预制体上的头像")] private Image editPortrait;
@@ -103,6 +107,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     //当前选中的编队索引（0 = 第 1 套配队）
     private int currentTeamIndex;
+    private string stageId;
     private bool startingBattle;
 
     //角色表缓存：槽位信息与编辑名单填充用（主键 unitId，如 CH0221）
@@ -218,13 +223,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         }
         if (teamToggles.Count == 0) return;
 
-        //页签数量以原有编队数据为准，使用新布局中的页签样式补齐缺少的项。
-        while (teamToggles.Count < FormationTeamData.TeamCount)
-        {
-            Toggle toggle = Instantiate(teamToggles[0], teamTabContent, false);
-            toggle.SetIsOnWithoutNotify(false);
-            teamToggles.Add(toggle);
-        }
+        //固定编队页签由预制体提供。
         ToggleGroup group = teamTabContent.GetComponent<ToggleGroup>();
         if (group == null) group = teamTabContent.gameObject.AddComponent<ToggleGroup>();
         group.allowSwitchOff = false;
@@ -341,8 +340,8 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     }
 
     /// <summary>
-    /// 加载槽位角色模型：培养面板同源（unitId + Cultivate 标签），实例挂槽位 LayerInBGUI 渲染层下并归一变换，
-    /// 挂载后播 Stat 页 Timeline（pages[0]）。切换槽位/编队先卸旧再加载，等待期间连切/关板由令牌判失效、
+    /// 加载战备专用模型（角色 ID + Formation 标签），预览相机按原槽位挂点取景。
+    /// 切换槽位或编队先卸旧再加载，等待期间连切或关板由令牌判失效，
     /// 结果直接归还；空槽仅卸载。
     /// </summary>
     /// <param name="slotIndex">槽位下标（0~7）。</param>
@@ -361,11 +360,15 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         ResourceLease<GameObject> lease;
         try
         {
-            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels);
+            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, ResourceScope);
+        }
+        catch (OperationCanceledException) when (this == null || token != slotModelTokens[slotIndex])
+        {
+            return;
         }
         catch (Exception e)
         {
-            Debug.LogError($"[FormationPanel] 编队模型加载失败：{unitId}（未登记 Addressable 或缺 Cultivate 标签）：{e.Message}");
+            Debug.LogError($"[FormationPanel] 编队模型加载失败：{unitId}（未登记 Addressable 或缺 Formation 标签）：{e.Message}");
             if (token == slotModelTokens[slotIndex]) slotLoadingIds[slotIndex] = null;
             return;
         }
@@ -377,15 +380,15 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
             return;
         }
 
-        //锚点：槽位专用渲染层 LayerInBGUI（未接时兜底槽位节点本身）；信息栏未接或资产为空时不挂模型
-        Transform anchor = null;
+        //读取原槽位的站位和朝向；模型实例挂在 RT 预览场地。
+        RectTransform anchor = null;
         if (slotInfos != null && slotInfos[slotIndex] != null)
         {
-            anchor = slotInfos[slotIndex].chModelAnchor != null
+            anchor = (slotInfos[slotIndex].chModelAnchor != null
                 ? slotInfos[slotIndex].chModelAnchor
-                : slotInfos[slotIndex].transform;
+                : slotInfos[slotIndex].transform) as RectTransform;
         }
-        if (anchor == null || lease.Asset == null)
+        if (anchor == null || modelPreview == null || lease.Asset == null)
         {
             Debug.LogError($"[FormationPanel] 槽位锚点缺失，模型未挂载：slot={slotIndex}");
             lease.Dispose();
@@ -394,24 +397,25 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         }
 
         slotModelLeases[slotIndex] = lease;
-        GameObject instance = Instantiate(lease.Asset, anchor);
+        GameObject instance = Instantiate(lease.Asset, modelPreview.GetSlotParent(slotIndex));
         instance.name = unitId;
-        //位置/缩放归一，旋转保留源模型自带摆位（培养面板 ShowModelAsync 同口径）
+        //保留模型预制体的缩放；画面中的显示比例由透视相机取景决定。
         instance.transform.localPosition = Vector3.zero;
-        instance.transform.localScale = Vector3.one;
         slotModelInstances[slotIndex] = instance;
+        modelPreview.SetSlot(slotIndex, instance.transform, anchor);
 
-        //播 Stat 页展示（pages[0]，培养面板同源；playOnAwake 已在预制体压关，须显式播）。
-        //展示区视图传 null = 不转向，保持 LayerInBGUI 继承朝向；实例未挂组件或该页未配 Timeline 时静立。
-        CultivateModelDisplay display = instance.GetComponent<CultivateModelDisplay>();
-        if (display != null) display.Play(0, null);
         slotLoadingIds[slotIndex] = null;
     }
 
     /// <summary>卸载单槽模型：销毁实例 + 归还租约（引用计数归零时 AddressableManager 释放底层资源）。</summary>
     private void ReleaseSlotModel(int slotIndex)
     {
-        if (slotModelInstances[slotIndex] != null) Destroy(slotModelInstances[slotIndex]);
+        if (modelPreview != null) modelPreview.SetSlot(slotIndex, null, null);
+        if (slotModelInstances[slotIndex] != null)
+        {
+            slotModelInstances[slotIndex].SetActive(false);
+            Destroy(slotModelInstances[slotIndex]);
+        }
         slotModelInstances[slotIndex] = null;
         slotModelLeases[slotIndex]?.Dispose();
         slotModelLeases[slotIndex] = null;
@@ -433,9 +437,10 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     #region 编辑队伍
 
-    /// <summary>打开独立编队编辑面板，加载成功后才隐藏战备页。</summary>
+    /// <summary>在战备面板上方打开编队编辑，保留战备面板和模型预览。</summary>
     private void OpenTeamEdit()
     {
+        if (startingBattle) return;
         int teamIndex = currentTeamIndex;
         PanelManager.Instance.OpenPanel<TeamEditPanel>(
             UIPath.TEAMEDITPANEL,
@@ -449,17 +454,14 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
                     return;
                 }
                 panel.Initialize(teamIndex);
-                gameObject.SetActive(false);
             },
             this);
     }
 
-    /// <summary>独立编队编辑面板关闭后恢复战备页的实时显示。</summary>
+    /// <summary>编辑结束后刷新当前编队槽位，保留原页签。</summary>
     public void OnTeamEditPanelClosed()
     {
         RefreshTeamSlots();
-        if (isLeftPage) ShowLeftPage();
-        else ShowRightPage();
     }
 
     /// <summary>完成编辑：收起面板（编队变更已实时写编队管理器）。</summary>
@@ -538,11 +540,11 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
             TeamEditItemView cell = teamEditContent.GetChild(i).GetComponent<TeamEditItemView>();
             if (cell == null) continue;
             if (editToggleGroup != null && cell.toggle != null) editToggleGroup.Unregister(cell.toggle);
-            ObjectsPool.Instance.Put(cell.gameObject);
+            ObjectsPool.Instance.Put(EditItemPool, cell.gameObject, worldPositionStays: false);
         }
         foreach ((CharacterEntry entry, CharacterRow row) in editDisplayList)
         {
-            GameObject go = ObjectsPool.Instance.Get(editItemTemplate, teamEditContent);
+            GameObject go = ObjectsPool.Instance.Get(EditItemPool, editItemTemplate, PanelName, teamEditContent, worldPositionStays: false);
             if (go == null) continue;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，挂回画布链时尺度错位（CharacterListPanel 同口径）
@@ -587,6 +589,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     /// <summary>编辑时先退出队伍编辑，再允许返回上一面板。</summary>
     public override void Reback()
     {
+        if (startingBattle) return;
         if (editPopup != null && editPopup.activeInHierarchy) editPopup.SetActive(false);
         else if (editSortOptions != null && editSortOptions.activeInHierarchy) editSortOptions.SetActive(false);
         else if (teamEditPanelRoot != null && teamEditPanelRoot.activeInHierarchy) CloseTeamEdit();
@@ -836,12 +839,13 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     #region 战斗流程
 
-    /// <summary>
-    /// 战斗按钮：校验编队并等待面板打开完成后进入战斗测试场景。
-    /// </summary>
+    /// <summary>关卡选择只属于本次打开的战备面板。</summary>
+    public void Initialize(string selectedStageId) => stageId = selectedStageId;
+
+    /// <summary>将本次关卡与编队快照交给战斗服务，加载请求未被接收时允许重试。</summary>
     private async void StartBattle()
     {
-        if (startingBattle) return;
+        if (startingBattle || string.IsNullOrWhiteSpace(stageId)) return;
         List<string> roster = FormationTeamManager.Instance.GetTeamUnitIds(currentTeamIndex);
         if (roster.Count == 0)
         {
@@ -850,20 +854,8 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         }
 
         startingBattle = true;
-        CombatService combat = CombatService.Instance;
-        string stageId = combat.PendingStageId;
-        string[] unitIds = roster.ToArray();
-        var request = new LoadingPanel.Request(
-            () => combat.EnterSceneBattleAsync(stageId, unitIds),
-            combat.ReturnToHomeAsync,
-            combat.StartSceneBattle);
-        while (PanelManager.Instance.HasPendingPanelOpens)
-        {
-            await Task.Yield();
-            if (this == null) return;
-        }
-
-        if (!await LoadingPanel.TrySubmitAsync(request) && this != null) startingBattle = false;
+        bool accepted = await CombatService.Instance.RequestSceneBattleAsync(stageId, roster.ToArray());
+        if (!accepted && this != null) startingBattle = false;
     }
 
     #endregion
@@ -934,7 +926,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     {
         ResourceScope scope = ResourceScope;
         if (scope == null || scope.IsDisposed) return;
-        roleAtlasTask ??= LoadRoleAtlasAsync(scope);
+        roleAtlasTask ??= scope.TryLoadAssetAsync<SpriteAtlas>("Tag");
         SpriteAtlas atlas = await roleAtlasTask;
         if (this == null || scope.IsDisposed || atlas == null || previewCards[index].unitId != unitId) return;
 
@@ -949,22 +941,6 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         if (icon == null) return;
         icon.sprite = sprite;
         icon.enabled = sprite != null;
-    }
-
-    /// <summary>获取随面板回收的定位图集租约。</summary>
-    private async Task<SpriteAtlas> LoadRoleAtlasAsync(ResourceScope scope)
-    {
-        try
-        {
-            ResourceLease<SpriteAtlas> lease = await AddressableManager.Instance.AcquireAssetAsync<SpriteAtlas>("Tag", scope);
-            if (!scope.IsDisposed) return lease?.Asset;
-            lease?.Dispose();
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[FormationPanel] 定位图集加载失败：{e.Message}");
-        }
-        return null;
     }
 
     /// <summary>
@@ -987,7 +963,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         rightInfoList.gameObject.SetActive(false);
         isLeftPage = true;
         RefreshOtherTeamPreview();
-        ReplayPageStatTimelines(0); //左页 4 槽
+        if (modelPreview != null) modelPreview.SyncVisibleSlots();
     }
 
     /// <summary>
@@ -999,24 +975,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         rightInfoList.gameObject.SetActive(true);
         isLeftPage = false;
         RefreshOtherTeamPreview();
-        ReplayPageStatTimelines(FormationTeamData.TeamSlotCount / 2); //右页 4 槽
-    }
-
-    /// <summary>
-    /// 对指定起始槽的半页模型重播 Stat 展示：PlayableDirector 随 GameObject 失活停止，
-    /// 重激活不自动续播（playOnAwake 仅 Awake 起效一次），翻页/编辑开关恢复后需显式重播。
-    /// </summary>
-    /// <param name="startSlot">本页首槽下标（左页 0 / 右页 4）。</param>
-    private void ReplayPageStatTimelines(int startSlot)
-    {
-        int end = startSlot + FormationTeamData.TeamSlotCount / 2;
-        for (int i = startSlot; i < end && i < slotModelInstances.Length; i++)
-        {
-            GameObject instance = slotModelInstances[i];
-            if (instance == null) continue; //空槽或在途加载（加载完成后 ShowSlotModelAsync 自播）
-            CultivateModelDisplay display = instance.GetComponent<CultivateModelDisplay>();
-            if (display != null) display.Play(0, null);
-        }
+        if (modelPreview != null) modelPreview.SyncVisibleSlots();
     }
 
     #endregion

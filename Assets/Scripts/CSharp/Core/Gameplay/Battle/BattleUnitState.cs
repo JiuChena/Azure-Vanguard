@@ -101,7 +101,8 @@ namespace Framework.Gameplay.Battle
         public bool TargetIsGuardPoint;
 
         // 是否请求播放一次天赋（2026-11-05：表现桥在 Behavior 就绪后置位；HSM Talent 态进入时消费清空）
-        public bool WantTalent;
+        // 天赋在同一次出生或复活周期内只消费一次，-1 表示未消费。
+        internal int TalentCastOnReviveCount { get; set; } = -1;
 
         /// <summary>清空当前动作的目标引用（攻击/技能结束、目标死亡/出表时调用）。</summary>
         public void ClearCombatTarget()
@@ -140,7 +141,10 @@ namespace Framework.Gameplay.Battle
         public float AttackCooldown { get; internal set; }
 
         // 最后命中本单位的攻击者 id（子弹命中回调写；击杀归属——Step 死亡扫描据此回能，null = 无来源）
-        public string LastHitBy;
+        public string LastHitBy => LastDamageSource?.UnitId;
+
+        // 同一敌人配置可能创建多个场内实例，归属保存实际伤害来源。
+        internal BattleUnitState LastDamageSource { get; set; }
 
         // 当前能量（0~MaxEnergy；命中/击杀/技能施放回能入账，技能按EnergyCost消费；上限 = Stats.MaxEnergy，
         // 角色表 maxEnergy 列，敌人无能量恒 0——能量管理器统一入账，clamp 到各自上限）

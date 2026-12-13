@@ -1,0 +1,7 @@
+return {
+    chooseSkill = function(self, context)
+        if context.canTalent then return "Talent" end
+        if context.canE then return "E" end
+        if context.canQ then return "Q" end
+    end
+}

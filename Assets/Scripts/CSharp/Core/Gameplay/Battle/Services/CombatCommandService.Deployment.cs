@@ -4,26 +4,17 @@ using UnityEngine.AI;
 
 namespace Framework.Gameplay.Battle
 {
-    /// <summary>
-    /// 世界侧部署子服务：编队卡拖放的幽灵预览、区域/障碍/角色距离校验、
-    /// 提交部署与已放置名单；屏幕侧拖拽由 HUD 面板负责。
-    /// </summary>
-    public sealed class CombatDeployService : ICombatSubservice
+    /// <summary>战斗指令服务的部署预览、落点校验和拖动状态。</summary>
+    public sealed partial class CombatCommandService
     {
         // 障碍球检测复用缓冲（避免拖动逐帧分配）。
         private static readonly Collider[] DeployOverlapBuffer = new Collider[32];
-
-        // 所属战斗服务（单位查询 / SubmitDeploy）。
-        private CombatService service;
 
         // 视图桥（幽灵预览复用战斗视图 prefab 加载）。
         private CombatViewService views;
 
         // 场景配置（区域/层/幽灵参数）。
         private CombatBattleConfig config;
-
-        // 已放置角色（不可重放；生命周期 = 一场战斗）。
-        private readonly HashSet<string> deployedUnitIds = new HashSet<string>();
 
         // 当前拖动角色 id（null = 未拖动）。
         private string draggingUnitId;
@@ -52,31 +43,13 @@ namespace Framework.Gameplay.Battle
         /// <summary>最近一次放置校验是否通过（Gizmos 用）。</summary>
         public bool DebugCheckDeployable => debugCheckDeployable;
 
-        /// <summary>绑定战斗服务、视图桥与场景配置（重复调用先清空旧状态）。</summary>
-        /// <param name="combatService">所属战斗服务；不允许为 null。</param>
-        /// <param name="viewService">视图桥；不允许为 null。</param>
-        /// <param name="battleConfig">场景配置；不允许为 null。</param>
-        public void Begin(CombatService combatService, CombatViewService viewService, CombatBattleConfig battleConfig)
-        {
-            if (combatService == null) throw new System.ArgumentNullException(nameof(combatService));
-            if (viewService == null) throw new System.ArgumentNullException(nameof(viewService));
-            if (battleConfig == null) throw new System.ArgumentNullException(nameof(battleConfig));
-
-            Reset();
-            service = combatService;
-            views = viewService;
-            config = battleConfig;
-        }
-
-        /// <summary>取消拖动、销毁幽灵预览、清空已放置名单与调试态。</summary>
-        public void Reset()
+        /// <summary>释放预览，作废等待中的加载，重置拖动与调试状态。</summary>
+        private void ResetDeployment()
         {
             CleanupDrag();
-            deployedUnitIds.Clear();
             debugCheckPoint = Vector3.zero;
             debugCheckDeployable = false;
             debugCheckReason = "未拖动";
-            service = null;
             views = null;
             config = null;
         }
@@ -86,7 +59,7 @@ namespace Framework.Gameplay.Battle
         /// <returns>已放置返回 true。</returns>
         public bool IsUnitDeployed(string unitId)
         {
-            return !string.IsNullOrEmpty(unitId) && deployedUnitIds.Contains(unitId);
+            return !string.IsNullOrEmpty(unitId) && service?.Roster.FindCharacter(unitId) != null;
         }
 
         /// <summary>
@@ -96,7 +69,8 @@ namespace Framework.Gameplay.Battle
         /// <param name="unitId">角色 id。</param>
         public async void BeginDeployDrag(string unitId)
         {
-            if (service == null || !service.IsBattleActive || string.IsNullOrEmpty(unitId) || draggingUnitId != null)
+            if (service == null || !service.IsBattleActive || views == null || config == null
+                || string.IsNullOrEmpty(unitId) || IsUnitDeployed(unitId) || draggingUnitId != null)
                 return;
 
             draggingUnitId = unitId;
@@ -139,22 +113,8 @@ namespace Framework.Gameplay.Battle
         public bool EndDeployDrag(Vector3 worldPoint)
         {
             string unitId = draggingUnitId;
-            bool deployable = EvaluateDeploy(worldPoint, out string reason);
             CleanupDrag();
-            if (unitId == null || service == null) return false;
-
-            if (!deployable)
-            {
-                Debug.Log($"[CombatDeploy] '{unitId}' 放置校验未通过：{reason}（point={worldPoint}）");
-                return false;
-            }
-            if (!service.SubmitDeploy(unitId, worldPoint))
-            {
-                Debug.LogWarning($"[CombatDeploy] '{unitId}' 部署被拒（点数不足/名额/白名单），卡片保留。");
-                return false;
-            }
-            deployedUnitIds.Add(unitId);
-            return true;
+            return unitId != null && SubmitDeploy(unitId, worldPoint);
         }
 
         /// <summary>取消拖动（玩家把卡片放回）：只清理预览，不提交放置。</summary>

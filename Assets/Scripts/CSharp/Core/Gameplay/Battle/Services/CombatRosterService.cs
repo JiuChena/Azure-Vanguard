@@ -147,10 +147,33 @@ namespace Framework.Gameplay.Battle
         public void RemoveEnemyAt(int index)
         {
             BattleUnitState unit = units[index];
+            service?.Resources.Cooldowns.Unregister(unit);
             units.RemoveAt(index);
             enemies.Remove(unit);
             ClearTargetReferences(unit);
             service?.RaiseEnemyRemoved(unit);
+        }
+
+        /// <summary>根据血量处理倒地和击杀，敌人退场前发放击杀资源。</summary>
+        internal void ResolveDeaths()
+        {
+            CombatService owner = service;
+            if (owner == null) return;
+            int session = owner.BattleSessionId;
+            for (int i = units.Count - 1; i >= 0; i--)
+            {
+                BattleUnitState unit = units[i];
+                if (!unit.IsAlive || unit.Hp > 0) continue;
+                if (unit.Camp == BattleCamp.Character) MarkDownedAt(i);
+                else
+                {
+                    owner.Resources.RewardEnemyKill(unit);
+                    RemoveEnemyAt(i);
+                }
+
+                if (service != owner || owner.BattleSessionId != session) return;
+                i = Mathf.Min(i, units.Count);
+            }
         }
 
         /// <summary>清掉全场指向已移除单位的目标引用（实例优先，旧 id 兼容）。</summary>

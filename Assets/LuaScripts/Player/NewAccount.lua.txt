@@ -1,0 +1,6 @@
+return {
+    characters = { "CH0221", "CH0209" },
+    currencyId = "Currency_CreditPoint",
+    currencyCount = 50000,
+    items = {}
+}

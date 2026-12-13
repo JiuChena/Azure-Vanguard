@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Core.Gear
 {
@@ -29,6 +30,32 @@ namespace Core.Gear
         {
             Name = string.IsNullOrWhiteSpace(name) ? "UnnamedScope" : name;
             this.autoDisposeEnabled = autoDisposeEnabled;
+        }
+
+        internal void ThrowIfDisposed()
+        {
+            if (IsDisposed) throw new OperationCanceledException($"资源作用域已关闭：{Name}");
+        }
+
+        /// <summary>借用随本作用域一起释放的资源。需要提前归还的调用方直接向管理器申请租约。</summary>
+        public async Task<T> TryLoadAssetAsync<T>(string key) where T : UnityEngine.Object
+        {
+            if (IsDisposed) return null;
+            try
+            {
+                ResourceLease<T> lease = await AddressableManager.Instance.AcquireAssetAsync<T>(key, this);
+                return IsDisposed ? null : lease.Asset;
+            }
+            catch (OperationCanceledException) when (IsDisposed)
+            {
+                // 等待期间关闭面板或结束战斗属于正常取消。
+                return null;
+            }
+            catch (Exception exception)
+            {
+                UnityEngine.Debug.LogWarning($"[{Name}] 资源加载失败：{key}（{typeof(T).Name}）：{exception.Message}");
+                return null;
+            }
         }
 
         /// <summary>

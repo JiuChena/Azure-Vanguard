@@ -9,6 +9,7 @@ using UnityEngine.UI;
 /// </summary>
 public class CombatSelectLevelItemView : MonoBehaviour
 {
+    internal UnityEngine.Events.UnityAction enterAction;
     [Header("背景与装饰")]
     // 背景底图（BG 节点）
     public Image bg;

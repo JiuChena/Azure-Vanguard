@@ -1,12 +1,12 @@
 ---
 tags: [project, ui, cultivatepanel]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-13
 ---
 
 # 面板-CultivatePanel（角色养成面板）
 
-养成 UI 第二层：`CharacterListPanel` 列表项点击 → `OpenPanel<CultivatePanel>(UIPath.CULTIVATEPANEL, UILayer.Top)`；Addressables 组 Prefab-UI-Panels-Normal（地址 `CultivatePanel`；过期条目 `CharacterCultivatePanel` 已移除）。养成服务侧见 [[04-模块/角色养成系统]]；共性流程见 [[04-模块/UI-面板总览]]。
+主城直达养成时使用 `UILayer.Mid, 4`。从 `CharacterListPanel` 进入时使用 `UILayer.Top, 4` 并回传角色 ID。养成服务见 [[04-模块/角色养成系统]]，共性流程见 [[04-模块/UI-面板总览]]。
 
 ## MVC 构成
 
@@ -16,16 +16,15 @@ updated: 2026-10-14
 
 ## 数据链
 
-`CharacterProgressionManager.EnsureReadyAsync` → 仓库条目 × CharacterTable × `CalculateStatsAsync`。属性七格顺序=预制体（生命/攻击/防御/充能/暴击率/暴击伤害/伤害加成），Recharge/DmgBonus 未实装显示"-"；星级=稀有度显隐（素材未配占位）；经验条按 `expFillRect.anchorMax.x` 驱动（预制体无 Filled Image）。
+`CharacterProgressionManager.EnsureReadyAsync` 准备配置。控制层按仓库条目与 `CharacterTable` 选择角色，`RefreshStatNumbersAsync` 调用 `CalculateStatsAsync` 结算生命、攻击、防御、充能、暴击率、暴击伤害、伤害加成。仅当前角色的最新请求可以更新数值。
 
 ## 关键机制
 
-- **角色选择列表**：ObjectsPool 池化（Get 后强制 scale 归一）；Toggle 无 ToggleGroup，互斥由 Control `SetIsOnWithoutNotify` 维护（不触发 onValueChanged 无回环），取消选中强制弹回（单选语义）
+- **角色选择列表**：从独立预制体经 ObjectsPool 取用，按局部坐标挂接容器。Toggle 互斥由 Control 调用 `SetIsOnWithoutNotify` 维护，取消选中时弹回。
 - **Bind 双路径**：OpenPanel 回调（Start 前仅记录，InitAsync 按此选中）；面板已开时 `GetPanel` 探测后直呼补挂（OpenPanel 重名去重会吞回调）
-- **升级操作（调试期直喂经验，正式道具链路接 InventoryManager 后替换）**：Up=`expPerClick`（Inspector 可配，对齐 GearBar 添加模式先例）/ Fill=补满本级（`ExpToNext(level)-exp`）/ Upgrade=底部 InputField 数量；全走 `AddExpAsync` 真实结算，cap 溢出丢弃有日志，展示经 CharacterDataUpdated 广播回流
-- **突破无 UI 出口**（第 5 页签 Ascend 页预制体未建，Control 占位 TODO），服务侧 `BreakthroughAsync` 就绪待接
-- **Gun/Trinket/Ability 三页**：页签可切、页面可激活；武器图标已接 IconLibrary（Gun 页消费 `CHWeapon_<unitId>`）；Trinket 页布局待用户出（无升级段，与 Stat/Gun 不同构）
-- **角色名准绳**：SO.Name 为准（`UnitConfigLibrary` 预热 nameOverrides；加载失败/空值回退表行 Name）
+- **角色与武器成长**。喂养页暂存选中的经验材料，确认后由养成服务统一扣耗和结算。达到阶段上限后按配置显示突破消耗。成功通知在两个数据域都保存后发布。
+- **换装**。选择饰品格与背包款式后只调用 `TrinketManager.SwapTrinketAtSlot`。收到 `TrinketUpdated` 时刷新在穿列表、背包和七项属性，保留当前模型、选中角色和喂养暂存。见 [[04-模块/饰品系统]]。
+- **角色名**。使用 `CharacterTable` 的 `Name`。武器图标和饰品图标走 `IconLibrary`。
 
 ## 接线（AgentScripts 幂等）
 
@@ -37,4 +36,4 @@ updated: 2026-10-14
 
 - [[04-模块/角色养成系统]] —— 服务层/公式/表
 - [[04-模块/饰品系统]] —— Trinket 页数据源
-- [[08-踩坑与排查/池化与UI]] —— 池化四铁律
+- [[03-框架/对象池-ObjectsPool]] —— 动态列表用法

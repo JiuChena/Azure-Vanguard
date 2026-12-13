@@ -9,8 +9,12 @@ using UnityEngine.UI;
 /// 点击（ClickCatcher 的 Button）= 穿戴该 id 一件；悬停 = 弹详情卡（指针事件从子节点冒泡到本根）。
 /// 计数数字走 numberSheet 底图（D_Font 0-9 数字表，5 列 × 2 行）运行时切片。
 /// </summary>
-public class TrinketBagItemView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerMoveHandler
+public class TrinketBagItemView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerMoveHandler, Core.Gear.IPoolPrewarm
 {
+    internal const string PoolName = nameof(CultivatePanel) + "_BagItem";
+    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
+
+    internal UnityEngine.Events.UnityAction equipAction;
     //装备图标（Icon）
     public Image iconImg;
 

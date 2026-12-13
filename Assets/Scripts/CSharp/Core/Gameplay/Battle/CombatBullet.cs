@@ -54,6 +54,7 @@ namespace Framework.Gameplay.Battle
         private BattleUnitState attacker;
         // 命中效果 ID，0 表示只做表现。
         private int hitEffectId;
+        private string poolName;
         // 发射者所属战斗，命中时交给统一效果服务。
         private CombatService controller;
         // 发射时固定的效果参数等级，不随飞行期间切换技能改变。
@@ -68,7 +69,8 @@ namespace Framework.Gameplay.Battle
         // 上一帧位置；帧间线段扫描的起点，Init 时对齐出膛点
         private Vector3 prevPosition;
         // 保底回收计时组件；Awake 时确保存在
-        private GOTimer gotimer;
+        // 仅手工创建的非池化子弹自行检查存活期限。
+        private double standaloneExpiry;
         // 线段扫描复用缓冲，避免每帧分配；单帧命中数超过容量时截断（16 个足够）
         private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
 
@@ -85,7 +87,8 @@ namespace Framework.Gameplay.Battle
         internal static void Spawn(GameObject prefab, GameObject owner, AbilityOwnerContext ownerContext,
             Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId)
         {
-            ObjectsPool.Instance.Get(prefab, callback: instance =>
+            string sourcePool = nameof(CombatBullet) + "_" + prefab.name;
+            ObjectsPool.Instance.Get(sourcePool, prefab, callback: instance =>
             {
                 // 在对象池交付前设置枪口位姿和当前目标。
                 instance.transform.SetPositionAndRotation(position, rotation);
@@ -100,7 +103,9 @@ namespace Framework.Gameplay.Battle
                 CombatService controller = ownerContext != null
                     && ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)
                         ? worldData.Controller : null;
-                instance.GetComponent<CombatBullet>().Init(direction, ownerColliders, shooter: shooter,
+                CombatBullet bullet = instance.GetComponent<CombatBullet>();
+                bullet.poolName = sourcePool;
+                bullet.Init(direction, ownerColliders, shooter: shooter,
                     hitEffectId: hitEffectId, controller: controller);
             });
         }
@@ -152,26 +157,17 @@ namespace Framework.Gameplay.Battle
             armed = true;
             prevPosition = transform.position;
 
-            // 重上保底回收计时；命中提前回收时 Recycle 内部会清掉它
-            if (gotimer != null)
-            {
-                gotimer.Clear();
-                gotimer.Register(maxLifetime, Recycle);
-            }
+            // 池统一管理这一轮借用的回收期限，提前归还会取消。
+            if (string.IsNullOrEmpty(poolName))
+                standaloneExpiry = maxLifetime > 0f ? Time.timeAsDouble + maxLifetime : double.PositiveInfinity;
+            else if (maxLifetime > 0f)
+                ObjectsPool.Instance.TimerPut(poolName, gameObject, maxLifetime);
         }
 
         #endregion
 
         #region Lifecycle
 
-        /// <summary>
-        /// 确保保底回收计时组件存在；子弹基类自身负责回收兜底契约，不依赖预制体手动挂载。
-        /// </summary>
-        private void Awake()
-        {
-            gotimer = GetComponent<GOTimer>();
-            if (gotimer == null) gotimer = gameObject.AddComponent<GOTimer>();
-        }
 
         /// <summary>
         /// 每帧推进：飞行一步 → 帧间线段扫描命中 → 记录本帧位置作为下帧扫描起点。
@@ -179,6 +175,11 @@ namespace Framework.Gameplay.Battle
         private void Update()
         {
             if (!armed) return;
+            if (string.IsNullOrEmpty(poolName) && Time.timeAsDouble >= standaloneExpiry)
+            {
+                Recycle();
+                return;
+            }
             // 场次已结束或重建时，旧子弹不能向新场次提交效果或回能。
             if (controller != null && (!controller.IsBattleActive || controller.Effects.Epoch != effectEpoch))
             {
@@ -197,7 +198,6 @@ namespace Framework.Gameplay.Battle
         /// </summary>
         private void OnDisable()
         {
-            if (gotimer != null) gotimer.Clear();
             armed = false;
             // 池中常驻子弹不得保活来源单位、GAS、战斗或命中目标。
             attacker = null;
@@ -248,7 +248,6 @@ namespace Framework.Gameplay.Battle
                         && BattleDataModule.TryGetSkillEnergyGain(attacker.Stats.NormalAtkId, out int gain) ? gain : 0;
                     if (hitGain > 0 && controller != null && controller.IsBattleActive)
                         controller.Resources.AddEnergy(attacker, hitGain);
-                    if (target != null) target.LastHitBy = attacker.UnitId; // 击杀归属（模拟层 Step 死亡扫描用）
                 }
                 // 命中效果（2026-11-04）：把实际命中单位作为显式目标结算伤害/效果
                 if (hitEffectId > 0 && target != null && attacker != null)
@@ -296,12 +295,13 @@ namespace Framework.Gameplay.Battle
 
             if (entry == null || entry.fxPrefab == null) return;
 
-            GameObject fx = ObjectsPool.Instance.Get(entry.fxPrefab, null, null);
+            string fxPool = nameof(CombatBullet) + "_Fx_" + entry.fxPrefab.name;
+            GameObject fx = ObjectsPool.Instance.Get(fxPool, entry.fxPrefab);
             if (fx == null) return;
 
             // y 轴对齐命中面法线（最短弧旋转）：命中特效喷发轴一般为 +Y，LookRotation(normal) 只对齐 +Z 会歪
             fx.transform.SetPositionAndRotation(hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal));
-            ObjectsPool.Instance.TimerPut(fx, entry.duration);
+            ObjectsPool.Instance.TimerPut(fxPool, fx, entry.duration);
         }
 
         #endregion
@@ -329,8 +329,8 @@ namespace Framework.Gameplay.Battle
             if (recycled) return;
 
             recycled = true;
-            if (gotimer != null) gotimer.Clear();
-            ObjectsPool.Instance.Put(gameObject);
+            if (string.IsNullOrEmpty(poolName)) Destroy(gameObject);
+            else ObjectsPool.Instance.Put(poolName, gameObject);
         }
 
         #endregion

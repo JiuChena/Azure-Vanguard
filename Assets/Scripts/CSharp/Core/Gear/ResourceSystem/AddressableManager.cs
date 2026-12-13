@@ -18,7 +18,7 @@ namespace Core.Gear
         private static readonly AddressableManager instance = new AddressableManager();
         public static AddressableManager Instance => instance;
 
-        // 全局资源释放事件，ReferenceCount 归零时广播，参数为完整 resourceKey
+        // 已加载资源的引用和在途申请都归零后广播，参数为完整资源键。
         public static event Action<string> OnResourceReleased;
 
         // 已加载资源缓存：resourceKey → ResourceEntry
@@ -50,18 +50,18 @@ namespace Core.Gear
                 throw new ArgumentException("Addressable key 不能为空。", nameof(key));
             }
 
-            // 构建资源ID、查询资源是否处于加载状态（正在加载则等待资源加载，否则自己发起加载）、等待并返回加载出的资源
-            string resourceKey = BuildResourceKey<T>(key);
-            ResourceEntry entry = await GetOrLoadEntryAsync<T>(resourceKey, key);
-            
-            //查询资源状态
-            if (!entry.IsLoaded || entry.Asset == null)
+            scope?.ThrowIfDisposed();
+            ResourceEntry entry = ReserveEntry<T>(BuildResourceKey<T>(key), key);
+            try
             {
-                throw new InvalidOperationException($"Addressable 资源加载失败：{key}({typeof(T).Name})");
+                await entry.Task;
+                return CreateLease<T>(entry, scope);
             }
-
-            return CreateLease<T>(entry, scope);
-        } 
+            finally
+            {
+                ReleaseReservation(entry);
+            }
+        }
 
         /// <summary>
         /// 异步获取常驻资源 Lease，适用于 UI 根节点等长期驻留资源，不会随 Scope 释放。
@@ -216,7 +216,7 @@ namespace Core.Gear
             foreach (KeyValuePair<string, ResourceEntry> pair in resources)
             {
                 ResourceEntry entry = pair.Value;
-                if (entry.ReferenceCount > 0) continue;
+                if (entry.ReferenceCount > 0 || entry.PendingAcquires > 0) continue;
 
                 entry.ReleaseHandle();
                 pendingRemoval ??= new List<string>(4);
@@ -250,7 +250,7 @@ namespace Core.Gear
         }
 
         /// <summary>
-        /// 释放指定 Lease 对应的资源引用。引用计数减 1，归零时释放底层 Handle 并广播释放事件。
+        /// 归还租约。没有引用或在途申请时才释放底层句柄并广播。
         /// </summary>
         internal void ReleaseLease(int leaseId, string resourceKey)
         {
@@ -266,13 +266,7 @@ namespace Core.Gear
                 Debug.LogError($"AddressableManager 检测到重复释放：{resourceKey}");
             }
 
-            // 引用计数归零：释放底层 Handle 并广播事件
-            if (entry.ReferenceCount == 0)
-            {
-                entry.ReleaseHandle();
-                resources.Remove(resourceKey);
-                OnResourceReleased?.Invoke(resourceKey);
-            }
+            ReleaseIfUnused(entry);
         }
 
         #endregion
@@ -284,6 +278,10 @@ namespace Core.Gear
         /// </summary>
         private ResourceLease<T> CreateLease<T>(ResourceEntry entry, ResourceScope scope) where T : Object
         {
+            scope?.ThrowIfDisposed();
+            if (!entry.IsLoaded || entry.Asset == null)
+                throw new InvalidOperationException($"Addressable 资源加载失败：{entry.Key}");
+
             // 分配 Lease ID（接近上限时回绕）
             int leaseId = nextLeaseId++;
             if (leaseId == int.MaxValue)
@@ -311,6 +309,7 @@ namespace Core.Gear
             List<object> keys, Addressables.MergeMode mergeMode, ResourceScope scope, bool requireSingleResult = false) where T : Object
         {
             // 解析多 key 命中的资源位置列表（IResourceLocation 包含具体资源路径与元数据）
+            scope?.ThrowIfDisposed();
             List<IResourceLocation> locations = await ResolveLocationsAsync<T>(keys, mergeMode);
 
             //单资产定位应唯一命中：>1 条说明数据配错（标签写错或组标签不规范）——加载前报错，
@@ -337,26 +336,29 @@ namespace Core.Gear
                     $"命中明细：\n  {string.Join("\n  ", detailLines)}");
             }
 
-            // 第一遍：全部加载成缓存条目；全部成功后才进入建 Lease 阶段
+            // 整批资源就绪之前保留每一项，失败时统一归还，避免只发出部分租约。
             List<ResourceEntry> entries = new List<ResourceEntry>(locations.Count);
-            for (int i = 0; i < locations.Count; i++)
+            try
             {
-                IResourceLocation location = locations[i];
-                // 优先以 InternalId 作为唯一资源键，防止同名 PrimaryKey（如 CH0221）在不同标签下发生缓存键碰撞
-                string uniqueKey = !string.IsNullOrEmpty(location.InternalId) ? location.InternalId : location.PrimaryKey;
-                string resourceKey = BuildResourceKey<T>(uniqueKey);
-                ResourceEntry entry = await GetOrLoadEntryByLocationAsync<T>(resourceKey, location);
-                if (!entry.IsLoaded || entry.Asset == null)
+                foreach (IResourceLocation location in locations)
                 {
-                    throw new InvalidOperationException($"Addressable 资源加载失败：{location.PrimaryKey}({typeof(T).Name})");
+                    scope?.ThrowIfDisposed();
+                    string uniqueKey = !string.IsNullOrEmpty(location.InternalId) ? location.InternalId : location.PrimaryKey;
+                    ResourceEntry entry = ReserveEntry<T>(BuildResourceKey<T>(uniqueKey), location);
+                    entries.Add(entry);
+                    await entry.Task;
+                    if (!entry.IsLoaded || entry.Asset == null)
+                        throw new InvalidOperationException($"Addressable 资源加载失败：{location.PrimaryKey}({typeof(T).Name})");
                 }
-                entries.Add(entry);
-            }
 
-            // 第二遍：统一建 Lease（引用计数 +1 并注册进 scope）
-            List<ResourceLease<T>> leases = new List<ResourceLease<T>>(entries.Count);
-            for (int i = 0; i < entries.Count; i++) leases.Add(CreateLease<T>(entries[i], scope));
-            return leases;
+                List<ResourceLease<T>> leases = new List<ResourceLease<T>>(entries.Count);
+                foreach (ResourceEntry entry in entries) leases.Add(CreateLease<T>(entry, scope));
+                return leases;
+            }
+            finally
+            {
+                foreach (ResourceEntry entry in entries) ReleaseReservation(entry);
+            }
         }
 
         /// <summary>
@@ -416,70 +418,41 @@ namespace Core.Gear
             return resources.TryGetValue(BuildResourceKey<T>(key), out entry);
         }
 
-        /// <summary>
-        /// 按确切资源位置（IResourceLocation）获取或异步加载资源条目。若已有缓存则等待其加载完成；否则发起新加载。
-        /// </summary>
-        /// <param name="resourceKey">完整 resourceKey（含类型前缀与唯一标识）</param>
-        /// <param name="location">解析后的确切 ResourceLocation</param>
-        private async Task<ResourceEntry> GetOrLoadEntryByLocationAsync<T>(string resourceKey, IResourceLocation location) where T : Object
+        // 等待前占用条目，防止先完成的调用者立即归还租约导致其他等待者拿到失效句柄。
+        private ResourceEntry ReserveEntry<T>(string resourceKey, object source) where T : Object
         {
-            // 已有缓存：等待其 Task 完成即返回
-            if (resources.TryGetValue(resourceKey, out ResourceEntry existingEntry))
+            if (!resources.TryGetValue(resourceKey, out ResourceEntry entry))
             {
-                await existingEntry.Task;
-                return existingEntry;
+                AsyncOperationHandle<T> handle = source is IResourceLocation location
+                    ? Addressables.LoadAssetAsync<T>(location)
+                    : Addressables.LoadAssetAsync<T>(source);
+                entry = new ResourceEntry(resourceKey, handle);
+                resources.Add(resourceKey, entry);
             }
-
-            // 无缓存：按确切位置发起新的 Addressables 异步加载，确保标签与实际资源严格对应
-            AsyncOperationHandle<T> handle = Addressables.LoadAssetAsync<T>(location);
-            ResourceEntry entry = new ResourceEntry(resourceKey, handle);
-            resources.Add(resourceKey, entry);
-
-            // 等待加载完成，失败则清理
-            await entry.Task;
-            if (!entry.IsLoaded)
-            {
-                entry.ReleaseHandle();
-                resources.Remove(resourceKey);
-            }
-
+            entry.PendingAcquires++;
             return entry;
         }
 
-        /// <summary>
-        /// 获取或异步加载资源条目。若已有缓存则等待其加载完成；否则发起新加载。
-        /// </summary>
-        /// <param name="resourceKey">完整 resourceKey（含类型前缀）</param>
-        /// <param name="addressableKey">Addressable 原始 key</param>
-        private async Task<ResourceEntry> GetOrLoadEntryAsync<T>(string resourceKey, string addressableKey) where T : Object
+        private void ReleaseReservation(ResourceEntry entry)
         {
-            // 已有缓存：等待其 Task 完成即返回
-            if (resources.TryGetValue(resourceKey, out ResourceEntry existingEntry))
-            {
-                await existingEntry.Task;
-                return existingEntry;
-            }
+            entry.PendingAcquires--;
+            ReleaseIfUnused(entry);
+        }
 
-            // 无缓存：发起新的 Addressables 异步加载
-            AsyncOperationHandle<T> handle = Addressables.LoadAssetAsync<T>(addressableKey);
-            ResourceEntry entry = new ResourceEntry(resourceKey, handle);
-            resources.Add(resourceKey, entry);
-
-            // 等待加载完成，失败则清理
-            await entry.Task;
-            if (!entry.IsLoaded)
-            {
-                entry.ReleaseHandle();
-                resources.Remove(resourceKey);
-            }
-
-            return entry;
+        private void ReleaseIfUnused(ResourceEntry entry)
+        {
+            if (entry.ReferenceCount != 0 || entry.PendingAcquires != 0) return;
+            if (!resources.TryGetValue(entry.Key, out ResourceEntry current) || current != entry) return;
+            resources.Remove(entry.Key);
+            bool loaded = entry.IsLoaded;
+            entry.ReleaseHandle();
+            if (loaded) OnResourceReleased?.Invoke(entry.Key);
         }
 
         /// <summary>
         /// 构建完整 resourceKey（FullTypeName::key），确保不同类型同名 key 不冲突。
         /// </summary>
-        private static string BuildResourceKey<T>(string key) where T : Object
+        internal static string BuildResourceKey<T>(string key) where T : Object
         {
             return typeof(T).FullName + "::" + key;
         }

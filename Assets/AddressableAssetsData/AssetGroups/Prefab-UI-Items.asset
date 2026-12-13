@@ -73,6 +73,41 @@ MonoBehaviour:
     - Item
     - UI
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9193b64b1bd04f93b1e7d74ca6340d33
+    m_Address: TeamEditRosterItem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Item
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d7e1c7111dde400f9879a36c0c35820a
+    m_Address: EnemyHudEffectIcon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Item
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 488df56e27b746828ce8ee1a2cc4526a
+    m_Address: CharacterHudEffectIcon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Item
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2750a3e8fae0408883028b5dec17f6c2
+    m_Address: BossHudEffectIcon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Item
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 42b93fc49fb451843a7b5f39e5f3e497
+    m_Address: EffectItem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Item
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
   m_SchemaSet:

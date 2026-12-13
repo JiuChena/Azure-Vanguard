@@ -68,6 +68,13 @@ namespace Framework.Gameplay.Battle
         // 普攻技能 id（CharacterSkillTable 主键；子弹命中回能读普攻行 energyGain 用）
         public readonly int NormalAtkId;
 
+        // 本场装配时锁定的技能等级与天赋 ID，天赋为零表示尚未解锁。
+        public readonly int TalentSkillId;
+        public readonly int NormalSkillLevel;
+        public readonly int SkillELevel;
+        public readonly int SkillQLevel;
+        public readonly int TalentSkillLevel;
+
         // 伤害加成（加法区，0 = 无加成；装配自 CharacterStats.DamageBonus，追奏/普攻伤害结算消费）
         public readonly float DamageBonus;
 
@@ -91,7 +98,9 @@ namespace Framework.Gameplay.Battle
             float blockRadius = 0.8f, int guardPointDamage = 0, int maxEnergy = 0,
             float energyRecharge = 1f, int skillEId = 0, int skillQId = 0, int normalAtkId = 0,
             float damageBonus = 0f, float healBonus = 0f, string targetingPolicy = null, bool isBoss = false,
-            string attackAttribute = null, string armorAttribute = null)
+            string attackAttribute = null, string armorAttribute = null,
+            int talentSkillId = 0, int normalSkillLevel = 1, int skillELevel = 1,
+            int skillQLevel = 1, int talentSkillLevel = 0)
         {
             MaxHp = maxHp;
             AttackAttribute = attackAttribute?.Trim();
@@ -115,6 +124,11 @@ namespace Framework.Gameplay.Battle
             SkillEId = skillEId;
             SkillQId = skillQId;
             NormalAtkId = normalAtkId;
+            TalentSkillId = talentSkillId;
+            NormalSkillLevel = normalSkillLevel;
+            SkillELevel = skillELevel;
+            SkillQLevel = skillQLevel;
+            TalentSkillLevel = talentSkillLevel;
             DamageBonus = damageBonus;
             HealBonus = healBonus;
             TargetingPolicy = targetingPolicy;

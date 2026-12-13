@@ -19,6 +19,9 @@ using UnityEngine.UI;
 /// </summary>
 public class UnitStatPanel : MonoBehaviour
 {
+    private const string EffectPool = nameof(UnitStatPanel) + "_EffectItem";
+    private const string TagPool = nameof(UnitStatPanel) + "_TagItem";
+
     // buff 影响行的数值高亮色（Modified 行）
     private static readonly Color BuffHighlightColor = new Color(1f, 0.9f, 0.25f);
 
@@ -42,7 +45,7 @@ public class UnitStatPanel : MonoBehaviour
     // Tracks whether the details page owns the current open interaction.
     private bool open;
 
-    // Battle session paused by this page, or zero if the page did not change the pause state.
+    private const string DetailsPauseSource = nameof(UnitStatPanel) + ".Details";
     private int pausedBattleSession;
 
     // 已渲染技能的选中单位 id（技能/头像仅在单位变化时刷新一次；null = 未刷新过）
@@ -53,6 +56,7 @@ public class UnitStatPanel : MonoBehaviour
 
     // The regular HUD page shown when the unit details are closed.
     private GameObject normalPage;
+    private CombatPanel owner;
 
     // Original text colors for the bound stat rows, used to restore non-modified values.
     private Color[] rowNormalColors;
@@ -66,8 +70,7 @@ public class UnitStatPanel : MonoBehaviour
     // Buff 行模板缺失告警只报一次
     private bool effectTemplateWarned;
 
-    // Buff 行模板保护已做（首见把模板实例失活，防其作为幻影行渲染；仅一次）
-    private bool effectTemplateDisabled;
+    private int effectRowsVersion;
 
     /// <summary>面板当前是否打开（CombatPanel 探针据此决定是否接点击）。</summary>
     public bool IsOpen => open;
@@ -176,10 +179,10 @@ public class UnitStatPanel : MonoBehaviour
         Open();
     }
 
-    /// <summary>Binds the sibling HUD page and starts with details closed.</summary>
-    /// <param name="hudPage">The NormalPage under CombatPanel.</param>
-    internal void InitializePages(GameObject hudPage)
+    /// <summary>接入战斗面板和普通 HUD，初始收起单位详情。</summary>
+    internal void InitializePages(CombatPanel panel, GameObject hudPage)
     {
+        owner = panel;
         normalPage = hudPage;
         gameObject.SetActive(false);
     }
@@ -194,12 +197,7 @@ public class UnitStatPanel : MonoBehaviour
         if (isActiveAndEnabled)
         {
             SuppressHud();
-            CombatService battle = CombatService.Instance;
-            if (battle.IsBattleActive && !battle.SimulationPaused)
-            {
-                pausedBattleSession = battle.BattleSessionId;
-                battle.TogglePause();
-            }
+            pausedBattleSession = CombatService.Instance.RequestPause(DetailsPauseSource);
         }
         lastUnitId = null;
         SynchronizeTabs();
@@ -212,14 +210,15 @@ public class UnitStatPanel : MonoBehaviour
     {
         if (!open) return;
         open = false;
+        lastUnitId = null;
+        lastEffectSignature = null;
+        ClearEffectRows();
+        ClearTagContent();
 
-        // Restore only a pause owned by this page in the same battle session.
         if (pausedBattleSession != 0)
         {
-            CombatService battle = CombatService.Instance;
-            int session = pausedBattleSession;
+            CombatService.Instance.ReleasePause(DetailsPauseSource, pausedBattleSession);
             pausedBattleSession = 0;
-            if (battle.BattleSessionId == session && battle.SimulationPaused) battle.TogglePause();
         }
 
         gameObject.SetActive(false);
@@ -365,7 +364,7 @@ public class UnitStatPanel : MonoBehaviour
         return sb.ToString();
     }
 
-    // 重渲染 buff 行：先回池现有行 → 无 buff 直接清空 → 模板缺失告警一次 → 池化克隆 + 填元数据
+    // 重渲染效果行：归还旧条目，再从独立预制体对应的池领取并绑定数据。
     // 效果数据查 EffectsTable（一条 effect 自带 name/icon/desc；BuffTable 已于 2026-11-01 删除）
     private void RefreshEffectRows(BuffRuntimeData buffData, string signature)
     {
@@ -384,84 +383,52 @@ public class UnitStatPanel : MonoBehaviour
             }
             return;
         }
-        ProtectEffectTemplate(template);
-
         Transform content = view.EffectContentRoot != null ? view.EffectContentRoot.transform : null;
+        if (content == null) return;
         foreach (EffectInstance buff in buffData.Effects)
         {
             if (buff == null || !buff.Definition.ShowInUI) continue;
-            GameObject clone = ObjectsPool.Instance.Get(template, content);
+            GameObject clone = ObjectsPool.Instance.Get(EffectPool, template, owner?.PanelName, content, worldPositionStays: false);
             if (clone == null) continue;
-            // 挂载后归一变换：Item 模板 pivot 在中心（0.5,0.5），直接 localPosition=0 会让中心贴父左上、
-            // 整体偏移出界；改为左上锚定 + pivot 左上 + 行序纵向堆叠（Effect 页 Content 左上布局）
-            RectTransform rt = clone.GetComponent<RectTransform>();
-            if (rt != null)
-            {
-                rt.localScale = Vector3.one;
-                rt.anchorMin = new Vector2(0f, 1f);
-                rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(0f, -effectRows.Count * rt.sizeDelta.y);
-                // z 轴归零：池化克隆 + SetParent(worldPositionStays) 后 z 漂到 -8000，UI 应同一平面
-                Vector3 localPos = rt.localPosition;
-                localPos.z = 0f;
-                rt.localPosition = localPos;
-            }
-            else
-            {
-                clone.transform.localScale = Vector3.one;
-                clone.transform.localPosition = Vector3.zero;
-            }
+            // 列表内容区的 GridLayoutGroup 负责尺寸、间距和位置。
+            clone.transform.SetAsLastSibling();
 
             EffectItemView row = clone.GetComponent<EffectItemView>();
-            if (row == null) continue;
+            if (row == null)
+            {
+                ObjectsPool.Existing?.Put(EffectPool, clone, worldPositionStays: false);
+                continue;
+            }
             effectRows.Add(row);
 
             bool found = EffectDataLibrary.TryGet(buff.EffectId, out EffectRow effectRow);
             WriteText(row.buffName, found ? $"{effectRow.Name} ×{buff.Stacks}" : $"#{buff.EffectId}");
             WriteText(row.buffDesc, found ? effectRow.Desc : string.Empty);
             if (!found || string.IsNullOrEmpty(effectRow.Icon)) continue;
-            LoadEffectIconAsync(row, effectRow.Icon, signature);
+            LoadEffectIconAsync(row, effectRow.Icon, effectRowsVersion);
         }
     }
 
     // 现有 buff 行全部回池（reconcile 前置；行根可能被回收，集合同时清空）
     private void ClearEffectRows()
     {
+        effectRowsVersion++;
         for (int i = 0; i < effectRows.Count; i++)
         {
-            GameObject rowRoot = effectRows[i].gameObject;
-            if (rowRoot != null) ObjectsPool.Instance.Put(rowRoot);
+            EffectItemView row = effectRows[i];
+            if (row == null) continue;
+            if (row.buffIcon != null) row.buffIcon.sprite = null;
+            ObjectsPool.Existing?.Put(EffectPool, row.gameObject, worldPositionStays: false);
         }
         effectRows.Clear();
     }
 
-    // Buff 行模板保护：模板实例若仍激活（设计期当行用），首见失活防其作为幻影行渲染（仅一次）
-    private void ProtectEffectTemplate(GameObject template)
-    {
-        if (effectTemplateDisabled || template == null) return;
-        if (template.activeSelf)
-        {
-            template.SetActive(false);
-            Debug.LogWarning("[UnitStatPanel] Effect 页行模板实例仍激活（应只作模板），已失活防幻影行。", this);
-        }
-        effectTemplateDisabled = true;
-    }
-
-    // Buff 图标异步加载（失败保留默认图）；回包时签名已变（行已回池/重渲染）则丢弃
-    private async void LoadEffectIconAsync(EffectItemView row, string icon, string signature)
+    // 效果图标随战斗面板释放，旧绑定的异步回包直接丢弃。
+    private async void LoadEffectIconAsync(EffectItemView row, string icon, int version)
     {
         if (string.IsNullOrEmpty(icon) || row.buffIcon == null) return;
-        Sprite sprite;
-        try
-        {
-            sprite = await IconLibrary.GetAsync(icon);
-        }
-        catch (System.Exception)
-        {
-            return; // icon 资产未配（Addressables 无 Location）→ 静默跳过，保留默认图
-        }
-        if (sprite != null && row.buffIcon != null && lastEffectSignature == signature)
+        Sprite sprite = await IconLibrary.GetAsync(icon, owner?.ResourceScope);
+        if (this != null && row != null && sprite != null && row.buffIcon != null && effectRowsVersion == version)
         {
             row.buffIcon.sprite = sprite;
         }
@@ -546,8 +513,10 @@ public class UnitStatPanel : MonoBehaviour
                 continue;
             }
 
-            int level = SkillLevelForType(unit.UnitId, row.SkillType);
-            WriteText(row.SkillName, string.Format(row.NameLevelFormat ?? "{0}", skillRow.Name, level));
+            int level = SkillLevelForType(unit.Stats, row.SkillType);
+            WriteText(row.SkillName, level > 0
+                ? string.Format(row.NameLevelFormat ?? "{0}", skillRow.Name, level)
+                : $"{skillRow.Name} (Locked)");
             string desc = SkillDataLibrary.FormatDesc(skillRow, level);
             WriteText(row.SkillDescription, desc ?? string.Empty);
             if (row.RowRoot != null && !row.RowRoot.activeSelf) row.RowRoot.SetActive(true);
@@ -565,20 +534,16 @@ public class UnitStatPanel : MonoBehaviour
     }
 
     // 技能等级：角色走仓库养成条目（CharacterSkillLevelTable 对应等级），无条目/敌人回退 1
-    private static int SkillLevelForType(string unitId, string skillType)
+    /// <summary>战斗详情读取本场快照，天赋 0 级为未解锁。</summary>
+    private static int SkillLevelForType(BattleUnitStats stats, string skillType)
     {
-        int level = 1;
-        if (CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry) && entry != null)
+        return skillType switch
         {
-            switch (skillType)
-            {
-                case CharacterSkillRow.SkillTypes.E: level = entry.skillLevelE; break;
-                case CharacterSkillRow.SkillTypes.Burst: level = entry.skillLevelQ; break;
-                case CharacterSkillRow.SkillTypes.Talent: level = entry.skillLevelTalent; break;
-                default: level = entry.skillLevelNormal; break;
-            }
-        }
-        return Mathf.Max(level, 1);
+            CharacterSkillRow.SkillTypes.E => stats.SkillELevel,
+            CharacterSkillRow.SkillTypes.Burst => stats.SkillQLevel,
+            CharacterSkillRow.SkillTypes.Talent => stats.TalentSkillLevel,
+            _ => stats.NormalSkillLevel,
+        };
     }
 
     // 技能图标异步加载（失败保留默认图）；回包时已切单位则丢弃
@@ -654,7 +619,7 @@ public class UnitStatPanel : MonoBehaviour
     private async Task RefreshTagsAsync(RectTransform content, CharacterTagDecl[] tags, string unitId)
     {
         if (content == null) return;
-        for (int i = content.childCount - 1; i >= 0; i--) ObjectsPool.Instance.Put(content.GetChild(i).gameObject);
+        ClearTagContent();
         if (chTagPrefab == null || tags == null || tags.Length == 0) return;
 
         SpriteAtlas atlas = await EnsureTagAtlasAsync();
@@ -662,7 +627,7 @@ public class UnitStatPanel : MonoBehaviour
 
         foreach (CharacterTagDecl tag in tags)
         {
-            GameObject go = ObjectsPool.Instance.Get(chTagPrefab, content);
+            GameObject go = ObjectsPool.Instance.Get(TagPool, chTagPrefab, owner?.PanelName, content, worldPositionStays: false);
             if (go == null) continue;
             // 挂载后归一变换（池的 Instantiate 在无父状态克隆会放大尺度；与培养面板同口径）
             go.transform.localScale = Vector3.one;
@@ -670,27 +635,22 @@ public class UnitStatPanel : MonoBehaviour
             CHTagView cell = go.GetComponent<CHTagView>();
             if (cell == null) continue;
 
-            if (cell.tagImage != null)
-            {
-                Sprite tagSprite = atlas.GetSprite($"Tag_{tag.Name}");
-                cell.tagImage.sprite = tagSprite;
-                cell.tagImage.enabled = tagSprite != null;
-            }
-            if (cell.emojiImage != null)
-            {
-                Sprite emoji = tag.Extras != null && tag.Extras.Length > 0 ? atlas.GetSprite(tag.Extras[0]) : null;
-                cell.emojiImage.sprite = emoji;
-                cell.emojiImage.enabled = emoji != null;
-            }
+            string emoji = tag.Extras != null && tag.Extras.Length > 0 ? tag.Extras[0] : null;
+            cell.BindSprites(atlas, $"Tag_{tag.Name}", emoji);
         }
     }
 
     // 标签容器清空（敌人 v1：无标签，回池全部单元格）
     private void ClearTagContent()
     {
-        if (view.TagContent == null) return;
+        if (view == null || view.TagContent == null) return;
         for (int i = view.TagContent.childCount - 1; i >= 0; i--)
-            ObjectsPool.Instance.Put(view.TagContent.GetChild(i).gameObject);
+        {
+            Transform child = view.TagContent.GetChild(i);
+            if (!child.TryGetComponent(out CHTagView cell)) continue;
+            cell.ClearSprites();
+            ObjectsPool.Existing?.Put(TagPool, child.gameObject, worldPositionStays: false);
+        }
     }
 
     // 定位类型 → Tag 图集 Tag_Small_* 切片名（培养面板同口径映射；空/未知回退 DPS）

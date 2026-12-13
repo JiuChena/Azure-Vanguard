@@ -1,26 +1,29 @@
 ---
 tags: [project, ui, panels]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-13
 ---
 
 # UI 面板总览
 
 代码根：`Assets/Scripts/CSharp/Bissness/UI/`（Control / View / Module / Item / UIPath）。UI 框架机制见 [[03-框架/UI框架-UISystem]]；新面板流程见 [[02-流程SOP/SOP-新加UI面板]]；模板见 [[06-模板/模板-UI-MVC三件套]]。
 
-## 面板清单（2026-10-14）
+## 面板与打开入口
 
 | 面板 | Control（`Panels/Control/`） | UILayer | 打开方式 | 详文 |
 |---|---|---|---|---|
-| PreloadPanel（启动加载） | PreloadPanel.cs | Top | `Preloader.Start` 首开 | 本文 §启动流程 |
-| HomePanel（主城） | HomePanel.cs | —（prefab 加载） | 场景激活后打开 | [[04-模块/面板-HomePanel]] |
-| CombatSelectPanel（出战选择） | CombatSelectPanel.cs | — | 菜单栏 combat 入口 | 本文 §CombatSelectPanel |
-| CombatReadinessPanel（战备） | Control 根挂（场景常驻 Preload.unity） | — | 尚未走 PanelManager 流程 | 本文 §CombatReadinessPanel |
-| CharacterListPanel（角色列表） | CharacterListPanel.cs | Mid | 菜单栏 cultivated 入口 | 本文 §CharacterListPanel |
-| CultivatePanel（角色养成） | CultivatePanel.cs | Top | 列表项点击 | [[04-模块/面板-CultivatePanel]] |
-| NoticePanel（提示弹窗） | NoticePanel.cs | — | 代码请求（如 TrinketManager 拒绝提示） | 本文 §NoticePanel |
-| FormationPanel（战备/编队） | FormationPanel.cs | Addressables: FormationPanel | 已接入 | 本文 §FormationPanel |
-| TeamEditPanel（独立编队编辑） | TeamEditPanel.cs | Addressables: TeamEditPanel | 已接入 | 本文 §FormationPanel |
+| PreloadPanel（启动加载） | PreloadPanel.cs | Top + 3 | `Preloader.Start` | 本文 §启动流程 |
+| HomePanel（主城） | HomePanel.cs | Bot + 1 | 启动或从战斗返回 | [[04-模块/面板-HomePanel]] |
+| CombatSelectPanel（出战选择） | CombatSelectPanel.cs | Mid + 1 | 主城出击、结算返回 | 本文 §CombatSelectPanel |
+| CharacterListPanel（角色列表） | CharacterListPanel.cs | Mid + 2 | 主城 studentsButton | 本文 §CharacterListPanel |
+| CultivatePanel（角色养成） | CultivatePanel.cs | Mid + 4 或 Top + 4 | 主城直达或角色列表进入 | [[04-模块/面板-CultivatePanel]] |
+| NoticePanel（提示弹窗） | NoticePanel.cs | System + 2 | 启动后常驻，接收提示 | 本文 §NoticePanel |
+| FormationPanel（战备） | FormationPanel.cs | Mid + 5 | 主关卡列表进入 | 本文 §FormationPanel |
+| TeamEditPanel（编队编辑） | TeamEditPanel.cs | Top + 10 | 战备面板打开，保留战备实例 | 本文 §FormationPanel |
+| LoadingPanel（加载过渡） | LoadingPanel.cs | System + 1 | `LoadingPanel.TrySubmitAsync` | [[03-框架/UI框架-UISystem#游戏内加载过渡]] |
+| StatPanel（血条） | StatPanel.cs | Bot + 2 | 由战斗服务打开和关闭 | [[04-模块/战斗框架]] |
+| CombatPanel（战场交互） | CombatPanel.cs | Mid + 3 | 由战斗服务打开和关闭 | [[04-模块/战斗框架]] |
+| CombatStatePanel（开场与结果） | CombatStatePanel.cs | Top + 2 | 由战斗服务按需打开 | [[04-模块/战斗框架]] |
 
 View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/Generic/`（GearBar）。通用小组件在 `UI/Item/`（ToggleHelper/ToggleMarkList/SwitchScene/Tag）。
 
@@ -38,23 +41,23 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 
 ## 面板共性运作流程（各面板同款，写新面板照抄）
 
-1. **初始化顺序**：`ComponentInit`（缓存组件）→ `EventInit`（注册事件+按钮）→ `Bind`（接数据）
-2. **事件成对**：`EventInit` 注册 ↔ `OnDestroy` 反注册（PanelBase 无 onClose 钩子，用 OnDestroy + base 释放 ResourceScope）
-3. **池化刷新**：列表项不 Destroy——旧 Item 全部回池（立即移出内容区）→ 新排序逐个 `Get`+FillCell；Get 后强制 `localScale=one`；监听 `RemoveAllListeners` 后重绑（见 [[03-框架/对象池-ObjectsPool]] 四铁律）
+1. **初始化顺序**：`Awake` 调 `EventInit` 注册事件，`Start` 调 `ComponentInit` 初始化组件。打开回调中的 `Bind` 可能先于 `Start`。
+2. **事件成对**。`EventInit` 注册，`HidePanel` 先归还条目，`OnDestroy` 注销并调用基类释放作用域。
+3. **池化刷新**：动态列表执行 [[_规范/项目规范#动态列表接入细则]]，实际调用见 [[03-框架/对象池-ObjectsPool]]。
 4. **Bind 双路径**：`OpenPanel` 回调 + 已开时 `GetPanel` 探测直呼补挂（OpenPanel 重名去重会吞回调）
 5. **异步回包竞态**：回包时校验单元格绑定 id 未改绑（池化复用防串数据）
 6. **图标加载**：统一 IconLibrary（[[03-框架/资源加载-AddressableManager]]），取不到保留场景默认图
-7. **文本英文**：代码流向 .text 的字符串一律英文（字体缺中文字形）；配置表/SO 来源的显示名除外
-8. **接线**：预制体引用不手拖，走 AgentScripts 幂等脚本 SerializedObject 绑定 + 盘上回读断言（[[06-模板/模板-AgentScripts]]）
+7. **文本英文**：面向玩家的文案与项目配置默认英文。明确指定或用户自行配置的内容沿用其约定。
+8. **接线**：配置序列化引用，导入后回读检查。动态列表逐个核对空容器和独立模板，见 [[02-流程SOP/SOP-新加UI面板]]。
 
 ## Preload 启动流程
 
 `Preloader.Start` → `PanelManager.OpenPanel<PreloadPanel>`（Top 层）→ **开场动画（Animator 默认状态，驱动溶解材质）播完后** → `LoadSceneManager.LoadSceneAsync(Home)` → 场景激活后打开 HomePanel。
 
 - 加载开始时机由 `PreloadPanel.AddDisplayFinishedListener` 控制：面板在 `OnUpdate` 检测 Animator 默认状态（离开该状态或 normalizedTime ≥ 1 即完成），无 Animator 时兜底立即放行
-- 加载进度经 `EventNames.LoadSceneProgress` 广播，PreloadPanel 刷新进度文本；进度满 → `ClosePanel`（退出动画 + `CloseDelay` 延迟销毁）
+- `Preloader` 把场景进度与配置预热合并为 `PreloadProgressChanged`。`PreloadPanel` 接收总进度，满进度时请求关闭。
 - 注意 `PanelManager.OpenPanel` 的 callback 是 `DisplayPanel()` 后同帧触发的，**不能**当"动画播完"用
-- 新账号初始化：`Preloader.Start` 在 `MessageTool.Init()` 后、任何 UI 读档前调用 `PlayerDataCenter.EnsureNewAccountDefaults()`（[[04-模块/玩家数据中心]]）
+- 新账号初始化在 `Preloader.Start` 内等待 `PlayerDataCenter.EnsureNewAccountDefaultsAsync()` 完成，随后才启动读档界面。见 [[04-模块/玩家数据中心]]。
 
 ## GearBar（自管理复用组件，2026-09-28 重构定稿）
 
@@ -62,37 +65,45 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 
 - Awake 绑默认按钮（设置/回主页 TODO log 占位；**信用点/星光石加号 = 调试期添加模式** `InventoryManager.AddItem(Gold/StarlightStone, 数量)`，单次数量 Inspector 字段 `moneyAddAmount=10000`/`starLightStoneAddAmount=1000` 可配；体力加号 TODO log，体力域暂缓；BindDefault 空引用防御）
 - OnEnable 注册 `BagUpdated` 并首刷货币文本（体力 0 占位）、OnDisable 反注册
-- `RefreshCurrencyTexts()` / `RegisterGoBack(action, hint)` 为实例方法；**RegisterGoBack 已收窄单参数**（2026-10-14）
-- CombatReadinessPanel 只剩 `RegisterGoBack` 一行接线
+- `RefreshCurrencyTexts()` 和 `RegisterReback(Reback)` 为实例方法。战备页的返回按钮交给本面板的 `Reback`。
 - **HomePanel_Status 仍是独立分区未并入 GearBar（归并待拍板）**，但主城添加模式已于 2026-10-06 在 Control 接线（字段名注意：主城 View 是小写 `starlightStoneAddButton`，GearBar 是大写 L）
 
 ## FormationPanel（战备界面）
 
-`CombatSelectPanel` 通过 PanelManager 打开 Addressables 的 `FormationPanel` 预制体；返回原选关面板。
+`CombatSelectPanel` 在打开回调中调用 `FormationPanel.Initialize(stageId)`。回退时返回原选关实例，出击时把关卡 ID 和当前编队快照交给 `CombatService`。
 
-- `LeftBar/Scroll View/Viewport/Content`：编队单选页签，按已有样式补齐至存档定义的六套编队，点击刷新八个槽位。
+- `LeftBar/Scroll View/Viewport/Content`：预制体内固定六个编队页签，点击刷新对应的八个槽位。
 - `CHTeam-1/CHTeam-2` 分别承载槽位 1–4、5–8 的模型与信息，两组只显示一组；`Bot/TeamOtherList` 显示另一组的头像、等级、星级和角色定位，使用 `LeftBar/SwitchCHPage`（`ChangePage`）切换。底部列表的布局可以从右向左适配，但逻辑槽位始终按画面从左到右排列为 1、2、3、4 或 5、6、7、8。大小槽位都固定保留，空位仅显示槽内的 `Empty`，有角色时显示信息栏（大槽 `CHInfo`、小槽 `Display`）。
-- `RightBar/TeamEdit` 打开独立的 `TeamEditPanel`，面板接收当前编队索引并直接复用既有仓库、配置表和 `FormationTeamManager`；关闭或完成后战备面板刷新当前槽位和模型展示。
+- `RightBar/TeamEdit` 在 Top 层打开独立的 `TeamEditPanel`。战备面板及模型预览保持激活，由编辑面板的全屏遮罩拦截指针。编辑面板接收当前编队索引，复用既有仓库、配置表和 `FormationTeamManager`。关闭、完成或按 ESC 时只收起编辑面板，原战备实例刷新当前槽位和模型，保留原页签。
 - 独立编辑页使用 `TeamEditPanel.prefab` 的布局。右侧候选名单、左上角色详情和底部八槽的头像都使用预制体原配的 `CHAvatar_Small_{unitId}`，不回退到其他头像版式。
+- 右侧名单复用条目自带的 `Button`：点击查看角色，同时加入或移出编队；编队满八人时点击未入队角色只查看。选中和槽位号按存档刷新，不为条目额外挂 `Toggle`。
+- 右侧名单从 `TeamEditRosterItem` 独立预制体对应的池取条目，固定八个编队槽继续使用面板内的槽位。
+- 编队编辑内容容器以 `2670 × 1200` 为参考分辨率，整体按 `min(当前宽 / 2670, 当前高 / 1200)` 等比缩放。容器的本地倍率扣除共享 Canvas 已施加的倍率，根遮罩与其他面板保持不变。
 - 技能与装备仍由原有两个单选页签切换。装备页的前三格对应当前角色穿戴的三个饰品，图标在预制体原框内等比显示。第四格仅保留节点，不显示、不绑定；角色专属武器不占饰品格。
 - 动态素材沿用既有 Addressables 分组与标签：头像 `Sprite-Character-Avatar-Small` / `CHAvatar_Small`，技能图标 `Sprite-Character-Skill-Icon` / `CHSkillIcon`，饰品图标 `Sprite-ItemIcon-Trinket` / `Trinket`，定位图集 `Tag`。单图和 `Tag` 图集均绑定 `TeamEditPanel.ResourceScope`；关闭面板后由作用域释放。若图集加载与关板竞态，迟到的租约会显式归还。配置表通过共享 `DataTableManager` 加载，字节资源读完即释放，表数据作为共享缓存保留。
+- 战备角色模型由独立 Addressables 组 `Prefab-Unit-Character-Formation` 提供，按角色 ID 和 `Formation` 标签定位。战备 Variant 沿用角色模型和轨道绑定，移除培养页转向组件，改挂 `FormationModelDisplay`；显示时播放 Director 上配置的正面 `Stat` Timeline，可切换 Timeline，不修改朝向。
+- 战备模型由 Canvas 外独立场地上的单台透视相机渲染到透明 RT，前后四槽与编队切换共用相机和纹理。场地按面板方向偏移出主镜头，不继承 Canvas 缩放；原 `LayerInBGUI` 挂点只决定各槽的位置和固定朝向，模型保留预制体缩放，画面中的大小由预览相机取景控制。RT 通过底图上方、槽位信息下方的 `ModelPreview` 绘制，参与原有 Canvas 排序；隐藏面板时停用场地，关闭时销毁场地并释放 RT，不改变 LoadingPanel 或共享 Canvas 的管理方式。
+- 战备 RT 依赖 Alpha 做 UI 合成。General Toony 的不混合描边通道保留材质描边 RGB，但输出不透明覆盖，避免旧材质的描边颜色 Alpha 为零时轮廓消失。
+- General Toony 的 `ScreenNormalPixels` 模式沿网格平滑法线在屏幕上的投影方向外扩，以材质像素宽度和顶点色尖端权重定幅。战备预览相机绘制期间用 `RawImage` 的最终显示尺寸，避免 RT 降采样让描边变粗；普通相机沿用自身画幅。
 - `Bot/Combat/Button` 走原有编队校验及 LoadingPanel 入战流程。拖拽换位通过 `CharacterInformation` 查找槽位并交换存档数据，不修改布局位置。
 - `TeamEffect`、`SupportSkills` 和 `EnemyInfo` 保留面板预留入口，未接入新业务。
 
 ## CharacterListPanel（角色列表面板，2026-10-06）
 
-主城菜单栏"培养"入口 → `PanelManager.OpenPanel<CharacterListPanel>(UIPath.CHARACTERLISTPANEL, UILayer.Mid)`；Addressables 组 Prefab-UI-Panels-Normal（地址 `CharacterListPanel`，预制体 `Prefabs/UI/Character/`）。养成 UI 第一层；列表项点击进 CultivatePanel（[[04-模块/面板-CultivatePanel]]）。
+主城 `studentsButton` 通过 `OpenPanel<CharacterListPanel>(UIPath.CHARACTERLISTPANEL, UILayer.Mid, 2, rebackPanel: this)` 打开角色列表。列表项点击进入 [[04-模块/面板-CultivatePanel]]。
 
 - **MVC**：`Control/CharacterListPanel.cs`（PanelBase）+ `View/CharacterList/CHListView.cs`（挂 CHList 页根：scrollContent + sortType）+ `View/CharacterList/CHListItem.cs`（列表项卡片纯引用：rarityBg/iconImg/nameText/levelText）；列表项预制体 `CHListItem.prefab`（215×245，按 Content 格子尺寸生成，字体取面板 Title）
-- **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（DataTableManager 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色图标 = 小头像 `IconLibrary.GetCharacterAvatarAsync(VariantSmall, unitId)`
-- **行为**：排序下拉框（Default/Rarity/Level，选项运行时填充，变更重刷）；仓库事件（CharacterAcquired/CharacterDataUpdated）→ 列表自动跟随，OnDestroy 反注册；GearBar `RegisterGoBack` → ClosePanel
+- **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（DataTableManager 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色列表用 `IconLibrary.GetCharacterAvatarAsync(VariantCollection, unitId, ResourceScope)`，战备底栏和编队编辑的小头像使用 `VariantSmall`。
+- **行为**。排序下拉框支持 Default、Rarity、Level。角色获取及成长广播驱动列表刷新，销毁时退订。返回按钮绑定 `Reback`。
 - **池化刷新**：见"共性运作流程"第 3 条（本面板是先例出处）
-- **点击入口**：列表项 → `OpenCultivate(unitId)`——先 `GetPanel<CultivatePanel>` 探测（已开直接 `Bind(unitId)` 补挂），未开则 `OpenPanel<CultivatePanel>(UIPath.CULTIVATEPANEL, UILayer.Top, p => p.Bind(unitId))`
+- **点击入口**。`OpenCultivate(unitId)` 复用已打开的养成面板，或在 `UILayer.Top, 4` 打开新实例并绑定角色。
 - **接线**：`AgentScripts/SetupCharacterListPanel.cs`（幂等）——生成 cell 预制体 + LoadPrefabContents 挂 CHListView/CharacterListPanel 并回写 gearBar/chListView/itemPrefab/avatarAtlas（Control 私有字段走 SerializedObject）
 
 ## CombatSelectPanel（出战选择，2026-10-13 前后落地）
 
-`Control/CombatSelectPanel.cs` + View 五件（`View/CombatSelectPanel/`：CombatSelectPanelView / CombatSelectMainPageView / CombatSelectMainStagePageView / CombatSelectLevelItemView / CombatSelectCharacterAgent）。接线脚本 `AgentScripts/SetupCombatSelectPanel.cs`。关卡/出战玩法层未建，面板结构先行。
+`CombatSelectPanel` 从 `StageTable` 按顺序建立关卡列表，由 `StageProgressManager.IsCleared` 判定下一关是否解锁。选择关卡时传递本次关卡 ID。战斗结束后 `CombatService` 打开大厅和选关，调用 `EnterMainStagePage()`。返回时先退到出击菜单，再回大厅。
+
+`S-Rank Progress` 显示历史最高评级为 S 的关卡数和当前关卡总数。章节完成标记在列表非空且每关都已通关时点亮。无评级通关同样解锁下一关并计入章节完成，不增加 S 级计数。
 
 ## NoticePanel（提示弹窗）
 

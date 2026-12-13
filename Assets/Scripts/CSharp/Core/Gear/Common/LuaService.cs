@@ -72,6 +72,15 @@ namespace Core.Gear
         public LuaTable LoadInstance(TextAsset script)
         {
             if (script == null) throw new ArgumentNullException(nameof(script));
+            return LoadInstance(script.bytes, script.name);
+        }
+
+        /// <summary>以独立作用域执行脚本字节，调用方负责释放返回表。</summary>
+        /// <param name="source">脚本内容。</param>
+        /// <param name="name">供 Lua 堆栈显示的资源名称或地址。</param>
+        /// <returns>脚本返回的实例表。</returns>
+        internal LuaTable LoadInstance(byte[] source, string name)
+        {
             LuaEnv env = Environment;
             using LuaTable scope = env.NewTable();
             using LuaTable metaTable = env.NewTable();
@@ -79,7 +88,7 @@ namespace Core.Gear
             scope.Set("_G", scope);
             scope.SetMetaTable(metaTable);
 
-            object[] results = env.DoString(script.bytes, "@" + script.name, scope);
+            object[] results = env.DoString(source, "@" + name, scope);
             LuaTable instance = results.Length > 0 ? results[0] as LuaTable : null;
             foreach (object result in results)
                 if (result is LuaBase reference && !ReferenceEquals(reference, instance)) reference.Dispose();

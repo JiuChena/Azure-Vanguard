@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Core.Gear
 {
     /// <summary>
-    /// 音频管理器：集中管理音频池与音量事件，播放计时由各音频物体上的 GOTimer 注入回池回调完成。
+    /// 音频管理器统一管理播放、音量和音源池回收。
     /// </summary>
     public class AudioManager
     {
@@ -20,6 +20,8 @@ namespace Core.Gear
 
         // 所有池化 AudioSource 的父节点
         private Transform _root;
+        // 更新时收集到期或销毁的音源，遍历结束后再归还。
+        private readonly List<AudioSource> _expiredSources = new List<AudioSource>();
 
         private AudioManager()
         {
@@ -51,14 +53,8 @@ namespace Core.Gear
             source.loop = loop;
             source.gameObject.SetActive(true);
             ApplyTypeSettings(source, type);
-            _activeAudios[source] = new ActiveAudioInfo(type);
-
-            // 非循环：向 GOTimer 注入回池回调，到点自动回收；循环由调用方手动 AudioStop
-            if (!loop)
-            {
-                GOTimer timer = source.GetComponent<GOTimer>();
-                if (timer != null) timer.Register(clip.length + 0.5f, () => ReleaseSource(source));
-            }
+            _activeAudios[source] = new ActiveAudioInfo(type,
+                loop ? double.PositiveInfinity : Time.timeAsDouble + clip.length + 0.5d);
 
             source.Play();
             callback?.Invoke(source);
@@ -94,7 +90,7 @@ namespace Core.Gear
         }
 
         /// <summary>
-        /// 从池获取空闲 AudioSource，池空则创建挂 AudioSource 与 GOTimer 的新实例。
+        /// 从池获取空闲 AudioSource，池空时新建。
         /// </summary>
         private AudioSource GetPooledSource()
         {
@@ -108,30 +104,24 @@ namespace Core.Gear
                 if (cached != null) return cached;
             }
 
-            // 池空：创建新的 AudioSource 物体（音频物体只挂 AudioSource 与 GOTimer）
+            // 池空时创建新的音源物体。
             GameObject sourceObject = new GameObject("PooledAudioSource");
             sourceObject.transform.SetParent(_root, false);
             AudioSource source = sourceObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
-            sourceObject.AddComponent<GOTimer>();
             return source;
         }
 
         /// <summary>
-        /// 回收指定 AudioSource：停止播放、清除状态、清空 GOTimer 计时并归还空闲池。
+        /// 回收指定 AudioSource，停止播放、清除状态并归还空闲池。
         /// </summary>
         /// <param name="source">需要回收的 AudioSource。</param>
         private void ReleaseSource(AudioSource source)
         {
             if (source == null) return;
 
-            // 已不在活跃表说明已被回收，防 GOTimer 回调与外部 AudioStop 双重回收
+            // 活跃登记只移除一次，手动停止后本次到期记录随之失效。
             if (!_activeAudios.Remove(source)) return;
-
-            // 清空 GOTimer 上的待执行计时回调
-            GOTimer timer = source.GetComponent<GOTimer>();
-            if (timer != null) timer.Clear();
-
             source.Stop();
             source.clip = null;
             source.loop = false;
@@ -214,24 +204,49 @@ namespace Core.Gear
             GameObject rootObject = new GameObject("AudioManager");
             UnityEngine.Object.DontDestroyOnLoad(rootObject);
             _root = rootObject.transform;
+            PublicMono.Instance.RemoveListener(RecycleExpiredSources);
+            PublicMono.Instance.AddListener(RecycleExpiredSources);
+        }
+
+        /// <summary>由统一更新宿主驱动，回收达到播放期限的非循环音源。</summary>
+        private void RecycleExpiredSources()
+        {
+            if (_activeAudios.Count == 0) return;
+            double now = Time.timeAsDouble;
+            foreach (var pair in _activeAudios)
+            {
+                if (pair.Key == null || pair.Value.ReturnAt <= now) _expiredSources.Add(pair.Key);
+            }
+            foreach (AudioSource source in _expiredSources)
+            {
+                if (source == null) _activeAudios.Remove(source);
+                else if (_activeAudios.TryGetValue(source, out ActiveAudioInfo info) && info.ReturnAt <= now)
+                    ReleaseSource(source);
+            }
+            _expiredSources.Clear();
         }
     }
 
     /// <summary>
     /// 活跃音频播放信息，由 AudioManager 统一持有。
     /// </summary>
-    internal sealed class ActiveAudioInfo
+    internal readonly struct ActiveAudioInfo
     {
         // 音频类型（音乐/音效）
         public AudioType Type { get; }
+
+        // 缩放时钟下的归还时刻，循环播放不自动回收。
+        public double ReturnAt { get; }
 
         /// <summary>
         /// 构建活跃音频信息快照。
         /// </summary>
         /// <param name="type">音频类型。</param>
-        public ActiveAudioInfo(AudioType type)
+        /// <param name="returnAt">缩放时钟下的自动归还时刻。</param>
+        public ActiveAudioInfo(AudioType type, double returnAt)
         {
             Type = type;
+            ReturnAt = returnAt;
         }
     }
 }

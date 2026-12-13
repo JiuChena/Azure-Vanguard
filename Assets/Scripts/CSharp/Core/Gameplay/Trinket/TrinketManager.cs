@@ -185,37 +185,45 @@ namespace Framework.Gameplay.Trinket
         /// <returns>成功返回 true；实例不存在、已在穿或该角色在穿已满 3 件返回 false 且无副作用。</returns>
         public bool Equip(ulong instanceId, string characterId)
         {
-            // 校验参数，非法入参视为调用方错误
-            if (string.IsNullOrEmpty(characterId))
-            {
-                Debug.LogError($"装备穿戴参数无效：characterId 为空（instanceId={instanceId}）");
-                return false;
-            }
+            return SwapTrinket(characterId, 0, instanceId);
+        }
 
-            var inst = FindInstance(instanceId);
-            if (inst == null)
+        /// <summary>按背包中所选的款式取一件空闲实例，替换当前展示顺序中的指定格。</summary>
+        public bool SwapTrinketAtSlot(string characterId, int slotIndex, string itemId)
+        {
+            if (slotIndex < 0 || slotIndex >= MaxWornCount || string.IsNullOrEmpty(itemId)) return false;
+            foreach (TrinketInstance candidate in data.trinkets)
             {
-                Debug.LogError($"装备穿戴失败：实例不存在 instanceId={instanceId}");
-                return false;
+                if (candidate.itemId != itemId || !string.IsNullOrEmpty(candidate.wearerId)) continue;
+                List<TrinketInstance> worn = GetWornBy(characterId);
+                ulong oldId = slotIndex < worn.Count ? worn[slotIndex].instanceId : 0;
+                return SwapTrinket(characterId, oldId, candidate.instanceId);
             }
+            return false;
+        }
 
-            // 已在穿：拒绝（先脱再穿），玩家可触发走通知通道
-            if (!string.IsNullOrEmpty(inst.wearerId))
+        /// <summary>一次完成换装。旧实例为 0 表示穿入空格，所有校验通过后才修改穿戴者。</summary>
+        public bool SwapTrinket(string characterId, ulong oldInstanceId, ulong newInstanceId)
+        {
+            if (string.IsNullOrEmpty(characterId)) return false;
+            TrinketInstance next = FindInstance(newInstanceId);
+            if (next == null) return false;
+            if (!string.IsNullOrEmpty(next.wearerId))
             {
                 NotifyPlayer("Already worn");
                 return false;
             }
 
-            // 三自由格上限：该角色在穿不足 3 件才可穿戴
-            if (GetWornBy(characterId).Count >= MaxWornCount)
+            TrinketInstance previous = oldInstanceId == 0 ? null : FindInstance(oldInstanceId);
+            if (oldInstanceId != 0 && previous?.wearerId != characterId) return false;
+            if (previous == null && GetWornBy(characterId).Count >= MaxWornCount)
             {
                 NotifyPlayer("Trinket slots are full");
                 return false;
             }
 
-            inst.wearerId = characterId;
-
-            // 变更即保存并广播
+            if (previous != null) previous.wearerId = "";
+            next.wearerId = characterId;
             NotifyChanged();
             return true;
         }

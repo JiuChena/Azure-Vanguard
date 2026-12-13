@@ -34,3 +34,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: be1206baf0a46ad429c8b0e9735eb904, type: 2}
   normalAttackBulletPrefab: {fileID: 6446921699568542146, guid: 36ba956664d8c524483e29bd15b0527d, type: 3}
   normalAttackHitEffectId: 2210101
+  skillPolicy: {fileID: 4900000, guid: 890c9bf9c99841bb82a829d98c92d094, type: 3}

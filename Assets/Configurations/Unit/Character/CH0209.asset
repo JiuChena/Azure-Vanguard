@@ -15,3 +15,4 @@ MonoBehaviour:
   unitId: CH0209
   unitName: "\u82B1\u5B50[\u6CF3\u88C5]"
   behaviorClips: []
+  skillPolicy: {fileID: 4900000, guid: ef462214e2194210bfcc69826b3903ad, type: 3}

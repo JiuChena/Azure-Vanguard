@@ -5,12 +5,11 @@ using UnityEngine;
 
 public class CharacterInformation : MonoBehaviour
 {
-    public int chScale = 400;
     public TMP_Text chStarNumberText;
     public TMP_Text chLevelText;
     public TMP_Text chNameText;
     public Transform chLabelsTransform;
-    //角色模型渲染层锚点（槽位节点下的 LayerInBGUI，模型挂这里才在信息 UI 下层）
+    // RT 中角色的站位和朝向基准，不参与模型缩放。
     public Transform chModelAnchor;
     [Tooltip("槽位有人时显示的角色信息栏。")]
     public GameObject displayRoot;

@@ -1,25 +1,24 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Events;
 
 namespace Core.Gear
 {
     /// <summary>
     /// 延迟回池的缓冲数据。
     /// </summary>
-    public class BufferReturnObjectInfo
+    public readonly struct BufferReturnObjectInfo
     {
-        // 待回池的对象引用
-        public GameObject obj;
+        public readonly string poolName;
+        public readonly GameObject obj;
+        public readonly double returnAt;
+        public readonly ulong ticket;
 
-        // 剩余延迟时间（秒），由 Update 每帧递减至零时触发回池
-        public float delayTime;
-
-        public BufferReturnObjectInfo(GameObject obj, float delayTime)
+        /// <summary>记录本次借用的到期时刻与票据。</summary>
+        public BufferReturnObjectInfo(string poolName, GameObject obj, double returnAt, ulong ticket)
         {
+            this.poolName = poolName;
             this.obj = obj;
-            this.delayTime = delayTime;
+            this.returnAt = returnAt;
+            this.ticket = ticket;
         }
     }
 }

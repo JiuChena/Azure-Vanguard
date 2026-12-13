@@ -1,7 +1,6 @@
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Abilities.Buff;
 using Framework.Gameplay.Abilities.Stat;
-using Framework.Gameplay.Player;
 using XLua;
 
 namespace Framework.Gameplay.Battle
@@ -62,7 +61,7 @@ namespace Framework.Gameplay.Battle
 
         /// <summary>读取来源角色的天赋等级。</summary>
         public static int TalentLevel(EffectInstance instance)
-            => CharacterWarehouseManager.Instance.TryGetEntry(instance.Source.UnitId, out CharacterEntry entry) ? entry.skillLevelTalent : 0;
+            => instance.Source.Stats.TalentSkillLevel;
 
         /// <summary>返回战斗中单位的数量。</summary>
         public static int UnitCount(EffectInstance instance) => instance.Battle.Units.Count;

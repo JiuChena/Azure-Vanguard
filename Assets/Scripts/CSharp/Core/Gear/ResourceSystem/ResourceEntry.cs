@@ -34,6 +34,9 @@ namespace Core.Gear
         // 当前引用计数
         public int ReferenceCount;
 
+        // 已请求但尚未领到租约的调用者，包括正在等待同批其他资源的请求。
+        public int PendingAcquires;
+
         public ResourceEntry(string key, AsyncOperationHandle handle)
         {
             Key = key;

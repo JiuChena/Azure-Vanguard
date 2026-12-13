@@ -1,7 +1,7 @@
 namespace Framework.Gameplay.Abilities.BetterHSM.Combat
 {
     /// <summary>
-    /// 天赋态（Once 段，2026-11-05）：CH0221 进场播一次 Talent BE clip（clip 上的 EffectSO 注册全局效果）。
+    /// 天赋态通过约定的 Talent 行为片段播放一次，片段回调进入角色的 Lua 效果。
     /// 与 Skill/Attack 同属分段状态：播完一轮才放行出边；Talent 播放期间 Attack/Skill/Move 都不能打断。
     /// </summary>
     /// <typeparam name="TContext">所属单位的战斗状态上下文类型。</typeparam>
@@ -16,8 +16,15 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// <summary>进入天赋态：播放 Talent clip 并消耗一次性天赋请求。</summary>
         public override void OnEnter()
         {
-            base.OnEnter();
             Context.ConsumeTalentRequest();
+            base.OnEnter();
+        }
+
+        /// <summary>天赋片段退出后清除技能等级查询所用的施放 ID。</summary>
+        public override void OnExit()
+        {
+            base.OnExit();
+            Context.StopCastingSkill();
         }
 
         /// <summary>创建天赋态（Once 单段）。</summary>

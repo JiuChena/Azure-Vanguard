@@ -126,7 +126,7 @@ namespace Framework.Gameplay.Battle
 
             // 免疫不扣血，也不改变最近一次伤害的归属。
             target.Hp = Math.Max(0, target.Hp - amount);
-            target.LastHitBy = attacker.UnitId;
+            target.LastDamageSource = attacker;
             controller.RaiseDamageDealt(new BattleDamageEvent(attacker, source, target, amount, crit, request.Kind, attribute));
             return amount;
         }

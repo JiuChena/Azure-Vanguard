@@ -198,6 +198,49 @@ namespace XLua
 #endif
 		}
         
+		public void __Gen_Delegate_Imp8()
+		{
+#if THREAD_SAFE || HOTFIX_ENABLE
+            lock (luaEnv.luaEnvLock)
+            {
+#endif
+                RealStatePtr L = luaEnv.rawL;
+                int errFunc = LuaAPI.pcall_prepare(L, errorFuncRef, luaReference);
+                
+                
+                PCall(L, 0, 0, errFunc);
+                
+                
+                
+                LuaAPI.lua_settop(L, errFunc - 1);
+                
+#if THREAD_SAFE || HOTFIX_ENABLE
+            }
+#endif
+		}
+        
+		public void __Gen_Delegate_Imp9(UnityEngine.GameObject p0)
+		{
+#if THREAD_SAFE || HOTFIX_ENABLE
+            lock (luaEnv.luaEnvLock)
+            {
+#endif
+                RealStatePtr L = luaEnv.rawL;
+                int errFunc = LuaAPI.pcall_prepare(L, errorFuncRef, luaReference);
+                ObjectTranslator translator = luaEnv.translator;
+                translator.Push(L, p0);
+                
+                PCall(L, 1, 0, errFunc);
+                
+                
+                
+                LuaAPI.lua_settop(L, errFunc - 1);
+                
+#if THREAD_SAFE || HOTFIX_ENABLE
+            }
+#endif
+		}
+        
         
 		static DelegateBridge()
 		{
@@ -245,6 +288,16 @@ namespace XLua
 		    if (type == typeof(Framework.Gameplay.Battle.LuaEffectActivate))
 			{
 			    return new Framework.Gameplay.Battle.LuaEffectActivate(__Gen_Delegate_Imp7);
+			}
+		
+		    if (type == typeof(UnityEngine.Events.UnityAction))
+			{
+			    return new UnityEngine.Events.UnityAction(__Gen_Delegate_Imp8);
+			}
+		
+		    if (type == typeof(UnityEngine.Events.UnityAction<UnityEngine.GameObject>))
+			{
+			    return new UnityEngine.Events.UnityAction<UnityEngine.GameObject>(__Gen_Delegate_Imp9);
 			}
 		
 		    return null;

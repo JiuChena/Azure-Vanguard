@@ -6,6 +6,8 @@ updated: 2026-10-14
 
 # SOP-新加状态机方案（BetterHSM）
 
+状态机专项验证纳入 [[02-流程SOP/SOP-功能开发与交付]] 的逐项验收。
+
 > 给一个单位（角色/敌人）接入 BetterHSM 状态机方案的全流程。
 > 机制与分层语义详解：[[04-模块/GAS-能力与状态机]]；状态类/注册工厂代码模板：[[06-模板/模板-BHSM状态]]。
 > 样板：扁平版 `CH0221TestRegistration`（深度 1）；分层版 `CH0221TestHierarchicalRegistration`（GAS/BetterHSM/Test/CH0221/）。

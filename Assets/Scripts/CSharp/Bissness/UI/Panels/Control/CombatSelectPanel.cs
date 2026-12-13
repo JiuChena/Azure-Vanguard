@@ -17,6 +17,9 @@ using UnityEngine.UI;
 /// </summary>
 public class CombatSelectPanel : PanelBase
 {
+    private const string LevelPool = nameof(CombatSelectPanel) + "_LevelItem";
+
+    private bool closing;
     [Header("View 视图分区")]
     // 面板根视图（持有 GearBar、MainPage、MainStagePage）
     [SerializeField] private CombatSelectPanelView view;
@@ -40,17 +43,8 @@ public class CombatSelectPanel : PanelBase
     // 当前页面下标：0 = MainPage（出击主页），1 = MainStagePage（主关卡页）
     private int currentPageIndex;
 
-    /// <summary>关卡展示数据：由 StageTable 行列表遍历构造。</summary>
-    private struct StageDisplayInfo
-    {
-        public string StageId;
-        public string StageName;
-        public string WaveTable;
-        public string SceneName;
-    }
-
-    // 当前选关列表（打开面板时读一次 StageTable，不建缓存）
-    private readonly List<StageDisplayInfo> stageList = new List<StageDisplayInfo>();
+    // 直接使用本次选关读取的表行，关卡顺序与源表一致。
+    private readonly List<StageRow> stageList = new List<StageRow>();
 
     #region PanelBase 生命周期
 
@@ -104,20 +98,14 @@ public class CombatSelectPanel : PanelBase
         }
 
         // 面板可能在 await 期间关闭
-        if (this == null) return;
+        if (this == null || closing) return;
 
         stageList.Clear();
         for (int i = 0; i < rows.Count; i++)
         {
             StageRow row = rows[i];
             if (row == null) continue;
-            stageList.Add(new StageDisplayInfo
-            {
-                StageId = row.Id,
-                StageName = row.Name,
-                WaveTable = row.WaveTable,
-                SceneName = row.SceneName,
-            });
+            stageList.Add(row);
         }
         InitMainStagePage();
     }
@@ -158,8 +146,16 @@ public class CombatSelectPanel : PanelBase
     /// </summary>
     protected override void OnDestroy()
     {
+        if (!closing && view != null) ReturnStageItems(view.mainStagePage);
         ReleaseCharacterModel();
         base.OnDestroy();
+    }
+
+    public override void HidePanel()
+    {
+        closing = true;
+        if (view != null) ReturnStageItems(view.mainStagePage);
+        base.HidePanel();
     }
 
     #endregion
@@ -248,6 +244,10 @@ public class CombatSelectPanel : PanelBase
             // 通过 ResourceScope 申请资源租约（要求携带 CombatSelect 标签以区分培养面板模型）
             lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, ResourceScope);
         }
+        catch (OperationCanceledException) when (this == null || closing)
+        {
+            return;
+        }
         catch (Exception ex)
         {
             loadedModelUnitId = null;
@@ -256,7 +256,7 @@ public class CombatSelectPanel : PanelBase
         }
 
         // 异步等待期间如果面板已销毁或 Scope 已释放，则立即退租
-        if (this == null || ResourceScope == null || ResourceScope.IsDisposed)
+        if (this == null || closing || ResourceScope == null || ResourceScope.IsDisposed)
         {
             lease?.Dispose();
             return;
@@ -351,14 +351,23 @@ public class CombatSelectPanel : PanelBase
         {
             stagePage.titleText.text = "Chapter 01 - Operation Vanguard";
         }
+        // 进度文字统计 S 评级，完成章只要求全部通关，包含无评级通关。
+        int sRanks = 0;
+        bool complete = stageList.Count > 0;
+        StageProgressManager progress = StageProgressManager.Instance;
+        foreach (StageRow stage in stageList)
+        {
+            if (!progress.IsCleared(stage.Id)) complete = false;
+            else if (progress.GetBestRank(stage.Id) == StageRank.S) sRanks++;
+        }
         if (stagePage.processText != null)
         {
-            stagePage.processText.text = $"{stageList.Count} / {stageList.Count}";
+            // 保留预制体内冒号前的富文本标题。
+            string text = stagePage.processText.text;
+            string prefix = text.Substring(0, text.LastIndexOf(':') + 1);
+            stagePage.processText.text = $"{prefix} {sRanks} / {stageList.Count}";
         }
-        if (stagePage.completeMark != null)
-        {
-            stagePage.completeMark.gameObject.SetActive(stageList.Count > 0);
-        }
+        if (stagePage.completeMark != null) stagePage.completeMark.gameObject.SetActive(complete);
 
         // 刷新关卡条目列表
         RefreshStageList(stagePage);
@@ -369,67 +378,70 @@ public class CombatSelectPanel : PanelBase
     /// </summary>
     private void RefreshStageList(CombatSelectMainStagePageView stagePage)
     {
-        if (stagePage.stageContent == null || levelItemPrefab == null) return;
+        if (closing || stagePage.stageContent == null || levelItemPrefab == null) return;
         RectTransform content = stagePage.stageContent;
 
-        // 回收旧条目至对象池
-        for (int i = content.childCount - 1; i >= 0; i--)
-        {
-            GameObject child = content.GetChild(i).gameObject;
-            if (child.GetComponent<CombatSelectLevelItemView>() != null)
-            {
-                ObjectsPool.Instance.Put(child);
-            }
-        }
+        ReturnStageItems(stagePage);
 
         // 生成关卡列表项
         for (int i = 0; i < stageList.Count; i++)
         {
-            StageDisplayInfo stage = stageList[i];
-            GameObject itemGo = ObjectsPool.Instance.Get(levelItemPrefab, content);
+            StageRow stage = stageList[i];
+            GameObject itemGo = ObjectsPool.Instance.Get(LevelPool, levelItemPrefab, PanelName, content, worldPositionStays: false);
             if (itemGo == null) continue;
 
-            itemGo.transform.localScale = Vector3.one;
-            itemGo.transform.localPosition = Vector3.zero;
-
             CombatSelectLevelItemView itemView = itemGo.GetComponent<CombatSelectLevelItemView>();
-            if (itemView == null)
-            {
-                itemView = itemGo.AddComponent<CombatSelectLevelItemView>();
-            }
             itemView.EnsureBindings();
 
             // 填充关卡信息
             if (itemView.levelNameText != null)
             {
-                itemView.levelNameText.text = stage.StageName;
+                itemView.levelNameText.text = stage.Name;
             }
             if (itemView.enterButtonText != null)
             {
                 itemView.enterButtonText.text = "Battle";
             }
-            itemView.SetRank(StageProgressManager.Instance.GetBestRank(stage.StageId));
+            itemView.SetRank(StageProgressManager.Instance.GetBestRank(stage.Id));
 
             // 绑定进入关卡点击事件
             if (itemView.enterButton != null)
             {
-                itemView.enterButton.onClick.RemoveAllListeners();
-                bool unlocked = i == 0 || StageProgressManager.Instance.IsCleared(stageList[i - 1].StageId);
+                bool unlocked = i == 0 || StageProgressManager.Instance.IsCleared(stageList[i - 1].Id);
                 itemView.enterButton.interactable = unlocked;
-                if (unlocked) itemView.enterButton.onClick.AddListener(() => OnStageEnterClicked(stage));
+                if (unlocked)
+                {
+                    itemView.enterAction = () => OnStageEnterClicked(stage);
+                    itemView.enterButton.onClick.AddListener(itemView.enterAction);
+                }
             }
         }
     }
 
-    /// <summary>
-    /// 关卡进入按钮点击处理：先编队后战斗——打开战备面板，由战备面板战斗按钮进战斗测试场景。
-    /// </summary>
-    private void OnStageEnterClicked(StageDisplayInfo stage)
+    private static void ReturnStageItems(CombatSelectMainStagePageView stagePage)
     {
-        // 构造条目时已带上关卡 id 与波次表名，出击回调一并注入 CombatService；战斗侧按需加载波次表
-        CombatService.Instance.SetPendingStage(stage.StageId);
-        Debug.Log($"[CombatSelectPanel] 进入关卡: {stage.StageName} (ID={stage.StageId}, Scene={stage.SceneName})");
-        PanelManager.Instance.OpenPanel<FormationPanel>(UIPath.FORMATIONPANEL, UILayer.Mid, 5, rebackPanel: this);
+        if (stagePage == null || stagePage.stageContent == null) return;
+        RectTransform content = stagePage.stageContent;
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            Transform child = content.GetChild(i);
+            if (!child.TryGetComponent(out CombatSelectLevelItemView item)) continue;
+            if (item.enterButton != null && item.enterAction != null)
+                item.enterButton.onClick.RemoveListener(item.enterAction);
+            item.enterAction = null;
+            item.SetRank(StageRank.None);
+            ObjectsPool.Existing?.Put(LevelPool, child.gameObject, worldPositionStays: false);
+        }
+    }
+
+    /// <summary>
+    /// 打开战备并传递关卡 ID，具体场景由战斗服务查表。
+    /// </summary>
+    private void OnStageEnterClicked(StageRow stage)
+    {
+        Debug.Log($"[CombatSelectPanel] 进入关卡: {stage.Name} (ID={stage.Id})");
+        PanelManager.Instance.OpenPanel<FormationPanel>(UIPath.FORMATIONPANEL, UILayer.Mid, 5,
+            panel => panel.Initialize(stage.Id), rebackPanel: this);
     }
 
     #endregion

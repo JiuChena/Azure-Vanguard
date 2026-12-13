@@ -106,7 +106,7 @@ public class UnitStatPanelView : MonoBehaviour
     /// <summary>技能行绑定（4 行）。</summary>
     public SkillRowBinding[] SkillRows => skillRows;
 
-    /// <summary>buff 动态行容器（v1 恒空）。</summary>
+    /// <summary>效果条目列表的容器。</summary>
     public GameObject EffectContentRoot => effectContentRoot;
 
     /// <summary>buff 动态行模板（null 表示面板未装配模板，Control 首见告警一次后跳过）。</summary>
@@ -196,13 +196,6 @@ public class UnitStatPanelView : MonoBehaviour
                 "Container/Page/EffectPage/SkillsContainer/Scroll View/Viewport/Content");
         }
 
-        // buff 行模板：缺失不抛（Control 侧首见 null 告警一次后跳过，模板装配属 SetupUnitStatPanel 接线项）
-        if (effectRowTemplate == null)
-        {
-            effectRowTemplate = TryFindGameObject(t,
-                "Container/Page/EffectPage/SkillsContainer/Scroll View/Viewport/Content/EffectItem");
-        }
-
     }
 
     /// <summary>Displays the selected unit's name using the prefab's level suffix.</summary>
@@ -287,12 +280,6 @@ public class UnitStatPanelView : MonoBehaviour
         return t.gameObject;
     }
 
-    // 兜底路径查找节点；缺失返回 null（仅 buff 行模板这类可选装配项使用，不抛）
-    private static GameObject TryFindGameObject(Transform root, string path)
-    {
-        Transform t = root.Find(path);
-        return t == null ? null : t.gameObject;
-    }
 
     /// <summary>一条技能行的节点绑定（行根 + 三引用 + 槽位类型）。</summary>
     [Serializable]

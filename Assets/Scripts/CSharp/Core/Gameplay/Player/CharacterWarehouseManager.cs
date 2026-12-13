@@ -308,19 +308,22 @@ namespace Framework.Gameplay.Player
         /// <summary>关闭批量提交域：有脏数据时统一落盘并广播一次；无配对 BeginBatch 时报错忽略。</summary>
         public void EndBatch()
         {
+            if (FinishBatch()) NotifyChanged(EventNames.CharacterDataUpdated);
+        }
+
+        // 养成操作先关闭两个批次，再统一保存和通知。
+        internal bool FinishBatch()
+        {
             if (batchDepth <= 0)
             {
                 Debug.LogError("[CharacterWarehouseManager] EndBatch 无配对 BeginBatch，忽略");
-                return;
+                return false;
             }
 
             batchDepth--;
-            if (batchDepth == 0 && batchDirty)
-            {
-                batchDirty = false;
-                SaveData();
-                EventCenter.Instance.SetEventTrigger(EventNames.CharacterDataUpdated);
-            }
+            if (batchDepth != 0 || !batchDirty) return false;
+            batchDirty = false;
+            return true;
         }
 
         /// <summary>内部数据引用（养成事务快照专用，调用方只做序列化，不得改动）。</summary>
@@ -332,9 +335,14 @@ namespace Framework.Gameplay.Player
         /// <summary>整份数据替换（养成事务回滚/启动恢复专用）：替换后按当前批量域状态落盘广播。</summary>
         public void RestoreData(CharacterWarehouseData restored)
         {
+            RestoreSnapshot(restored);
+            NotifyChanged(EventNames.CharacterDataUpdated);
+        }
+
+        internal void RestoreSnapshot(CharacterWarehouseData restored)
+        {
             data = restored ?? new CharacterWarehouseData();
             Normalize();
-            NotifyChanged(EventNames.CharacterDataUpdated);
         }
 
         #endregion

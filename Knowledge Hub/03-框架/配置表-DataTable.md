@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, configtable, datatable]
 created: 2026-10-14
-updated: 2026-11-15
+updated: 2026-12-13
 ---
 
 # 配置表系统（DataTable）
@@ -41,7 +41,9 @@ updated: 2026-11-15
 | `AddressableTableSource` | 默认来源：`AcquirePersistentAssetAsync<TextAsset>("ConfigTables/<表名>")`；读完 bytes 立即归还 lease（表数据以托管副本返回） |
 | `DataTableManager` | 懒加载单例；`LoadTableAsync<TRow,TKey>(表名)` 按名缓存，类型不符抛异常；`LoadRowsAsync<TRow>(表名)` 只读行列表、不建索引不进缓存；`SetSource()` 注入来源 |
 
-用法：
+同名、同类型的 `LoadTableAsync` 并发首读共享一次读取、反序列化和建索引。成功后以表实例替换在途任务，失败或返回空时移除任务，允许后续重试。相同表名使用不同的行类型或主键类型，在等待期间也会报错。`LoadRowsAsync` 则每次独立解码，不写入全局表缓存。
+
+## 用法
 - 常驻热表：`await DataTableManager.Instance.LoadTableAsync<ItemRow, string>("ItemTable")`
 - 按需表（选关/章波次）：`IReadOnlyList<StageRow> rows = await DataTableManager.Instance.LoadRowsAsync<StageRow>("StageTable")`——用完丢引用即可，生命周期由调用方（选关面板/一场战斗）管理。
 

@@ -28,8 +28,8 @@ public sealed class StatPanel : PanelBase
 
     public static StatPanel Current { get; private set; }
     private readonly Dictionary<BattleUnitState, UnitStatView> units = new Dictionary<BattleUnitState, UnitStatView>();
-    private readonly Dictionary<UnitStatView, Stack<UnitStatView>> pools = new Dictionary<UnitStatView, Stack<UnitStatView>>();
     private Canvas hudCanvas;
+    private bool closing;
 
     protected override void EventInit()
     {
@@ -38,9 +38,6 @@ public sealed class StatPanel : PanelBase
         if (Application.isPlaying)
             CombatService.Instance.Floater.Begin(hudCanvas, floaterAtlas, floaterStyles);
         SetHudVisible(!UnitStatPanel.HasVisibleDetails);
-        RegisterTemplate(enemyTemplate);
-        RegisterTemplate(characterTemplate);
-        RegisterTemplate(bossTemplate);
     }
 
     protected override void ComponentInit() { }
@@ -51,15 +48,6 @@ public sealed class StatPanel : PanelBase
         if (hudCanvas != null) hudCanvas.enabled = visible;
     }
 
-    /// <summary>收起场景模板，并为该样式创建实例池。</summary>
-    /// <param name="template">当前样式的血条模板。</param>
-    private void RegisterTemplate(UnitStatView template)
-    {
-        if (template == null) return;
-        if (template.gameObject.scene.IsValid()) template.SetActive(false);
-        pools.Add(template, new Stack<UnitStatView>());
-    }
-
     /// <summary>按单位类型取用对应模板的血条，并刷新显示数据。</summary>
     /// <param name="unit">血条绑定的战斗单位。</param>
     /// <param name="target">用于投影的单位根节点。</param>
@@ -68,19 +56,23 @@ public sealed class StatPanel : PanelBase
     /// <param name="specialHp">额外可抵扣的生命值，未提供时不显示。</param>
     public void UpdateUnit(BattleUnitState unit, Transform target, BuffRuntimeData effects, float hudHeight, float specialHp = 0f)
     {
-        if (unit == null || target == null || effects == null) return;
+        if (closing || unit == null || target == null || effects == null) return;
         if (!units.TryGetValue(unit, out UnitStatView view))
         {
             UnitStatView template = GetTemplate(unit);
-            if (template == null || !pools.TryGetValue(template, out Stack<UnitStatView> pool)) return;
+            if (template == null) return;
             RectTransform layer = unit.Stats.IsBoss ? bossLayer
                 : unit.Camp == BattleCamp.Character ? characterLayer : enemyLayer;
-            Transform parent = layer != null ? layer : template.transform.parent;
-            view = pool.Count > 0 ? pool.Pop() : Instantiate(template, parent, false);
+            if (layer == null) return;
+            string poolName = unit.Stats.IsBoss ? nameof(StatPanel) + "_BossStat"
+                : unit.Camp == BattleCamp.Character ? nameof(StatPanel) + "_CharacterStat" : nameof(StatPanel) + "_EnemyStat";
+            GameObject item = ObjectsPool.Instance.Get(poolName, template.gameObject, PanelName, layer, worldPositionStays: false);
+            view = item.GetComponent<UnitStatView>();
+            view.PoolName = poolName;
             view.transform.localScale = Vector3.one;
             view.transform.SetAsLastSibling();
             units.Add(unit, view);
-            view.BindEffects(effects);
+            view.BindEffects(effects, ResourceScope, PanelName);
         }
 
         view.Refresh(unit, target, hudHeight, specialHp);
@@ -109,16 +101,32 @@ public sealed class StatPanel : PanelBase
     {
         if (unit == null || !units.TryGetValue(unit, out UnitStatView view)) return;
         units.Remove(unit);
+        RecycleUnit(view);
+    }
+
+    private static void RecycleUnit(UnitStatView view)
+    {
+        if (view == null) return;
         view.Release();
-        pools[GetTemplate(unit)].Push(view);
+        ObjectsPool.Existing?.Put(view.PoolName, view.gameObject, worldPositionStays: false);
+    }
+
+    public override void HidePanel()
+    {
+        closing = true;
+        RecycleUnits();
+        base.HidePanel();
+    }
+
+    private void RecycleUnits()
+    {
+        foreach (UnitStatView view in units.Values) RecycleUnit(view);
+        units.Clear();
     }
 
     protected override void OnDestroy()
     {
-        foreach (UnitStatView view in units.Values)
-            if (view != null) view.Release();
-        units.Clear();
-        pools.Clear();
+        RecycleUnits();
         if (Current == this)
         {
             if (Application.isPlaying) CombatService.Instance.Floater.Reset();

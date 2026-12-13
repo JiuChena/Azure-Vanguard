@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Prefab-Unit-Character-Formation
+  m_EditorClassIdentifier:
+  m_GroupName: Prefab-Unit-Character-Formation
+  m_Data:
+    m_SerializedData: []
+  m_GUID: d3f1e37317804e4abf7c02889b21c629
+  m_SerializeEntries:
+  - m_GUID: 144a20299ca1400b9ae3e5faca86812f
+    m_Address: CH0209
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Formation
+    - Non-Combat
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 85a89295d1514a3dbd19e60bdde79898
+    m_Address: CH0221
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Formation
+    - Non-Combat
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 25338ab270c84664962702093b63ca2c, type: 2}
+    - {fileID: 11400000, guid: 69aef093b99c487f9b8039a446bf9c95, type: 2}

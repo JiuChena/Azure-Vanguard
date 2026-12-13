@@ -76,8 +76,10 @@ namespace Framework.Gameplay.Player
             if (bestRanks == null) LoadData();
             if (bestRanks.TryGetValue(stageId, out int previous) && previous <= (int)StageRank.S && previous >= grade) return;
 
-            bestRanks[stageId] = grade;
-            SaveData();
+            // 写盘成功后再公布新纪录，避免选关界面显示未保存的通关结果。
+            var updated = new Dictionary<string, int>(bestRanks, StringComparer.Ordinal) { [stageId] = grade };
+            BinaryDataManager.Instance.Save(SaveFolder, SaveFileName, updated);
+            bestRanks = updated;
         }
 
         /// <summary>Saves the loaded records through the standard binary save service.</summary>

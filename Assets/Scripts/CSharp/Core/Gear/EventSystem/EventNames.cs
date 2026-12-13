@@ -1,7 +1,7 @@
 namespace Core.Gear
 {
     /// <summary>
-    /// 事件名称常量表，所有事件字符串统一在此定义，消除裸字符串拼写错误。
+    /// 既有跨模块协议的公共名称。可热更新的业务事件由所属 C# 或 Lua 模块自行声明。
     /// 按使用域分区：Core 为框架基础能力事件，Gameplay 为玩法功能事件。
     /// </summary>
     public static class EventNames

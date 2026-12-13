@@ -16,6 +16,7 @@ using UnityEngine.UI;
 /// </summary>
 public class CharacterListPanel : PanelBase
 {
+    private bool closing;
     [Header("View 分区")]
     //顶部状态栏分区：返回/货币/加号/设置/回主页
     [SerializeField] private GearBar gearBar;
@@ -71,11 +72,17 @@ public class CharacterListPanel : PanelBase
         InitTableAsync();
     }
 
-    /// <summary>
-    /// 面板销毁时撤销事件监听，防止向已销毁的列表组件写入。
-    /// </summary>
+    public override void HidePanel()
+    {
+        closing = true;
+        ReturnListItems();
+        base.HidePanel();
+    }
+
+    /// <summary>销毁时回收条目并撤销事件监听。</summary>
     protected override void OnDestroy()
     {
+        if (!closing) ReturnListItems();
         EventCenter.Instance.Unregister(EventNames.CharacterAcquired, RefreshList);
         EventCenter.Instance.Unregister(EventNames.CharacterDataUpdated, RefreshList);
         base.OnDestroy();
@@ -89,7 +96,7 @@ public class CharacterListPanel : PanelBase
     /// </summary>
     private void RefreshList()
     {
-        if (chListView == null || chListView.scrollContent == null || itemPrefab == null || characterTable == null) return;
+        if (closing || chListView == null || chListView.scrollContent == null || itemPrefab == null || characterTable == null) return;
 
         //取数：仓库快照合表行；表缺失行报错跳过，不阻断整个列表
         displayList.Clear();
@@ -114,19 +121,10 @@ public class CharacterListPanel : PanelBase
 
         //池化刷新：旧列表项全部入池（ObjectsPool 挂池根并禁用），再按新顺序取出重新赋值——
         //排序切换/仓库事件只重绑数据，不销毁重建
-        int pooledCount = 0;
-        for (int i = chListView.scrollContent.childCount - 1; i >= 0; i--)
-        {
-            Transform child = chListView.scrollContent.GetChild(i);
-            if (child.GetComponent<CHListItem>() != null)
-            {
-                ObjectsPool.Instance.Put(child.gameObject);
-                pooledCount++;
-            }
-        }
+        int pooledCount = ReturnListItems();
         foreach ((CharacterEntry entry, CharacterRow row) in displayList)
         {
-            GameObject go = ObjectsPool.Instance.Get(itemPrefab, chListView.scrollContent);
+            GameObject go = ObjectsPool.Instance.Get(CHListItem.PoolName, itemPrefab, PanelName, chListView.scrollContent, worldPositionStays: false);
             CHListItem cell = go != null ? go.GetComponent<CHListItem>() : null;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，模板的局部尺度/位置被当作世界尺度，
@@ -146,13 +144,33 @@ public class CharacterListPanel : PanelBase
             if (clickButton != null)
             {
                 string unitId = entry.unitId;
-                clickButton.onClick.RemoveAllListeners();
-                clickButton.onClick.AddListener(() => OpenCultivate(unitId));
+                cell.clickAction = () => OpenCultivate(unitId);
+                clickButton.onClick.AddListener(cell.clickAction);
             }
         }
 
         //池化诊断：入池与取出同帧完成，池静止时无存货；入池数 ≥ 重建数即全程复用零新建
         Debug.Log($"[CharacterListPanel] 池化刷新：入池 {pooledCount}，重建 {displayList.Count} 项");
+    }
+
+    private int ReturnListItems()
+    {
+        if (chListView == null || chListView.scrollContent == null) return 0;
+        int count = 0;
+        for (int i = chListView.scrollContent.childCount - 1; i >= 0; i--)
+        {
+            Transform child = chListView.scrollContent.GetChild(i);
+            if (!child.TryGetComponent(out CHListItem cell)) continue;
+            if (cell.clickButton != null && cell.clickAction != null)
+                cell.clickButton.onClick.RemoveListener(cell.clickAction);
+            cell.clickAction = null;
+            if (cell.iconImg != null) cell.iconImg.sprite = null;
+            if (cell.rarityBg != null) cell.rarityBg.sprite = null;
+            cell.unitId = null;
+            ObjectsPool.Existing?.Put(CHListItem.PoolName, child.gameObject, worldPositionStays: false);
+            count++;
+        }
+        return count;
     }
 
     /// <summary>
@@ -203,7 +221,7 @@ public class CharacterListPanel : PanelBase
     private async Task FillAvatarAsync(CHListItem cell, string unitId)
     {
         Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantCollection, unitId, ResourceScope);
-        if (avatar == null || cell == null || cell.unitId != unitId) return;
+        if (this == null || closing || avatar == null || cell == null || cell.unitId != unitId) return;
         if (cell.iconImg != null) cell.iconImg.sprite = avatar;
     }
 

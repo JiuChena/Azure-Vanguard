@@ -6,8 +6,12 @@ using UnityEngine.UI;
 /// 角色列表项 View（MVC 的 V）：单个角色卡片的引用集合（稀有度底图/图标/名字/等级），纯组件持有者不含逻辑。
 /// 数据填充与点击行为由 CharacterListPanel 负责。
 /// </summary>
-public class CHListItem : MonoBehaviour
+public class CHListItem : MonoBehaviour, Core.Gear.IPoolPrewarm
 {
+    internal const string PoolName = nameof(CharacterListPanel) + "_CHListItem";
+    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
+
+    internal UnityEngine.Events.UnityAction clickAction;
     [Header("展示")]
     //稀有度底图：按稀有度换 sprite（下标 = 稀有度-1），素材未配置时保留默认图
     public Image rarityBg;

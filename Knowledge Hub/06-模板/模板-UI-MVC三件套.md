@@ -1,7 +1,7 @@
 ---
 tags: [project, template, ui, mvc]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-13
 ---
 
 # 模板-UI-MVC三件套
@@ -44,8 +44,7 @@ public class MyPanel_Status : MonoBehaviour
 /// <summary>展示数据。Control 的唯一数据来源；数据源接入后只改这里。</summary>
 public class MyPanelModel
 {
-    public long Money { get; set; }          // TODO: InventoryManager.GetCount(CurrencyIds.Gold)
-    public int Stamina { get; set; }         // TODO: 体力域接入（占位 0）
+    public long Money { get; set; }
 
     public string LevelText => $"Lv.{Level}";
     public int Level { get; set; } = 1;
@@ -62,6 +61,7 @@ public class MyPanelModel
 ```csharp
 // Control/MyPanel.cs
 using System;
+using Core.Gear;
 using Framework.Gameplay.Inventory;   // Core 层类型：先 grep ^namespace 确认
 using UnityEngine;
 
@@ -69,21 +69,19 @@ using UnityEngine;
 public class MyPanel : PanelBase
 {
     [SerializeField] private MyPanel_Status status;   // View 分区引用
-    private MyPanelModel model = new MyPanelModel();
+    [SerializeField] private string moneyItemId;
+    private readonly MyPanelModel model = new MyPanelModel();
 
     #region 生命周期
     protected override void ComponentInit()
     {
-        base.ComponentInit();
-        // 缓存组件、icon 图集等
+        RefreshStatus();
     }
 
     protected override void EventInit()
     {
-        base.EventInit();
         status.MoneyAddButton.onClick.AddListener(OnMoneyAddClick);
-        EventCenter.Instance.AddEventListener<long>(EventNames.BagUpdated, RefreshStatus);
-        // ⚠️ 必须在 OnDestroy 反注册（PanelBase 无 onClose 钩子）
+        EventCenter.Instance.Register(EventNames.BagUpdated, RefreshStatus);
     }
     #endregion
 
@@ -102,11 +100,11 @@ public class MyPanel : PanelBase
     #endregion
 
     #region 刷新
-    private void RefreshStatus(long _)
+    private void RefreshStatus()
     {
-        model.Money = InventoryManager.Instance.GetCount(CurrencyIds.Gold);
+        model.Money = InventoryManager.Instance.GetCount(moneyItemId);
         status.SetMoney(model.Money);
-        // 文本一律英文（字体缺中文字形）；配置表/SO 来源显示名除外
+        // 玩家可见文本和正式配置文案默认英文。
     }
     #endregion
 
@@ -117,59 +115,88 @@ public class MyPanel : PanelBase
 
     protected override void OnDestroy()
     {
-        EventCenter.Instance.RemoveEventListener<long>(EventNames.BagUpdated, RefreshStatus);
+        EventCenter.Instance.Unregister(EventNames.BagUpdated, RefreshStatus);
         status.MoneyAddButton.onClick.RemoveListener(OnMoneyAddClick);
         base.OnDestroy();   // base 释放 ResourceScope
     }
 }
 ```
 
-## 列表/格子（池化四铁律）
+## 动态列表与独立 Item
+
+在 Inspector 给面板的 `itemPrefab` 字段拖入独立预制体，`content` 内保留布局。使用方式见 [[03-框架/对象池-ObjectsPool]]。
 
 ```csharp
-// 池化单元格：必须自带绑定数据字段
 public class MyListItem : MonoBehaviour
 {
     [SerializeField] private TMP_Text nameText;
-    public string unitId { get; private set; }   // 竞态校验用
+    [SerializeField] private Button detailButton;
+    private UnityAction openDetail;
 
-    public void FillCell(string id, string name)
+    public string BoundId { get; private set; }
+
+    public void Bind(string id, string name, Action<string> showDetail)
     {
-        unitId = id;
-        nameText.text = name;
+        BoundId = id;
+        nameText.SetText(name);
+        openDetail = () => showDetail(id);
+        detailButton.onClick.AddListener(openDetail);
     }
-}
 
-// Control 侧刷新（排序/数据变更时）：
-private void RefreshList()
-{
-    // 1. 旧 Item 全部回池（立即移出内容区，杜绝 Destroy 帧末延迟幽灵态）
-    foreach (Transform child in content) { ObjectsPool.Instance.Put(child.gameObject); }
-    // 2. 按新数据逐个 Get + FillCell
-    foreach (var row in sortedRows)
+    public void Unbind()
     {
-        var go = ObjectsPool.Instance.Get(cellTemplate, content);
-        go.transform.localScale = Vector3.one;           // 铁律 2：强制归一
-        var cell = go.GetComponent<MyListItem>();
-        cell.FillCell(row.Id, row.Name);
-        // 3. 点击监听 RemoveAllListeners 后重绑（旧闭包必须清）
-        var btn = go.GetComponent<Button>();
-        btn.onClick.RemoveAllListeners();
-        btn.onClick.AddListener(() => OpenDetail(cell.unitId));  // 用 cell.unitId，不用闭包 row
+        if (openDetail != null) detailButton.onClick.RemoveListener(openDetail);
+        openDetail = null;
+        BoundId = null;
     }
 }
 ```
 
-## 代码检查单（写完逐条过）
+```csharp
+// 面板 Control 片段。sortedRows 和 OpenDetail 来自对应业务。
+private const string ItemPool = nameof(MyPanel) + "_MyListItem";
+
+private void RefreshList()
+{
+    ReturnItems();
+    foreach (var row in sortedRows)
+    {
+        var go = ObjectsPool.Instance.Get(ItemPool, itemPrefab, PanelName, content, worldPositionStays: false);
+        go.GetComponent<MyListItem>().Bind(row.Id, row.Name, OpenDetail);
+    }
+}
+
+private void ReturnItems()
+{
+    for (int index = content.childCount - 1; index >= 0; index--)
+    {
+        if (!content.GetChild(index).TryGetComponent<MyListItem>(out var item)) continue;
+        item.Unbind();
+        ObjectsPool.Existing?.Put(ItemPool, item.gameObject, worldPositionStays: false);
+    }
+}
+
+public override void HidePanel()
+{
+    ReturnItems();
+    base.HidePanel();
+}
+```
+
+Item 脚本使用 `System`、`TMPro`、`UnityEngine`、`UnityEngine.Events` 和 `UnityEngine.UI`。有异步图标时，回包校验绑定及面板作用域，归还前清除已加载的引用。
+
+## 面板专项检查
+
+本节与 [[_规范/项目检验清单]] 的 A04、A05 配合使用。
 
 - [ ] **using 按命名空间全量过**：每个用到的类型列 namespace（UnityEngine.UI / TMPro / UnityEngine.U2D / UnityEditor.AddressableAssets / Framework.Gameplay.*）；Core 层类型先 grep `^namespace`
 - [ ] View 零逻辑；Control 不做算术（计算属性在 Model）
-- [ ] **文本一律英文**（代码流向 .text 的字符串）；配置表/SO 显示名除外
+- [ ] 玩家可见文本和配置文案默认英文，显式指定内容遵照约定。
 - [ ] 事件注册/反注册成对（EventInit ↔ OnDestroy；组件 OnEnable ↔ OnDisable）
-- [ ] 池化四铁律：回池移出内容区 / Get 后 scale 归一 / RemoveAllListeners 重绑 / 单元格自带绑定 id + 竞态校验
+- [ ] 动态 Item 独立预制体、内容区无占位、取用和释放走公共池，保留控件原有事件。
 - [ ] Bind 双路径（OpenPanel 回调 + GetPanel 探测补挂）
 - [ ] 图标走 IconLibrary，取不到保留默认图；异步回包校验 cell.unitId 未改绑
 - [ ] ResourceScope 传面板自己的 scope；不传时 Lease 手动 Dispose
 - [ ] 热路径零分配（OnUpdate 不 new / 不 GetComponent / 不 Find；文本刷新做时间戳比较）
-- [ ] 拖拽引用优先——接线一律 AgentScripts 幂等脚本，禁按名 Find
-- [ ] 下拉/列表模板项**不接音效**（模板 Toggle 与 Dropdown 自身事件同帧双响叠加变响；只接 Dropdown 节点）
+- [ ] 预制体引用已回读，节点由序列化引用持有。
+- [ ] `TMP_Dropdown` 的模板项保持控件所需结构，音效由 Dropdown 自己触发一次。独立条目按普通控件接入交互扩展。

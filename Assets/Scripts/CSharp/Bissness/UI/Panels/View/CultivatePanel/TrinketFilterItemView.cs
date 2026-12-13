@@ -6,8 +6,12 @@ using UnityEngine.UI;
 /// 装备背包筛选项视图（两个筛选下拉的选项行，模板预制体 TrinketTypeItem.prefab）：纯引用持有，不含逻辑。
 /// 一行 = 一个可多选的筛选开关（Toggle）；filterKey = 类别键或合奏 id，出池时由 Control 写入。
 /// </summary>
-public class TrinketFilterItemView : MonoBehaviour
+public class TrinketFilterItemView : MonoBehaviour, Core.Gear.IPoolPrewarm
 {
+    internal const string PoolName = nameof(CultivatePanel) + "_TrinketTypeItem";
+    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
+
+    internal UnityEngine.Events.UnityAction<bool> filterAction;
     //筛选开关（Toggle；可多选，全不选 = 不过滤）
     public Toggle toggle;
 

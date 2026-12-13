@@ -284,6 +284,7 @@ namespace Framework.Gameplay.Battle
                 return false;
             }
 
+            CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry);
             statsCache[unitId] = new BattleUnitStats(
                 stats.MaxHp, stats.Atk, stats.Def, stats.CritRate, stats.CritDmg,
                 row.MoveSpeed, 0f, row.Range,
@@ -292,7 +293,10 @@ namespace Framework.Gameplay.Battle
                 maxEnergy: row.MaxEnergy, energyRecharge: stats.EnergyRecharge,
                 skillEId: row.SkillEId, skillQId: row.SkillQId, normalAtkId: row.NormalAtkId,
                 damageBonus: stats.DamageBonus, healBonus: stats.HealBonus,
-                targetingPolicy: row.TargetingPolicy, attackAttribute: row.AttackAttribute, armorAttribute: row.ArmorAttribute);
+                targetingPolicy: row.TargetingPolicy, attackAttribute: row.AttackAttribute, armorAttribute: row.ArmorAttribute,
+                talentSkillId: row.TalentSkillId, normalSkillLevel: entry?.skillLevelNormal ?? 1,
+                skillELevel: entry?.skillLevelE ?? 1, skillQLevel: entry?.skillLevelQ ?? 1,
+                talentSkillLevel: entry?.skillLevelTalent ?? 0);
 
             return true;
         }

@@ -1,9 +1,10 @@
+using System;
 using Core.Gear;
 using Framework.Gameplay.Battle;
 using UnityEngine;
 
 /// <summary>
-/// Plays combat banners and automatically returns to the lobby after the result banner.
+/// 播放开场和结算横幅，播放结束后只通知本次请求的发起方。
 /// </summary>
 public class CombatStatePanel : PanelBase
 {
@@ -35,6 +36,7 @@ public class CombatStatePanel : PanelBase
     private float startWaitElapsed;
     private bool animationEntered;
     private bool closing;
+    private Action onFinished;
 
     protected override void EventInit()
     {
@@ -55,9 +57,10 @@ public class CombatStatePanel : PanelBase
     /// <summary>
     /// Plays the start banner once the battle is revealed.
     /// </summary>
-    public void ShowStart()
+    public void ShowStart(Action completed)
     {
         if (currentMode != DisplayMode.None) return;
+        onFinished = completed;
         currentMode = DisplayMode.Start;
         pendingStart = true;
         startWaitElapsed = 0f;
@@ -69,13 +72,15 @@ public class CombatStatePanel : PanelBase
     }
 
     /// <summary>
-    /// Plays the result banner before returning to the stage list.
+    /// 播放结算横幅，胜负已决时覆盖尚未播完的开场。
     /// </summary>
     /// <param name="outcome">战斗胜负结果。</param>
-    public void ShowOutcome(BattleOutcome outcome)
+    /// <param name="completed">播放完成回调。</param>
+    public void ShowOutcome(BattleOutcome outcome, Action completed)
     {
         if (outcome == BattleOutcome.Ongoing || currentMode == DisplayMode.Victory || currentMode == DisplayMode.Defeat) return;
 
+        onFinished = completed;
         pendingStart = false;
         animationEntered = false;
         closing = false;
@@ -128,25 +133,13 @@ public class CombatStatePanel : PanelBase
 
     public override void Reback() { }
 
-    /// <summary>Closes the start banner or returns to the stage list after a result.</summary>
+    /// <summary>只通知一次播放完成，由战斗服务决定关闭或返回选关。</summary>
     private void FinishBanner()
     {
         closing = true;
-        if (currentMode == DisplayMode.Start)
-        {
-            PanelManager.Instance.ClosePanel(this);
-            return;
-        }
-
-        PanelManager.Instance.CloseAllPanels();
-        LoadSceneManager.Instance.LoadSceneAsync(SceneNames.Home, () =>
-        {
-            PanelManager.Instance.OpenPanel<HomePanel>(UIPath.HOMEPANEL, UILayer.Bot, 1, home =>
-            {
-                PanelManager.Instance.OpenPanel<CombatSelectPanel>(UIPath.COMBATSELECTPANEL, UILayer.Mid, 1,
-                    panel => panel.EnterMainStagePage(), rebackPanel: home);
-            });
-        });
+        Action completed = onFinished;
+        onFinished = null;
+        completed?.Invoke();
     }
 
     private void TriggerState(int triggerId)

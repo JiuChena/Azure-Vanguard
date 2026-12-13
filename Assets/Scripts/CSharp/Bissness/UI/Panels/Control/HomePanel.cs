@@ -281,6 +281,10 @@ public class HomePanel : PanelBase
                 Debug.LogWarning($"[HomePanel] 背景视频加载成功但 Asset 为空: {unitId}");
             }
         }
+        catch (System.OperationCanceledException) when (this == null || ResourceScope == null || ResourceScope.IsDisposed)
+        {
+            // 视频尚未返回时大厅已关闭。
+        }
         catch (System.Exception ex)
         {
             Debug.LogWarning($"[HomePanel] 加载背景视频失败: {unitId}, 异常: {ex.Message}");

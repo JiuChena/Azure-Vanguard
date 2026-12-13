@@ -91,7 +91,7 @@ public sealed class CombatSceneBindings : MonoBehaviour
 
             if (Application.isPlaying)
             {
-                CombatDeployService deploy = CombatService.Instance.Deploy;
+                CombatCommandService deploy = CombatService.Instance.Commands;
                 if (deploy != null && !string.IsNullOrEmpty(deploy.DraggingUnitId))
                 {
                     Vector3 checkPoint = deploy.DebugCheckPoint;

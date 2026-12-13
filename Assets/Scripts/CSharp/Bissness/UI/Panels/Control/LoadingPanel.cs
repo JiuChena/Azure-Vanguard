@@ -30,8 +30,6 @@ public sealed class LoadingPanel : PanelBase
     private bool exiting;
     private bool succeeded;
 
-    public override bool ResidentPanel => true;
-
     /// <summary>打开系统层加载面板，并将任务直接交给新实例。</summary>
     /// <param name="next">尚未执行的加载请求。</param>
     /// <returns>是否接收请求，不代表任务执行结果。</returns>
@@ -39,13 +37,9 @@ public sealed class LoadingPanel : PanelBase
     {
         if (next == null) throw new ArgumentNullException(nameof(next));
 
-        PanelManager panels = PanelManager.Instance;
-        bool accepted = false;
-        panels.OpenPanel<LoadingPanel>(UIPath.LOADINGPANEL, UILayer.System, 1,
-            panel => accepted = panel.TryAcceptRequest(next));
-
-        while (!accepted && panels.HasPendingPanelOpens) await Task.Yield();
-        return accepted;
+        LoadingPanel panel = await PanelManager.Instance.OpenPanelAsync<LoadingPanel>(
+            UIPath.LOADINGPANEL, UILayer.System, 1);
+        return panel != null && panel.TryAcceptRequest(next);
     }
 
     /// <summary>加载请求直接传入，不订阅事件。</summary>

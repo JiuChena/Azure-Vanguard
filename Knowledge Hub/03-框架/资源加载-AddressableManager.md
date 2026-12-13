@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, addressables, resource]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-13
 ---
 
 # 资源加载（AddressableManager）
@@ -12,6 +12,8 @@ updated: 2026-10-14
 
 - Lease/Scope 引用计数；resourceKey = `FullTypeName::key`（同 key 同类型共享缓存条目）
 - **scope 一律调用方自备，内部不创建**：不传则 Lease 需手动 Dispose；面板场景传面板自己的 scope 随关闭整批释放；常驻走 `ResourceScope.Persistent`
+- 只在当前作用域内使用资源时，调用 `scope.TryLoadAssetAsync<T>(key)` 取得对象。作用域关闭会静默返回空，其他加载失败会记录警告并返回空。更新 UI 前仍要核对条目绑定版本。
+- 切换角色模型等需要提前归还资源的地方，直接用下表的 `Acquire` 方法保留租约，传入面板作用域。换下模型时销毁实例并释放该租约，剩余租约随面板销毁统一释放。
 
 ## 三类加载 API
 
@@ -21,7 +23,13 @@ updated: 2026-10-14
 | 按标签批量 | `AcquireAssetsByLabelsAsync<T>(labels, scope)`（并集）/ `AcquireAssetsByLabelsIntersectAsync<T>(labels, scope)`（交集） | 多标签解析命中地址后逐个走缓存加载，返回 `List<ResourceLease<T>>`，整批注册 scope、也可单个提前释放 |
 | 地址+标签 | `AcquireAssetWithLabelsAsync<T>(key, requiredLabels, scope)` | 地址命中的资源必须带全部指定标签（解析用交集），否则抛异常；标签为空退化为按地址加载 |
 
-批量实现要点：先 `LoadResourceLocationsAsync(keys, mergeMode, typeof(T))` 解析命中地址（取 PrimaryKey，临时 Handle 即刻释放不进缓存），再两遍式——先全部加载成功、再统一建 Lease 注册 scope，**任一失败抛异常且不产生半批 Lease**；与单 key 加载共享同一缓存条目（重复加载不重复占内存）。
+批量加载先解析位置并释放位置查询句柄。每个位置优先按 `InternalId` 建键，缺失时才用 `PrimaryKey`。直接按地址请求与按标签请求仅在完整资源键相同时共享条目。整批成功后才发放租约，任一项失败则归还整批在途占用。
+
+## 并发、取消与清理
+
+- 每个申请在等待句柄前增加 `PendingAcquires`，在 `finally` 中归还。即使第一个调用方拿到数据后立即归还租约，其他等待者仍能取得有效资源。
+- 作用域在等待中已关闭时，创建租约会抛出 `OperationCanceledException`。面板打开流程和图标库分别将本次取消处理为空结果。其他调用方应区分主动取消与真正的资源错误。
+- `ReferenceCount` 和 `PendingAcquires` 都为零才释放条目。已加载资源释放时通过 `OnResourceReleased` 通知完整键，[[03-框架/对象池-ObjectsPool]] 据此清理依赖它的业务池。
 
 ## Addressables 1.22.3 API 坑
 
@@ -33,8 +41,7 @@ updated: 2026-10-14
 代码位置：`Core/Gear/ResourceSystem/IconLibrary.cs`。
 
 - 单图 Addressables 约定（2026-10-08 拍板，弃图集）：png 按变体入组，地址 = 文件名去扩展
-- 头像：`GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId)`（png 子资源走「名[名]」子地址语法）
-- 通用：`GetAsync(名)` —— 内部拼子地址、缓存 + 并发去重 + Persistent Lease，失败返回 null 保留默认图
+- 面板头像使用 `GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, ResourceScope)`，通用图标使用 `GetAsync(名, ResourceScope)`。传作用域时各次申请有独立租约，随面板释放。只有需要常驻缓存的图标才省略作用域。
 - **池化单元格异步回包必须校验 `cell.unitId` 未改绑（防串图）**
 
 | 图标族 | 命名 | Addressables 组 |
@@ -47,7 +54,7 @@ updated: 2026-10-14
 
 代码位置：`Core/Gameplay/GAS/Core/UnitConfigLibrary.cs`。
 
-- 静态库 `GetAsync(id)` / `TryGetCached` / `PreloadAsync(list)`；`AcquirePersistentAssetAsync` 常驻不释放（与 AddressableTableSource 同口径），pending 表并发去重，失败不入缓存可重试；按 `CharacterUnitConfig` 子类型加载
+- `GetAsync(id, scope)` 由传入作用域管理，战斗预加载使用会话作用域。`GetAsync(id)`、`TryGetCached` 和 `PreloadAsync(list)` 使用常驻缓存。按 `CharacterUnitConfig` 子类型加载。
 - SO 资产地址 = unitId，组名 **Configuration-UnitConfig**（⚠️ 不是 "UnitConfigs"——2026-10-08 纠正）；模型预制体与 SO **同址不同型**，用标签交集过滤：`AcquireAssetWithLabelsAsync<GameObject>(unitId, ["UI","Non-Combat"])`
 
 ## 关联

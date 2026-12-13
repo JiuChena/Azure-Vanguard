@@ -22,6 +22,9 @@ namespace XLua.CSObjectWrap
         static void wrapInit0(LuaEnv luaenv, ObjectTranslator translator)
         {
         
+            translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.CombatService), FrameworkGameplayBattleCombatServiceWrap.__Register);
+        
+        
             translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.LuaEffectActivation), FrameworkGameplayBattleLuaEffectActivationWrap.__Register);
         
         
@@ -35,6 +38,12 @@ namespace XLua.CSObjectWrap
         
         
             translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.BattleDamageKind), FrameworkGameplayBattleBattleDamageKindWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Core.Gear.EventCenter), CoreGearEventCenterWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Core.Gear.ObjectsPool), CoreGearObjectsPoolWrap.__Register);
         
         
         

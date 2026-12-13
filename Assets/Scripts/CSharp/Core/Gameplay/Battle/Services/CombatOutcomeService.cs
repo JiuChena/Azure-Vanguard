@@ -8,6 +8,9 @@ namespace Framework.Gameplay.Battle
     /// </summary>
     public sealed class CombatOutcomeService : ICombatSubservice
     {
+        // 敌人进入守点一米范围时消耗守点血量。
+        private const float GuardPointReachRadius = 1f;
+
         // 所属战斗服务（事件外发）。
         private CombatService service;
 
@@ -68,6 +71,26 @@ namespace Framework.Gameplay.Battle
             snapshot.Outcome = BattleOutcome.Ongoing;
             snapshot.Units.Clear();
             service = null;
+        }
+
+        /// <summary>处理存活敌人的守点伤害，并从名单中移除到达的实例。</summary>
+        internal void ResolveGuardPointArrivals()
+        {
+            CombatService owner = service;
+            if (owner == null || GuardPoint == null || GuardPoint.IsBroken) return;
+            int session = owner.BattleSessionId;
+            CombatRosterService roster = owner.Roster;
+            float reachSq = GuardPointReachRadius * GuardPointReachRadius;
+            for (int i = roster.Units.Count - 1; i >= 0; i--)
+            {
+                BattleUnitState unit = roster.Units[i];
+                if (unit.Camp != BattleCamp.Enemy || !unit.IsAlive || unit.Hp <= 0) continue;
+                if ((unit.Position - GuardPointPosition).sqrMagnitude > reachSq) continue;
+                GuardPoint.TakeDamage(unit.Stats.GuardPointDamage);
+                roster.RemoveEnemyAt(i);
+                if (service != owner || owner.BattleSessionId != session || GuardPoint.IsBroken) return;
+                i = Mathf.Min(i, roster.Units.Count);
+            }
         }
 
         /// <summary>执行一次胜负评估；判出结果时外发 OutcomeDecided（只发一次）。</summary>

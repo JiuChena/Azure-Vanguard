@@ -6,10 +6,9 @@ using UnityEngine;
 namespace Framework.Gameplay.Battle
 {
     /// <summary>Owns the runtime battle session and advances its combat subsystems.</summary>
+    [XLua.LuaCallCSharp]
     public sealed partial class CombatService : MonoBehaviour, IDisposable
     {
-        // 敌人进守点判定半径（米；守点交互 2026-10-27——敌人走进守点直接回收 + 扣守点消耗值血量，📐 占位可配）
-        private const float GuardPointReachRadius = 1f;
 
         // Lazily created runtime singleton; Edit Mode verification uses a transient host.
         private static CombatService instance;
@@ -75,7 +74,7 @@ namespace Framework.Gameplay.Battle
         internal IReadOnlyList<BattleAttributeRule> AttributeRules { get; private set; }
 
         /// <summary>世界侧部署子服务。</summary>
-        public CombatDeployService Deploy { get; private set; }
+        public CombatCommandService Deploy => Commands;
 
         /// <summary>事件桥子服务。</summary>
         public CombatEventService Events { get; private set; }
@@ -87,7 +86,7 @@ namespace Framework.Gameplay.Battle
         public IReadOnlyList<string> DeployRoster { get; private set; }
 
         /// <summary>模拟是否暂停（暂停时 Step 不推进 + timeScale 冻结表现层）。</summary>
-        public bool SimulationPaused { get; private set; }
+        public bool SimulationPaused => pauseSources.Count > 0;
 
         /// <summary>战斗数据包（装配产物；命令/单位生成共用只读数据源）。</summary>
         public BattleDataPack DataPack { get; private set; }
@@ -110,16 +109,6 @@ namespace Framework.Gameplay.Battle
         /// <summary>当前战斗会话号（成功装配后非 0；供 HUD 判定新战斗首帧）。</summary>
         public int BattleSessionId { get; private set; }
 
-        /// <summary>选关面板注入的当前关卡 id，等待下一次选关时覆盖。</summary>
-        public string PendingStageId { get; private set; }
-
-        /// <summary>选关面板点击出击时注入当前关卡 id。</summary>
-        /// <param name="stageId">关卡 id（StageTable 主键）。</param>
-        public void SetPendingStage(string stageId)
-        {
-            PendingStageId = stageId;
-        }
-
         // 异步/会话代际：Reset 自增以作废所有在途 await。
         private int battleEpoch;
 
@@ -129,8 +118,8 @@ namespace Framework.Gameplay.Battle
         // 脱离全局单例的测试实例（Reset 不碰全局静态缓存/时间缩放）。
         private bool isolated;
 
-        // 本服务是否拥有 timeScale（暂停时记录暂停前值，恢复时只还原自己改过的）。
-        private bool ownsTimeScale;
+        // 各业务自行声明来源，Lua 新增暂停原因无需修改枚举或全局表。
+        private readonly HashSet<string> pauseSources = new HashSet<string>(StringComparer.Ordinal);
 
         // 暂停前的 timeScale（暂停时记录）。
         private float timeScaleBeforePause = 1f;
@@ -167,7 +156,6 @@ namespace Framework.Gameplay.Battle
             Commands = new CombatCommandService();
             Effects = new CombatEffectService();
             Views = new CombatViewService();
-            Deploy = new CombatDeployService();
             Events = new CombatEventService();
             spawnEnemyCallback = Roster.SpawnEnemy;
         }
@@ -318,17 +306,12 @@ namespace Framework.Gameplay.Battle
             StopSceneBattle();
 
             // 只恢复本服务改过的 timeScale，避免踩掉其他系统的全局暂停
-            if (ownsTimeScale)
-            {
-                if (Application.isPlaying) Time.timeScale = timeScaleBeforePause;
-                ownsTimeScale = false;
-            }
-            SimulationPaused = false;
+            if (SimulationPaused && !isolated && Application.isPlaying) Time.timeScale = timeScaleBeforePause;
+            pauseSources.Clear();
 
             Floater.Reset();
             AttributeRules = null;
             Views?.Reset();
-            Deploy?.Reset();
             if (!isolated) BattleSelection.Current?.Dispose();
             Events?.Reset();
             Effects?.Reset();
@@ -404,13 +387,12 @@ namespace Framework.Gameplay.Battle
                 Resources.Begin(this, result.Ledger);
                 OutcomeService.Begin(this, result.GuardPoint, result.GuardPosition,
                     result.Evaluator, Roster.Units);
-                Commands.Begin(this);
+                Commands.Begin(this, Views, config);
                 Effects.Begin(this);
                 spawnEnemyCallback = Roster.SpawnEnemy;
 
                 if (BattleSelection.Current == null) new BattleSelection();
                 Views.Begin(this, config.ViewRoot);
-                Deploy.Begin(this, Views, config);
                 Events.Bind(this);
 
                 FieldUnitRegistry.Clear();
@@ -439,7 +421,6 @@ namespace Framework.Gameplay.Battle
         {
             if (!IsBattleActive) return;
 
-            Views?.Tick();
 
             if (SimulationPaused) return;
             if (Outcome != BattleOutcome.Ongoing)
@@ -451,24 +432,23 @@ namespace Framework.Gameplay.Battle
             Step(dt);
         }
 
-        /// <summary>切换模拟暂停：Step 停止 + timeScale 冻结表现层（只恢复自己改过的缩放）。</summary>
-        public void TogglePause()
+        /// <summary>申请暂停，同一来源重复申请只记一次。返回会话号供释放时校验。</summary>
+        public int RequestPause(string source)
         {
-            if (!IsBattleActive) return;
-
-            SimulationPaused = !SimulationPaused;
-            if (SimulationPaused)
+            if (!IsBattleActive || string.IsNullOrWhiteSpace(source)) return 0;
+            if (pauseSources.Add(source) && pauseSources.Count == 1 && !isolated && Application.isPlaying)
             {
                 timeScaleBeforePause = Time.timeScale;
-                ownsTimeScale = true;
-                if (Application.isPlaying) Time.timeScale = 0f;
+                Time.timeScale = 0f;
             }
-            else if (ownsTimeScale)
-            {
-                if (Application.isPlaying) Time.timeScale = timeScaleBeforePause;
-                ownsTimeScale = false;
-            }
-            Debug.Log($"[CombatService] 模拟暂停：{SimulationPaused}");
+            return BattleSessionId;
+        }
+
+        /// <summary>仅释放当前战斗中自己的请求，最后一个来源退出时恢复原时间倍率。</summary>
+        public void ReleasePause(string source, int session)
+        {
+            if (session == 0 || session != BattleSessionId || !pauseSources.Remove(source)) return;
+            if (!SimulationPaused && !isolated && Application.isPlaying) Time.timeScale = timeScaleBeforePause;
         }
 
         #region 视图/部署门面（委托子服务）
@@ -580,48 +560,11 @@ namespace Framework.Gameplay.Battle
             if (CurrentWaveNumber != waveNumberBefore) RaiseWaveChanged(CurrentWaveNumber);
             if (epoch != battleEpoch || !IsBattleActive) return;
 
-            // 敌人进守点（走进守点直接回收 + 按类型守点消耗值扣血）
-            GuardPointState guardPoint = OutcomeService.GuardPoint;
-            if (guardPoint != null && !guardPoint.IsBroken)
-            {
-                float reachSq = GuardPointReachRadius * GuardPointReachRadius;
-                for (int i = Roster.Units.Count - 1; i >= 0; i--)
-                {
-                    BattleUnitState unit = Roster.Units[i];
-                    if (unit.Camp != BattleCamp.Enemy || !unit.IsAlive) continue;
-                    if ((unit.Position - OutcomeService.GuardPointPosition).sqrMagnitude <= reachSq)
-                    {
-                        guardPoint.TakeDamage(unit.Stats.GuardPointDamage);
-                        Resources.Cooldowns.Unregister(unit);
-                        Roster.RemoveEnemyAt(i);
-                        if (epoch != battleEpoch || !IsBattleActive) return;
-                    }
-                }
-            }
-
-            // 死亡/倒地扫描（倒序，敌人移除安全）——伤害由 BE 事件链写 Hp，本扫描只感知变化
-            for (int i = Roster.Units.Count - 1; i >= 0; i--)
-            {
-                BattleUnitState unit = Roster.Units[i];
-                if (!unit.IsAlive || unit.Hp > 0) continue;
-
-                if (unit.Camp == BattleCamp.Character)
-                {
-                    Roster.MarkDownedAt(i);
-                }
-                else
-                {
-                    Resources.Cooldowns.Unregister(unit);
-                    // 击杀回能（表驱动：敌人行 energyOnKill；归属 = 最后命中者）
-                    if (!string.IsNullOrEmpty(unit.LastHitBy))
-                    {
-                        int killGain = BattleDataModule.TryGetEnemyEnergyOnKill(unit.UnitId, out int k) ? k : 0;
-                        if (killGain > 0) Resources.AddEnergy(Roster.FindUnit(unit.LastHitBy), killGain);
-                    }
-                    Roster.RemoveEnemyAt(i);
-                }
-                if (epoch != battleEpoch || !IsBattleActive) return;
-            }
+            // 当帧先结算死亡，再处理存活敌人抵达守点。
+            Roster.ResolveDeaths();
+            if (epoch != battleEpoch || !IsBattleActive) return;
+            OutcomeService.ResolveGuardPointArrivals();
+            if (epoch != battleEpoch || !IsBattleActive) return;
 
             // 胜负评估（每拍；判出即冻结）
             OutcomeService.Evaluate(Waves.AllSpawned);

@@ -46,8 +46,6 @@ public class NoticePanel : PanelBase
 
     public override bool ReceivesEscape => false;
 
-    public override bool ResidentPanel => true;
-
     /// <summary>
     /// 提交一条通知：立即覆盖旧文案并重触发入场动画（连发即刷掉上一条），停留计时复位。
     /// </summary>

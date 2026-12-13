@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Events;
@@ -9,26 +10,23 @@ namespace Core.Gear
     /// <summary>
     /// 集中管理面板生命周期与 Canvas 排序。
     /// </summary>
-    public class PanelManager
+    public sealed class PanelManager
     {
-        // 单例实例，静态只读保证首次访问时创建。
-        private static readonly PanelManager instance = new PanelManager();
-        /// <summary>获取面板管理器单例。</summary>
-        public static PanelManager Instance => instance;
+        private static PanelManager instance;
+        /// <summary>主线程首次取用时才加载根 Canvas、注册 ESC。仅查询排序不启动 UI。</summary>
+        public static PanelManager Instance => instance ??= new PanelManager();
 
         // 已打开面板注册表：面板名 → 面板实例；用于去重与查询。
         private readonly Dictionary<string, PanelBase> panelsDic = new Dictionary<string, PanelBase>();
         // 共享 Canvas 的异步加载任务，首次打开面板时等待完成。
         private readonly Task<ResourceLease<GameObject>> canvasLoadTask;
-        private int pendingPanelOpens;
-
-        /// <summary>是否仍有面板打开请求正在执行。</summary>
-        public bool HasPendingPanelOpens => pendingPanelOpens > 0;
+        // 每次打开独占资源作用域。同名请求关闭后重开，旧请求只能释放自己的资源。
+        private readonly Dictionary<string, ResourceScope> opening = new Dictionary<string, ResourceScope>();
 
         // 共享根 Canvas 负责渲染相机和屏幕适配。
         private Canvas canvas;
 
-        public PanelManager()
+        private PanelManager()
         {
             // 预加载共享 Canvas 资源，并监听每帧输入以处理 ESC 回退。
             canvasLoadTask = AddressableManager.Instance.AcquirePersistentAssetAsync<GameObject>(CorePathDependencies.Addressable_UISystem_Canvas);
@@ -44,29 +42,37 @@ namespace Core.Gear
         /// <param name="index">大层级内的排序偏移，范围为 0–999。</param>
         /// <param name="callback">面板打开完成后的回调。</param>
         /// <param name="rebackPanel">要返回的已打开面板；传入空值时使用默认目标。</param>
-        public async void OpenPanel<T>(string panelName, UILayer layer, int index, UnityAction<T> callback = null,
+        public void OpenPanel<T>(string panelName, UILayer layer, int index, UnityAction<T> callback = null,
             PanelBase rebackPanel = null) where T : PanelBase
         {
-            ResourceScope panelScope = null;
+            _ = OpenPanelAsync(panelName, layer, index, callback, rebackPanel);
+        }
+
+        /// <summary>只等待本次打开。重复、取消、返回目标已关闭或加载失败时返回空。</summary>
+        public async Task<T> OpenPanelAsync<T>(string panelName, UILayer layer, int index,
+            UnityAction<T> callback = null, PanelBase rebackPanel = null, CancellationToken cancellation = default)
+            where T : PanelBase
+        {
+            if (string.IsNullOrWhiteSpace(panelName) || cancellation.IsCancellationRequested ||
+                panelsDic.ContainsKey(panelName) || opening.ContainsKey(panelName)) return null;
+
+            var panelScope = new ResourceScope($"Panel:{panelName}");
+            opening.Add(panelName, panelScope);
             GameObject obj = null;
-            bool registered = false;
+            T panelScript = null;
+            bool delivered = false;
+            bool Cancelled() => panelScope.IsDisposed || cancellation.IsCancellationRequested ||
+                (!ReferenceEquals(rebackPanel, null) && !IsOpen(rebackPanel));
+
             try
             {
-                // 校验排序范围及面板注册状态，防止索引跨越大层级。
                 int sortingOrder = GetSortingOrder(layer, index);
-                if (panelsDic.ContainsKey(panelName)) return;
-
-                // 为字典加入面板实例并校验 CanvasRoot 是否加载完毕。
-                panelsDic.Add(panelName, null);
-                registered = true;
-                pendingPanelOpens++;
                 await EnsureCanvasLoaded();
+                if (Cancelled()) return null;
 
-                // 创建资源作用域，面板资源随作用域统一释放。
-                panelScope = new ResourceScope($"Panel:{panelName}");
-
-                // 加载面板资源。
-                ResourceLease<GameObject> panelLease = await AddressableManager.Instance.AcquireAssetAsync<GameObject>(panelName, panelScope);
+                ResourceLease<GameObject> panelLease = await AddressableManager.Instance
+                    .AcquireAssetAsync<GameObject>(panelName, panelScope);
+                if (Cancelled()) return null;
 
                 // 直接挂到共享 Canvas，使用面板自己的根 Canvas 排序。
                 obj = GameObject.Instantiate(panelLease.Asset, canvas.transform);
@@ -79,27 +85,41 @@ namespace Core.Gear
                 panelCanvas.sortingOrder = sortingOrder;
 
                 // 注入面板作用域和导航目标，再注册面板实例。
-                T panelScript = obj.GetComponent<T>();
+                panelScript = obj.GetComponent<T>();
+                if (panelScript == null) throw new InvalidOperationException($"{panelName} 缺少 {typeof(T).Name} 组件。");
+                if (Cancelled()) return null;
                 panelScript.PanelCanvas = panelCanvas;
                 panelScript.ResourceScope = panelScope;
                 panelScript.PanelName = panelName;
                 panelScript.RebackPanel = rebackPanel;
-                panelsDic[panelName] = panelScript;
+                opening.Remove(panelName);
+                panelsDic.Add(panelName, panelScript);
 
                 panelScript.DisplayPanel();
-                callback?.Invoke(panelScript);
+                if (IsOpen(panelScript)) callback?.Invoke(panelScript);
+                delivered = true;
+                return IsOpen(panelScript) ? panelScript : null;
+            }
+            catch (OperationCanceledException) when (Cancelled())
+            {
+                return null;
             }
             catch (Exception exception)
             {
-                // 打开失败时回滚注册并释放资源作用域。
                 Debug.LogException(exception);
-                if (registered) panelsDic.Remove(panelName);
-                if (obj != null) GameObject.Destroy(obj);
-                panelScope?.Dispose();
+                return null;
             }
             finally
             {
-                if (registered) pendingPanelOpens--;
+                if (!delivered)
+                {
+                    if (opening.TryGetValue(panelName, out ResourceScope pending) && pending == panelScope)
+                        opening.Remove(panelName);
+                    if (IsOpen(panelScript)) panelsDic.Remove(panelName);
+                    if (obj != null) GameObject.Destroy(obj);
+                    // 已交给面板的作用域由 OnDestroy 释放，即使打开回调抛错也先回收业务条目。
+                    if (panelScript == null || panelScript.ResourceScope != panelScope) panelScope.Dispose();
+                }
             }
         }
         
@@ -110,6 +130,7 @@ namespace Core.Gear
         /// <param name="callback">关闭完成后的回调。</param>
         public void ClosePanel(string panelName, UnityAction callback = null)
         {
+            if (opening.Remove(panelName, out ResourceScope pending)) pending.Dispose();
             panelsDic.TryGetValue(panelName, out PanelBase panel);
             ClosePanel(panel, callback);
         }
@@ -127,12 +148,11 @@ namespace Core.Gear
                 panel.RebackPanel = null;
                 panel.HidePanel();
 
-                // 面板资源释放与销毁：先销毁 GameObject 再释放资源作用域。
+                // Destroy 在帧末生效，作用域由 PanelBase.OnDestroy 在业务回收条目后释放。
                 UnityAction destroyAndRelease = () =>
                 {
                     if (panel == null) return;
                     panel.DestroyPanel();
-                    panel.ResourceScope?.Dispose();
                 };
 
                 // 延迟销毁以留出退出动画时间；延迟为 0 时立即销毁。
@@ -141,18 +161,6 @@ namespace Core.Gear
             }
 
             callback?.Invoke();
-        }
-
-        /// <summary>
-        /// 关闭当前已打开的非常驻面板，不触发回退。
-        /// </summary>
-        public void CloseAllPanels()
-        {
-            var openPanels = new List<PanelBase>(panelsDic.Values);
-            foreach (PanelBase panel in openPanels)
-            {
-                if (panel != null && !panel.ResidentPanel) ClosePanel(panel);
-            }
         }
 
         /// <summary>检查该面板实例是否仍在注册表中，正在关闭的实例不算已打开。</summary>

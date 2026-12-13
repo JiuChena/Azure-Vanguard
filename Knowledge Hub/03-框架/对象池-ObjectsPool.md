@@ -1,24 +1,36 @@
 ---
 tags: [project, framework, objectpool]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-13
 ---
 
 # 对象池（ObjectsPool）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/ObjectPool/ObjectsPool.cs`。API：`ObjectsPool.Instance.GetObject()` / `ReturnObject()`（部分业务以 `Put` 别名回池——CharacterListPanel 用法）。
+代码位置为 `Assets/Scripts/CSharp/Core/Gear/ObjectPool/ObjectsPool.cs`。动态 UI 列表的适用范围见 [[_规范/项目规范#动态列表接入细则]]。
 
-## 用途与禁令
+## 池名与资源归属
 
-- UI 列表/格子等高频创建销毁对象必须池化；**热路径禁 `Instantiate()`+`Destroy()`**
-- 列表刷新=旧 Item 全部回池 → 按新数据逐个 `Get` + FillCell
+同一个预制体可以出现在多个面板中。以 `TagItem` 为例，培养面板使用 `CultivatePanel_TagItem`，战斗详情使用 `UnitStatPanel_TagItem`。两个池各有空闲队列，关闭培养面板不会清掉战斗详情的队列。
 
-## 池化刷新四铁律（两面板实踩总结）
+| 参数 | 由谁提供 | 用途 |
+|---|---|---|
+| `poolName` | C# 或 Lua 业务模块就近声明 | `Get`、`Put`、`TimerPut`、`Prewarm`、`Clear` 的第一参。新实例以此命名，回收时显式传回原池名。 |
+| `prefab` 或 `addressableKey` | 创建实例的业务方 | 指定模板。传地址时由池取得模板租约，调用方在业务结束时 `Clear(poolName)`。 |
+| `dependencyKey` | 使用已加载模板的业务方 | 传 `PanelName` 时按 `GameObject` 地址匹配，也可传 `lease.ResourceKey`。最后一个引用和在途申请均释放后，清理全部依赖此完整资源键的池。 |
 
-1. **回池立即移出内容区**——杜绝 Destroy 帧末延迟造成的"幽灵态"（CharacterListPanel 排序切换旧 Item 未清事故）
-2. **Get 后强制 `localScale = Vector3.one`**——池空时 `Instantiate` 无父克隆把模板局部尺度当世界尺度，挂回非 1 尺度画布链放大 1/P 倍（实测 108 倍）；GridLayout 不管 scale，必须显式归一
-3. **事件监听 `RemoveAllListeners` 后重绑**——池化单元格复用，旧闭包数据必须清
-4. **池化单元格必须自带绑定数据字段**（如 `CultivateCharacterItem.unitId`）——异步回包校验 `cell.unitId` 未改绑，防串图/串数据
+同一池名只对应一种模板和一个资源归属。池名冲突由业务方解决。Lua 可以直接新增名字，见 [[_规范/项目规范#Lua 热更新与业务 key]]。
+
+## 定时回收
+
+`TimerPut(poolName, instance, delayTime)` 由对象池持有该次借用的到期时刻。使用缩放时间，暂停时倒计时停止。提前 `Put` 后旧计划失效，再次借用同一个实例从本次登记开始。清池同时取消该池的待回收项。池化子弹和命中特效走这个入口。独立音源池和特效池也在各自的活跃登记中计时，`GOTimer` 提供普通物体回调。
+
+## 动态 UI 列表用法
+
+- 从独立预制体取用 `ObjectsPool.Instance.Get(poolName, itemPrefab, PanelName, content, worldPositionStays: false)`。保持局部空间一致，由预制体与布局决定尺度和位置。
+- 刷新前从尾向头遍历，或使用实际借出的条目集合。先用 `RemoveListener` 拆本次业务回调，清绑定 ID 和动态图片，再调用 `ObjectsPool.Instance.Put(poolName, item, worldPositionStays: false)`。关闭时先归还，再由 `PanelBase.OnDestroy` 释放作用域。
+- 需要开局预热时，由 Item 组件实现 `IPoolPrewarm.PrewarmPoolName`，与正式取用时的池名一致。`Preloader` 从现有清单读取模板和数量，补足空闲数。首次领取时绑定所属面板依赖。
+- `Clear(poolName)` 清理空闲队列、该池的延迟回收项及池自行持有的模板租约。借用方负责在所属资源释放前归还活跃实例。
+- 异步回包检查实例、绑定 ID 或代数和所属面板的状态。重复绑定同一 ID 时需要能区分绑定批次或作用域。回包失效直接丢弃，旧任务不能再归还新绑定的条目。
 
 > 详见 [[08-踩坑与排查/池化与UI]]。
 

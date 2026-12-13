@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, ui, uisystem]
 created: 2026-10-14
-updated: 2026-12-05
+updated: 2026-12-13
 ---
 
 # UI 框架（UISystem）
@@ -24,29 +24,33 @@ updated: 2026-12-05
 
 ## PanelBase（面板基类）
 
-面板 Control 层继承 `PanelBase`。子类惯用初始化三件：`ComponentInit`（缓存组件）/ `EventInit`（注册事件与按钮）/ `Bind`（接数据）。
+面板 Control 层继承 `PanelBase`。`Awake` 调 `EventInit` 注册事件与按钮，`Start` 调 `ComponentInit` 初始化组件。调用方可以在打开回调中先 `Bind` 数据。
 
 关键行为与坑：
 
-- **PanelBase 无 onClose 钩子**——反注册事件/释放资源用 `OnDestroy` + base 释放 ResourceScope（HomePanel/CombatReadinessPanel 先例）
+- `HidePanel` 在关闭流程开头调用，先归还依赖面板资源的 Item。面板销毁时，`OnDestroy` 负责事件注销与兜底，并调用基类清理作用域。
 - **`OpenPanel` 的 callback 在 `DisplayPanel()` 后同帧触发**——不能当"动画播完"用；等动画用 `AddDisplayFinishedListener` 模式（PreloadPanel 先例）
 - **`OpenPanel` 重名去重会吞回调**——面板可能已开，回调不执行。已开时先 `PanelManager.GetPanel<T>()` 探测、直接 `Bind(...)` 补挂，未开才 `OpenPanel`（CharacterListPanel→CultivatePanel 先例）
 
 ## PanelManager 常用 API
 
+首次在主线程访问 `PanelManager.Instance` 时预加载共享 Canvas，并通过 `PublicMono` 注册 ESC 检查。单独计算层级排序值不会创建管理器或场景对象。
+
 | API | 说明 |
 |---|---|
 | `OpenPanel<T>(UIPath.XXX, UILayer.XXX, index, callback, rebackPanel)` | 加载并打开，设置 Canvas 排序；可选返回目标传已打开的面板实例 |
-| `GetPanel<T>()` | 探测已开面板 |
-| `PanelDisplay<T>()` | 显示面板 |
+| `await OpenPanelAsync<T>(name, layer, index, callback, rebackPanel, cancellation)` | 只等本次打开，完成注册、显示和同步回调后返回实例。重名、已取消、指定返回目标已关闭或加载失败时返回空。 |
+| `GetPanel<T>(panelName)` | 探测已开面板 |
+| `PanelBase.DisplayPanel()` | 面板打开时由管理器调用，子类可播放入场动画 |
 | `ClosePanel` | 关闭（退出动画 + CloseDelay 延迟销毁） |
 
-## Panel Navigation
+## 返回与关闭
 
-- Pass `rebackPanel: this` when opening a child panel. `PanelBase.Reback()` returns to the existing instance without recreating it or resetting its state. When the target is omitted or has closed, it uses the currently open `HomePanel`. A self-target or missing fallback does nothing.
-- Bind return buttons with `GearBar.RegisterReback(Reback)`. Override `Reback()` for internal navigation: `CombatSelectPanel` returns from the stage list to its combat menu before returning to the lobby. `FormationPanel` returns directly to the original stage list.
+- 打开下一级时传 `rebackPanel: this`。若目标在加载期间已关闭，则放弃本次打开。已打开面板执行 `Reback()` 时优先返回原实例，目标缺失时找已打开的 `HomePanel`。没有目标或目标是自身时保持原状。
+- 通过 `GearBar.RegisterReback(Reback)` 绑定按钮。`CombatSelectPanel` 覆写 `Reback()`，先从关卡列表退到出击菜单。`FormationPanel` 打开 `TeamEditPanel` 时保持可见，编辑结束回到原编队和页码。
 - ESC 按 Canvas 的实际排序选择最前方可接收 ESC 的面板，不依赖层级挂点或打开历史。`Reback` 不调整 Canvas 排序。被动 HUD 通过 `ReceivesEscape` 退出 ESC 路由；加载遮罩以空操作的 `Reback()` 消费 ESC。
-- `ClosePanel` and `CloseAllPanels` never navigate. Bulk close skips resident panels and pending opens.
+- 业务流程只关闭自己拥有的面板，逐个调用 `ClosePanel`。按实例关闭仅针对该实例，按名字关闭还会撤销同名在途请求。每次打开独占一个资源作用域，关后立即重开时，旧请求不会清除新请求。
+- `ClosePanel` 不负责导航。正式关闭先移出注册表并调用 `HidePanel`，退出延时结束后销毁，业务 `OnDestroy` 最后调用基类释放资源。打开任务不等待 `Start`、入场动画或异步业务初始化。
 
 ## 按钮与开关反馈
 
@@ -59,14 +63,14 @@ updated: 2026-12-05
 ## 游戏内加载过渡
 
 - 需要遮挡画面的游戏内加载统一复用系统层 `LoadingPanel`；开机引导仍用 `PreloadPanel`。
-- 调用入口是 `LoadingPanel.TrySubmitAsync(new LoadingPanel.Request(load, recover, onRevealed))`。返回值只表示**请求是否被接收**。入口通过 `PanelManager` 打开面板，再在打开回调中把请求直接交给实例；不经过 `EventCenter`，同时只受理一次过渡。
+- 调用入口是 `LoadingPanel.TrySubmitAsync(new LoadingPanel.Request(load, recover, onRevealed))`。返回值只表示**请求是否被接收**。它等待本次 `OpenPanelAsync<LoadingPanel>`，把请求直接交给返回的面板实例。同一时间只受理一次过渡，不依赖全局事件或其他面板的加载状态。
 - `load` 是尚未执行的 `Func<Task<bool>>`，可包含切场景、加载资源或其他需要在遮挡下执行的业务步骤。开场播完才执行，执行期间循环播放 `Loading_Loop`；最终以任务的 `bool` 决定成败，不为各步骤发完成事件。
 - 成功时播放 `Loading_Exit`，播完才执行可选的 `onRevealed`。失败或抛异常时，先在遮挡下等待可选的 `recover`，再收场，不执行成功回调。目标场景和失败退路由调用方负责，不写进面板。
 
 ## 生命周期要点
 
-- 面板经 Addressables 加载预制体实例化，**资源作用域随面板关闭整批释放**（scope 一律调用方自备，面板传自己的 scope）
-- 池化单元格的面板：关闭时格子回池而不是随面板销毁（见 [[03-框架/对象池-ObjectsPool]]）
+- `PanelManager` 加载面板时创建并注入 `PanelBase.ResourceScope`。面板用该作用域申请随自身生命周期释放的资源。
+- 动态列表使用独立 Item 预制体，Content 保留容器和布局。关闭时先解绑并回池，再释放作用域。见 [[_规范/项目规范#动态列表接入细则]] 和 [[03-框架/对象池-ObjectsPool]]。
 - 事件注册/反注册必须成对：`EventInit` 注册 ↔ `OnDestroy` 反注册
 
 ## 关联

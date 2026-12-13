@@ -9,6 +9,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         None,
         E,
         Q,
+        Talent,
     }
 
     /// <summary>战斗状态上下文基类：包装单位 GAS 上下文，向共享战斗状态提供 BE 播放入口与决策标志
@@ -172,7 +173,9 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
             if (_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)
                 && unitData.Unit != null)
             {
-                unitData.Unit.WantTalent = false;
+                BattleUnitState unit = unitData.Unit;
+                unit.TalentCastOnReviveCount = unit.ReviveCount;
+                unit.CastingSkillId = unit.Stats.TalentSkillId;
             }
         }
 

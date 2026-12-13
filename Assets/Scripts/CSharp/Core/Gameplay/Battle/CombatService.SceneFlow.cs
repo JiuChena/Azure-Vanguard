@@ -40,11 +40,18 @@ namespace Framework.Gameplay.Battle
             SceneManager.sceneLoaded += HandleCombatSceneLoaded;
         }
 
-        /// <summary>Prepares the requested battle without starting the frame loop.</summary>
-        /// <param name="stageId">Selected stage ID.</param>
-        /// <param name="unitIds">Formation snapshot.</param>
-        /// <returns>Whether the scene, resources and panels are ready.</returns>
-        public async Task<bool> EnterSceneBattleAsync(string stageId, string[] unitIds)
+        /// <summary>将本次出击封装成一个加载任务。返回值只表示加载面板是否已接收。</summary>
+        public Task<bool> RequestSceneBattleAsync(string stageId, string[] unitIds)
+        {
+            if (loadingFromFormation || IsBattlePreparingOrActive || string.IsNullOrWhiteSpace(stageId)
+                || unitIds == null || unitIds.Length == 0) return Task.FromResult(false);
+
+            return LoadingPanel.TrySubmitAsync(new LoadingPanel.Request(
+                () => EnterSceneBattleAsync(stageId, unitIds),
+                () => RecoverLobbyAsync("Could not enter battle"), StartSceneBattle));
+        }
+
+        private async Task<bool> EnterSceneBattleAsync(string stageId, string[] unitIds)
         {
             if (loadingFromFormation || string.IsNullOrEmpty(stageId)
                 || unitIds == null || unitIds.Length == 0) return false;
@@ -52,6 +59,13 @@ namespace Framework.Gameplay.Battle
             loadingFromFormation = true;
             try
             {
+                // 加载动画已遮住大厅，此时才结束本次选关和战备流程。
+                PanelManager panels = PanelManager.Instance;
+                panels.ClosePanel(UIPath.TEAMEDITPANEL);
+                panels.ClosePanel(UIPath.FORMATIONPANEL);
+                panels.ClosePanel(UIPath.COMBATSELECTPANEL);
+                panels.ClosePanel(UIPath.HOMEPANEL);
+
                 // 从关卡表读取场景、波次表和评级阈值。
                 DataTable<StageRow, string> stageTable =
                     await DataTableManager.Instance.LoadTableAsync<StageRow, string>("StageTable");
@@ -64,7 +78,6 @@ namespace Framework.Gameplay.Battle
                     return false;
                 }
 
-                PanelManager.Instance.CloseAllPanels();
                 if (!await LoadSceneAsync(stage.SceneName)) return false;
 
                 Scene scene = SceneManager.GetActiveScene();
@@ -83,28 +96,55 @@ namespace Framework.Gameplay.Battle
             }
         }
 
-        /// <summary>Rolls back a failed entry and restores the lobby.</summary>
-        public async Task ReturnToHomeAsync()
+        /// <summary>进战失败或结算返回时，复用同一条大厅加载路径。</summary>
+        private async Task<bool> OpenLobbyAsync(bool showStages)
         {
             Reset();
-            PanelManager.Instance.CloseAllPanels();
-            bool ready = await LoadSceneAsync(SceneNames.Home)
-                && await RunWithDeadlineAsync("Lobby initialization", async cancellation =>
-                    await OpenPanelAsync<HomePanel>(UIPath.HOMEPANEL, UILayer.Bot, 1, cancellation) != null);
-            if (!ready) Debug.LogError("[CombatService] Could not restore the lobby.");
-            EventCenter.Instance.SetEventTrigger(EventNames.NoticeRequested,
-                ready ? "Could not enter battle" : "Could not return to the lobby");
+            if (SceneManager.GetActiveScene().name != SceneNames.Home && !await LoadSceneAsync(SceneNames.Home))
+                return false;
+
+            PanelManager panels = PanelManager.Instance;
+            return await RunWithDeadlineAsync("Lobby initialization", async cancellation =>
+            {
+                HomePanel home = await panels.OpenPanelAsync<HomePanel>(UIPath.HOMEPANEL, UILayer.Bot, 1,
+                    cancellation: cancellation);
+                if (home == null) return false;
+                if (!showStages) return true;
+
+                CombatSelectPanel stages = await panels.OpenPanelAsync<CombatSelectPanel>(
+                    UIPath.COMBATSELECTPANEL, UILayer.Mid, 1, rebackPanel: home, cancellation: cancellation);
+                if (stages == null) return false;
+                stages.EnterMainStagePage();
+                return true;
+            });
         }
 
-        /// <summary>Starts runtime updates after the loading overlay has closed.</summary>
-        public void StartSceneBattle()
+        private async Task RecoverLobbyAsync(string message)
+        {
+            // 超时可能发生在大厅已打开、选关仍在等待的阶段。
+            PanelManager panels = PanelManager.Instance;
+            panels.ClosePanel(UIPath.COMBATSELECTPANEL);
+            panels.ClosePanel(UIPath.HOMEPANEL);
+            bool ready = await OpenLobbyAsync(false);
+            EventCenter.Instance.SetEventTrigger(EventNames.NoticeRequested,
+                ready ? message : "Could not return to the lobby");
+        }
+
+        /// <summary>加载面板收起后才允许战斗推进。</summary>
+        private void StartSceneBattle()
         {
             if (isolated || sceneBattleRunning || !IsBattleActive || !battleScene.isLoaded
                 || combatPanel == null || statPanel == null || statePanel == null) return;
             sceneBattleRunning = true;
             OutcomeDecided += HandleSceneOutcome;
             enabled = true;
-            statePanel.ShowStart();
+            CombatStatePanel start = statePanel;
+            start.ShowStart(() =>
+            {
+                if (statePanel != start) return;
+                PanelManager.Instance.ClosePanel(start);
+                statePanel = null;
+            });
         }
 
         /// <summary>Prepares a battle for direct scene play; formation entry prepares it explicitly.</summary>
@@ -196,15 +236,19 @@ namespace Framework.Gameplay.Battle
             if (preloadAssets && !await PreloadUnitAssetsAsync(config, cancellation)) return false;
             if (session != BattleSessionId || cancellation.IsCancellationRequested) return false;
 
-            Task<CombatPanel> hud = OpenPanelAsync<CombatPanel>(UIPath.COMBATPANEL, UILayer.Mid, 3,
-                cancellation, session, panel => combatPanel = panel);
-            Task<StatPanel> stats = OpenPanelAsync<StatPanel>(UIPath.STATPANEL, UILayer.Bot, 2,
-                cancellation, session, panel => statPanel = panel);
-            Task<CombatStatePanel> banner = OpenPanelAsync<CombatStatePanel>(UIPath.COMBATSTATEPANEL, UILayer.Top, 2,
-                cancellation, session, panel => statePanel = panel);
+            PanelManager panels = PanelManager.Instance;
+            Task<CombatPanel> hud = panels.OpenPanelAsync<CombatPanel>(UIPath.COMBATPANEL, UILayer.Mid, 3,
+                cancellation: cancellation);
+            Task<StatPanel> stats = panels.OpenPanelAsync<StatPanel>(UIPath.STATPANEL, UILayer.Bot, 2,
+                cancellation: cancellation);
+            Task<CombatStatePanel> banner = panels.OpenPanelAsync<CombatStatePanel>(UIPath.COMBATSTATEPANEL, UILayer.Top, 2,
+                cancellation: cancellation);
             await Task.WhenAll(hud, stats, banner);
-            return session == BattleSessionId && !cancellation.IsCancellationRequested
-                && combatPanel != null && statPanel != null && statePanel != null;
+            if (session != BattleSessionId || cancellation.IsCancellationRequested) return false;
+            combatPanel = await hud;
+            statPanel = await stats;
+            statePanel = await banner;
+            return combatPanel != null && statPanel != null && statePanel != null;
         }
 
         /// <summary>Preloads unit views and verifies the selected units' configuration and idle behavior.</summary>
@@ -271,11 +315,12 @@ namespace Framework.Gameplay.Battle
             if (scene == battleScene) Reset();
         }
 
-        /// <summary>Saves the stage result and plays its result banner.</summary>
-        /// <param name="outcome">Final battle outcome.</param>
-        private void HandleSceneOutcome(BattleOutcome outcome)
+        /// <summary>写入通关结果，横幅播放完成后由战斗服务发起返回选关的加载任务。</summary>
+        private async void HandleSceneOutcome(BattleOutcome outcome)
         {
             if (!sceneBattleRunning || outcome == BattleOutcome.Ongoing) return;
+            int session = BattleSessionId;
+            bool saved = true;
             if (outcome == BattleOutcome.Victory)
             {
                 try
@@ -285,27 +330,37 @@ namespace Framework.Gameplay.Battle
                 }
                 catch (Exception exception)
                 {
+                    saved = false;
                     Debug.LogError($"[CombatService] 关卡 '{sceneStageId}' 结算保存失败：{exception}");
                 }
             }
 
-            if (statePanel != null)
-            {
-                statePanel.ShowOutcome(outcome);
-                return;
-            }
+            CombatStatePanel banner = statePanel;
+            if (banner == null)
+                banner = await PanelManager.Instance.OpenPanelAsync<CombatStatePanel>(
+                    UIPath.COMBATSTATEPANEL, UILayer.Top, 2);
+            if (session != BattleSessionId) return;
+            statePanel = banner;
+            if (banner == null) ReturnToStages(session, saved);
+            else banner.ShowOutcome(outcome, () => ReturnToStages(session, saved));
+        }
 
-            int session = BattleSessionId;
-            PanelManager panels = PanelManager.Instance;
-            panels.OpenPanel<CombatStatePanel>(UIPath.COMBATSTATEPANEL, UILayer.Top, 2, panel =>
-            {
-                if (session != BattleSessionId) panels.ClosePanel(panel);
-                else
+        private async void ReturnToStages(int session, bool saved)
+        {
+            if (session != BattleSessionId || !sceneBattleRunning) return;
+            var request = new LoadingPanel.Request(
+                () => OpenLobbyAsync(true),
+                () => RecoverLobbyAsync("Could not open stage selection"),
+                () =>
                 {
-                    statePanel = panel;
-                    statePanel.ShowOutcome(outcome);
-                }
-            });
+                    if (!saved) EventCenter.Instance.SetEventTrigger(EventNames.NoticeRequested,
+                        "Could not save battle results");
+                });
+            if (!await LoadingPanel.TrySubmitAsync(request) && session == BattleSessionId)
+            {
+                Debug.LogError("[CombatService] 无法打开结算过渡面板。");
+                await RecoverLobbyAsync("Could not open stage selection");
+            }
         }
 
         /// <summary>Unregisters runtime callbacks and releases scene-owned panels and leases.</summary>
@@ -314,17 +369,21 @@ namespace Framework.Gameplay.Battle
             sceneBattleRunning = false;
             enabled = false;
             OutcomeDecided -= HandleSceneOutcome;
-            if (battleScene.IsValid()) SceneManager.sceneUnloaded -= HandleBattleSceneUnloaded;
+            // sceneUnloaded 回调时场景可能已失效，仍需撤销本次订阅和在途面板。
+            bool hadScene = battleScene != default;
+            if (hadScene) SceneManager.sceneUnloaded -= HandleBattleSceneUnloaded;
             battleScene = default;
             sceneStageId = null;
             sceneRankThresholds = null;
 
-            if (Application.isPlaying && (combatPanel != null || statPanel != null || statePanel != null))
+            if (Application.isPlaying && !isolated && (hadScene || combatPanel != null || statPanel != null || statePanel != null))
             {
+                // 按名关闭本次战斗拥有的面板，尚在加载的同名请求也一并取消。
                 PanelManager panels = PanelManager.Instance;
-                panels.ClosePanel(combatPanel);
-                panels.ClosePanel(statPanel);
-                panels.ClosePanel(statePanel);
+                panels.ClosePanel(UIPath.HSMDEBUGPANEL);
+                panels.ClosePanel(UIPath.COMBATSTATEPANEL);
+                panels.ClosePanel(UIPath.COMBATPANEL);
+                panels.ClosePanel(UIPath.STATPANEL);
             }
             combatPanel = null;
             statPanel = null;
@@ -347,37 +406,6 @@ namespace Framework.Gameplay.Battle
             LoadSceneManager.Instance.LoadSceneAsync(sceneName,
                 () => loaded.TrySetResult(SceneManager.GetActiveScene().name == sceneName));
             return loaded.Task;
-        }
-
-        /// <summary>Waits for a panel managed by PanelManager, closing late arrivals.</summary>
-        /// <typeparam name="T">Panel type.</typeparam>
-        /// <param name="name">Registered panel name.</param>
-        /// <param name="layer">UI layer.</param>
-        /// <param name="index">面板在大层级内的排序偏移。</param>
-        /// <param name="cancellation">Transition deadline or application exit.</param>
-        /// <param name="session">Owning session, or 0 for lobby panels.</param>
-        /// <param name="onOpened">Optional callback that tracks the panel as soon as it opens.</param>
-        /// <returns>The opened panel, or null on failure.</returns>
-        private async Task<T> OpenPanelAsync<T>(string name, UILayer layer, int index, CancellationToken cancellation,
-            int session = 0, Action<T> onOpened = null)
-            where T : PanelBase
-        {
-            PanelManager panels = PanelManager.Instance;
-            T opened = null;
-            panels.OpenPanel<T>(name, layer, index, panel =>
-            {
-                if (cancellation.IsCancellationRequested || (session != 0 && session != BattleSessionId))
-                    panels.ClosePanel(panel);
-                else
-                {
-                    opened = panel;
-                    onOpened?.Invoke(panel);
-                }
-            });
-            while (opened == null && panels.HasPendingPanelOpens && !cancellation.IsCancellationRequested
-                && (session == 0 || session == BattleSessionId))
-                await Task.Yield();
-            return opened;
         }
 
         /// <summary>Runs transition work with a deadline and converts exceptions into a failed result.</summary>

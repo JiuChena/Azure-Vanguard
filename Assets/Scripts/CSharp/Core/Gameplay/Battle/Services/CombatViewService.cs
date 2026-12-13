@@ -44,10 +44,6 @@ namespace Framework.Gameplay.Battle
         // 已出表但视图仍在首载的单位（视图就位后立即销毁，防幽灵尸体）。
         private readonly HashSet<BattleUnitState> removedWithoutView = new HashSet<BattleUnitState>();
 
-        // 等待行为能力就绪后，经状态机播放一次天赋。
-        private readonly Dictionary<BattleUnitState, GameplayAbilitySystem> pendingTalentClips =
-            new Dictionary<BattleUnitState, GameplayAbilitySystem>();
-        private readonly HashSet<BattleUnitState> talentClipPlayed = new HashSet<BattleUnitState>();
 
         /// <summary>绑定战斗服务与视图父节点，开始接收出生/出表事件（重复调用先解绑）。</summary>
         /// <param name="combatService">所属战斗服务；不允许为 null。</param>
@@ -63,7 +59,6 @@ namespace Framework.Gameplay.Battle
             viewEpoch++;
             service.UnitSpawned += HandleUnitSpawned;
             service.EnemyRemoved += HandleEnemyRemoved;
-            service.UnitRevived += HandleUnitRevived;
             service.DamageDealt += ShowDamageAtTarget;
             service.HealingReceived += ShowHealingAtTarget;
         }
@@ -76,7 +71,6 @@ namespace Framework.Gameplay.Battle
             {
                 service.UnitSpawned -= HandleUnitSpawned;
                 service.EnemyRemoved -= HandleEnemyRemoved;
-                service.UnitRevived -= HandleUnitRevived;
                 service.DamageDealt -= ShowDamageAtTarget;
                 service.HealingReceived -= ShowHealingAtTarget;
             }
@@ -100,19 +94,12 @@ namespace Framework.Gameplay.Battle
             }
             viewPrefabLeases.Clear();
             removedWithoutView.Clear();
-            pendingTalentClips.Clear();
-            talentClipPlayed.Clear();
 
             service = null;
             viewRoot = null;
             worldData = null;
         }
 
-        /// <summary>每帧同步天赋展示桥（暂停/胜负已定也调用）。</summary>
-        public void Tick()
-        {
-            TrySyncTalentViews();
-        }
 
         /// <summary>从受击方的实时视图取坐标，为本次结算提交跳字。</summary>
         private void ShowDamageAtTarget(BattleDamageEvent hit)
@@ -238,21 +225,9 @@ namespace Framework.Gameplay.Battle
 
             gas.OwnerContext.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
             gas.OwnerContext.Register(AbilityRuntimeDataType.BattleWorld, worldData);
-            pendingTalentClips[unit] = gas;
-            talentClipPlayed.Remove(unit);
             views[unit] = view;
         }
 
-        /// <summary>复活后重新请求天赋表现，由相同BE回调重建永久效果。</summary>
-        /// <param name="unit">复活单位。</param>
-        private void HandleUnitRevived(BattleUnitState unit)
-        {
-            if (!views.TryGetValue(unit, out GameObject view) || view == null) return;
-            GameplayAbilitySystem gas = view.GetComponent<GameplayAbilitySystem>();
-            if (gas == null) return;
-            talentClipPlayed.Remove(unit);
-            pendingTalentClips[unit] = gas;
-        }
 
         // 敌人死亡出表：销毁视图 + 注销场内注册表（角色 Downed 不走此事件，留场）。
         private void HandleEnemyRemoved(BattleUnitState unit)
@@ -296,36 +271,5 @@ namespace Framework.Gameplay.Battle
                 "NavMeshAgent 保持禁用、单位原地站稳。", view);
         }
 
-        // 天赋视图就绪同步：Buff 就绪挂展示 buff；Behavior 就绪且 CH0221 播一次天赋 clip。
-        private void TrySyncTalentViews()
-        {
-            if (service == null) return;
-
-            List<BattleUnitState> done = null;
-            foreach (KeyValuePair<BattleUnitState, GameplayAbilitySystem> pair in pendingTalentClips)
-            {
-                BattleUnitState unit = pair.Key;
-                GameplayAbilitySystem gas = pair.Value;
-                if (unit == null || gas == null || gas.OwnerContext == null || talentClipPlayed.Contains(unit))
-                {
-                    (done ??= new List<BattleUnitState>()).Add(unit);
-                    continue;
-                }
-                if (!Framework.Gameplay.Unit.SkillDataLibrary.TryGetSkillRow(unit.UnitId,
-                    Framework.Gameplay.Unit.CharacterSkillRow.SkillTypes.Talent, out _))
-                {
-                    (done ??= new List<BattleUnitState>()).Add(unit);
-                    continue;
-                }
-                // Behavior 就绪后置一次性请求，由 HSM Talent 态播放并消费
-                if (!gas.OwnerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData _)) continue;
-
-                talentClipPlayed.Add(unit);
-                unit.WantTalent = true;
-                (done ??= new List<BattleUnitState>()).Add(unit);
-            }
-            if (done == null) return;
-            for (int i = 0; i < done.Count; i++) pendingTalentClips.Remove(done[i]);
-        }
     }
 }

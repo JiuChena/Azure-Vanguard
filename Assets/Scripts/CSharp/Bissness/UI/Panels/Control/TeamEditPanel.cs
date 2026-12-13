@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Core.Gear;
 using Framework.Gameplay.Player;
@@ -8,13 +7,27 @@ using Framework.Gameplay.Trinket;
 using Framework.Gameplay.Unit;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>独立编队编辑面板：名单、八个槽位和当前角色详情均由面板自身管理。</summary>
 public sealed class TeamEditPanel : PanelBase
 {
+    private const string RosterPool = nameof(TeamEditPanel) + "_TeamEditRosterItem";
+
+    [Header("内容缩放")]
+    // 只缩放独立内容容器，遮罩仍由面板根节点撑满。
+    [SerializeField, Tooltip("需要整体等比缩放的内容容器。")]
+    private RectTransform contentContainer;
+    // 内容布局的设计分辨率，单位为像素。
+    [SerializeField, Tooltip("内容布局的参考分辨率，单位为像素；按宽高比例中较小者缩放。")]
+    private Vector2 referenceResolution = new Vector2(2670f, 1200f);
+
     [Header("名单与槽位")]
     [SerializeField] private RectTransform rosterContent;
+    // 右侧名单从独立预制体出池，容器不保留占位条目。
+    [SerializeField, Tooltip("右侧候选名单的独立条目预制体。")]
+    private GameObject rosterItemPrefab;
     [SerializeField] private RectTransform slotContent;
     [SerializeField] private Button closeButton;
     [SerializeField] private Button completeButton;
@@ -34,16 +47,21 @@ public sealed class TeamEditPanel : PanelBase
     private static readonly string[] SkillTypes = { CharacterSkillRow.SkillTypes.Normal, CharacterSkillRow.SkillTypes.Talent,
         CharacterSkillRow.SkillTypes.E, CharacterSkillRow.SkillTypes.Burst };
 
-    private readonly List<Toggle> rosterToggles = new List<Toggle>();
+    // 名单索引到已绑定点击回调的预制体按钮。
+    private readonly List<(Button button, UnityAction click)> rosterButtons = new List<(Button, UnityAction)>();
+    // 名单重绑批次，防止旧头像回包写进复用的条目。
+    private int rosterVersion;
     private readonly List<string> rosterIds = new List<string>();
     // 图标地址到本面板内的加载任务；同一资源只在面板作用域登记一次租约。
     private readonly Dictionary<string, Task<Sprite>> iconLoads = new Dictionary<string, Task<Sprite>>(StringComparer.Ordinal);
     private string inspectedId;
     private int slotVersion;
-    private MultiToggleGroup rosterGroup;
     private DataTable<CharacterRow, string> characterTable;
     private int teamIndex;
     private bool initialized;
+    private bool closing;
+    // 共享根 Canvas 提供当前画面尺寸和已应用的全局缩放。
+    private Canvas rootCanvas;
 
     /// <summary>由战备面板传入本次编辑的编队索引。</summary>
     public void Initialize(int index)
@@ -62,31 +80,65 @@ public sealed class TeamEditPanel : PanelBase
 
     protected override void ComponentInit()
     {
-        ShowPage(!equipmentTab.isOn);
-        foreach (Transform item in rosterContent) item.gameObject.SetActive(false);
-        ClearMember();
-        rosterGroup = rosterContent != null ? rosterContent.GetComponent<MultiToggleGroup>() : null;
-        if (rosterGroup == null && rosterContent != null) rosterGroup = rosterContent.gameObject.AddComponent<MultiToggleGroup>();
-        if (rosterGroup != null)
-        {
-            rosterGroup.MaxOnCount = FormationTeamData.TeamSlotCount;
-            rosterGroup.SelectionChanged += OnRosterChanged;
-        }
+        rootCanvas = GetComponent<Canvas>().rootCanvas;
+        OnUpdate();
 
+        ShowPage(!equipmentTab.isOn);
+        ClearMember();
         initialized = true;
         _ = LoadAndRefreshAsync();
     }
 
+    /// <summary>适应窗口和分辨率变化，只更新内容容器的等比缩放。</summary>
+    protected override void OnUpdate()
+    {
+        if (contentContainer == null || rootCanvas == null || referenceResolution.x <= 0f || referenceResolution.y <= 0f) return;
+        Vector2 resolution = rootCanvas.renderingDisplaySize;
+        float canvasScale = rootCanvas.scaleFactor;
+        if (resolution.x <= 0f || resolution.y <= 0f || canvasScale <= 0f) return;
+
+        // 抵消根 Canvas 已经施加的倍率，避免在最终画面重复缩放。
+        float fit = Mathf.Min(resolution.x / referenceResolution.x, resolution.y / referenceResolution.y);
+        Vector3 localScale = Vector3.one * (fit / canvasScale);
+        if (contentContainer.localScale != localScale) contentContainer.localScale = localScale;
+    }
+
     protected override void OnDestroy()
     {
+        ReturnRoster();
         // GetSprite 返回独立的 Sprite 副本。销毁这些副本，原图集及单图租约仍由基类作用域释放。
-        if (rosterGroup != null) rosterGroup.SelectionChanged -= OnRosterChanged;
         foreach (Sprite sprite in roleSprites.Values)
             if (sprite != null) Destroy(sprite);
         roleSprites.Clear();
         roleAtlas = null;
         iconLoads.Clear();
         base.OnDestroy();
+    }
+
+    /// <summary>在面板作用域释放前回收名单。</summary>
+    public override void HidePanel()
+    {
+        closing = true;
+        slotVersion++;
+        ReturnRoster();
+        base.HidePanel();
+    }
+
+    /// <summary>断开条目对面板与异步图标的引用，再归还对象池。</summary>
+    private void ReturnRoster()
+    {
+        rosterVersion++;
+        foreach (var (button, click) in rosterButtons)
+        {
+            if (button == null) continue;
+            button.onClick.RemoveListener(click);
+            var content = button.transform.Find("Container");
+            content.Find("CHAvatar").GetComponent<Image>().sprite = null;
+            content.Find("Archetype").GetComponent<Image>().sprite = null;
+            if (ResourceScope?.IsDisposed != true)
+                ObjectsPool.Existing?.Put(RosterPool, button.gameObject, worldPositionStays: false);
+        }
+        rosterButtons.Clear();
     }
 
     public override void Reback()
@@ -107,17 +159,18 @@ public sealed class TeamEditPanel : PanelBase
         try
         {
             characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
-            if (this == null || characterTable == null) return;
+            if (this == null || closing || characterTable == null) return;
             RefreshAll();
         }
         catch (Exception exception)
         {
-            Debug.LogError($"[TeamEditPanel] 角色表加载失败：{exception.Message}");
+            Debug.LogError($"[TeamEditPanel] 编队编辑初始化失败：{exception}");
         }
     }
 
     private void RefreshAll()
     {
+        if (closing) return;
         RefreshRoster();
         RefreshSlots();
         List<string> selected = FormationTeamManager.Instance.GetTeamUnitIds(teamIndex);
@@ -127,7 +180,8 @@ public sealed class TeamEditPanel : PanelBase
 
     private void RefreshRoster()
     {
-        if (rosterContent == null || characterTable == null) return;
+        if (rosterContent == null || rosterItemPrefab == null || characterTable == null) return;
+        ReturnRoster();
         List<string> selected = FormationTeamManager.Instance.GetTeamUnitIds(teamIndex);
         rosterIds.Clear();
         foreach (string unitId in selected)
@@ -140,33 +194,16 @@ public sealed class TeamEditPanel : PanelBase
             if (!selected.Contains(entry.unitId) && characterTable.TryGet(entry.unitId, out _)) rosterIds.Add(entry.unitId);
         }
 
-        foreach (Toggle existing in rosterToggles) rosterGroup.Unregister(existing);
-        while (rosterContent.childCount < rosterIds.Count)
-            Instantiate(rosterContent.GetChild(0), rosterContent, false);
-
-        for (int i = 0; i < rosterContent.childCount; i++)
+        int version = rosterVersion;
+        for (int i = 0; i < rosterIds.Count; i++)
         {
-            Transform card = rosterContent.GetChild(i);
-            bool hasData = i < rosterIds.Count;
-            card.gameObject.SetActive(hasData);
-            if (!hasData) continue;
-
-            Toggle toggle;
-            if (i < rosterToggles.Count) toggle = rosterToggles[i];
-            else
-            {
-                toggle = card.GetComponent<Toggle>() ?? card.gameObject.AddComponent<Toggle>();
-                toggle.targetGraphic = card.Find("BG").GetComponent<Image>();
-                toggle.transition = Selectable.Transition.None;
-                int cardIndex = i;
-                toggle.onValueChanged.AddListener(_ => InspectMember(rosterIds[cardIndex]));
-                rosterToggles.Add(toggle);
-            }
-
-            string unitId = rosterIds[i];
-            toggle.SetIsOnWithoutNotify(selected.Contains(unitId));
-            rosterGroup.Register(toggle);
-            BindCharacterCard(card.Find("Container"), unitId);
+            var card = ObjectsPool.Instance.Get(RosterPool, rosterItemPrefab, PanelName, rosterContent, worldPositionStays: false);
+            var button = card.GetComponent<Button>();
+            int cardIndex = i;
+            UnityAction click = () => OnRosterClicked(cardIndex);
+            button.onClick.AddListener(click);
+            rosterButtons.Add((button, click));
+            BindCharacterCard(card.transform.Find("Container"), rosterIds[i], () => version == rosterVersion);
         }
         RefreshRosterMarks();
     }
@@ -177,7 +214,7 @@ public sealed class TeamEditPanel : PanelBase
         for (int i = 0; i < rosterIds.Count; i++)
         {
             int slot = Array.IndexOf(slots, rosterIds[i]);
-            Transform mark = rosterToggles[i].transform.Find("Mask");
+            Transform mark = rosterButtons[i].button.transform.Find("Mask");
             mark.gameObject.SetActive(slot >= 0);
             if (slot >= 0) mark.Find("Text").GetComponent<TMP_Text>().SetText((slot + 1).ToString());
         }
@@ -186,8 +223,8 @@ public sealed class TeamEditPanel : PanelBase
     /// <summary>按预制体的 Small 头像版式填充名单卡或编队槽。</summary>
     /// <param name="content">卡片内容根节点。</param>
     /// <param name="unitId">角色 ID；空值表示空槽。</param>
-    /// <param name="version">槽位刷新版本；名单卡传零。</param>
-    private void BindCharacterCard(Transform content, string unitId, int version = 0)
+    /// <param name="isCurrent">判定当前批次是否仍拥有条目。</param>
+    private void BindCharacterCard(Transform content, string unitId, Func<bool> isCurrent)
     {
         Image avatar = content.Find("CHAvatar").GetComponent<Image>();
         Image role = content.Find("Archetype").GetComponent<Image>();
@@ -206,21 +243,22 @@ public sealed class TeamEditPanel : PanelBase
         level.GetComponent<TMP_Text>().SetText($"Lv.{entry.level}");
         rarity.Find("Text (TMP)").GetComponent<TMP_Text>().SetText(row.Rarity.ToString());
         _ = FillImageAsync(avatar, IconLibrary.CharacterAvatarKey(IconLibrary.VariantSmall, unitId),
-            () => version == 0 || version == slotVersion);
-        _ = FillRoleAsync(role, row.Archetype, version);
+            isCurrent);
+        _ = FillRoleAsync(role, row.Archetype, isCurrent);
     }
 
     private Task<UnityEngine.U2D.SpriteAtlas> roleAtlas;
     private readonly Dictionary<string, Sprite> roleSprites = new Dictionary<string, Sprite>();
 
-    private async Task FillRoleAsync(Image image, string archetype, int version)
+    private async Task FillRoleAsync(Image image, string archetype, Func<bool> isCurrent)
     {
         try
         {
-            roleAtlas ??= LoadRoleAtlasAsync();
+            if (closing || ResourceScope == null) return;
+            roleAtlas ??= ResourceScope.TryLoadAssetAsync<UnityEngine.U2D.SpriteAtlas>("Tag");
             var atlas = await roleAtlas;
-            if (atlas == null || this == null || image == null || ResourceScope == null || ResourceScope.IsDisposed
-                || (version != 0 && version != slotVersion)) return;
+            if (atlas == null || this == null || closing || image == null || ResourceScope == null || ResourceScope.IsDisposed
+                || !isCurrent()) return;
             string key = string.IsNullOrWhiteSpace(archetype) ? "DPS" : archetype.Trim();
             if (!key.StartsWith("Tag_Small_", StringComparison.OrdinalIgnoreCase)) key = $"Tag_Small_{key}";
             if (!roleSprites.TryGetValue(key, out Sprite sprite)) roleSprites[key] = sprite = atlas.GetSprite(key);
@@ -233,27 +271,23 @@ public sealed class TeamEditPanel : PanelBase
         }
     }
 
-    private async Task<UnityEngine.U2D.SpriteAtlas> LoadRoleAtlasAsync()
+    /// <summary>点击名单项时预览角色，并按现有编队顺序加入或移出。</summary>
+    /// <param name="cardIndex">被点击的名单索引。</param>
+    private void OnRosterClicked(int cardIndex)
     {
-        // 捕获本次加载所属作用域，确保异步期间关板时能手动归还未能登记的租约。
-        ResourceScope scope = ResourceScope;
-        if (scope == null || scope.IsDisposed) return null;
-        ResourceLease<UnityEngine.U2D.SpriteAtlas> lease =
-            await AddressableManager.Instance.AcquireAssetAsync<UnityEngine.U2D.SpriteAtlas>("Tag", scope);
-        if (scope.IsDisposed)
-        {
-            lease?.Dispose();
-            return null;
-        }
-        return lease?.Asset;
-    }
+        if (cardIndex < 0 || cardIndex >= rosterIds.Count) return;
+        string unitId = rosterIds[cardIndex];
+        InspectMember(unitId);
 
-    private void OnRosterChanged(IReadOnlyList<Toggle> toggles)
-    {
-        var selected = new List<string>(toggles.Count);
-        foreach (Toggle toggle in toggles) selected.Add(rosterIds[rosterToggles.IndexOf(toggle)]);
-        if (FormationTeamManager.Instance.GetTeamUnitIds(teamIndex).SequenceEqual(selected)) return;
-        if (!FormationTeamManager.Instance.SetTeam(teamIndex, selected)) return;
+        // 移出后补齐槽位；新加入的角色追加到末尾，满员时只预览。
+        FormationTeamManager teams = FormationTeamManager.Instance;
+        List<string> selected = teams.GetTeamUnitIds(teamIndex);
+        if (!selected.Remove(unitId))
+        {
+            if (selected.Count >= FormationTeamData.TeamSlotCount) return;
+            selected.Add(unitId);
+        }
+        if (!teams.SetTeam(teamIndex, selected)) return;
         RefreshRosterMarks();
         RefreshSlots();
     }
@@ -266,7 +300,7 @@ public sealed class TeamEditPanel : PanelBase
         for (int i = 0; i < FormationTeamData.TeamSlotCount; i++)
         {
             Transform content = slotContent.Find($"CH{i + 1}/Container");
-            BindCharacterCard(content, slots[i], version);
+            BindCharacterCard(content, slots[i], () => version == slotVersion);
         }
     }
 
@@ -278,13 +312,13 @@ public sealed class TeamEditPanel : PanelBase
     {
         // 关板以后不再发起请求，也不写回已销毁的卡片。
         ResourceScope scope = ResourceScope;
-        if (scope == null || scope.IsDisposed) return;
+        if (closing || scope == null || scope.IsDisposed) return;
         try
         {
             if (!iconLoads.TryGetValue(key, out Task<Sprite> load))
                 iconLoads[key] = load = IconLibrary.GetAsync(key, scope);
             Sprite sprite = await load;
-            if (this == null || scope.IsDisposed) return;
+            if (this == null || closing || scope.IsDisposed) return;
 
             // 失败不长期缓存，后续刷新仍可重试。
             if (sprite == null && iconLoads.TryGetValue(key, out Task<Sprite> cached) && cached == load)
@@ -350,7 +384,7 @@ public sealed class TeamEditPanel : PanelBase
             var skills = SkillDataLibrary.EnsureLoadedAsync();
             var trinkets = DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
             await Task.WhenAll(skills, trinkets);
-            if (this == null || ResourceScope.IsDisposed || inspectedId != unitId) return;
+            if (this == null || closing || ResourceScope == null || ResourceScope.IsDisposed || inspectedId != unitId) return;
             int[] levels = { entry.skillLevelNormal, entry.skillLevelTalent, entry.skillLevelE, entry.skillLevelQ };
             for (int i = 0; i < SkillCards.Length; i++)
             {

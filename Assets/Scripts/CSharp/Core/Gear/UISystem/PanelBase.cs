@@ -54,11 +54,6 @@ namespace Core.Gear
         /// <summary>根 Canvas，由面板管理器在打开时缓存，用于排序和输入。</summary>
         internal Canvas PanelCanvas { get; set; }
 
-        /// <summary>
-        /// 是否为常驻面板；<see cref="PanelManager.CloseAllPanels"/> 会跳过常驻面板。
-        /// </summary>
-        public virtual bool ResidentPanel => false;
-
         /// <summary>打开方指定的返回目标；未指定时使用默认目标。</summary>
         public PanelBase RebackPanel { get; internal set; }
 
@@ -109,7 +104,7 @@ namespace Core.Gear
         }
 
         /// <summary>
-        /// Awake 时调用，子类在此注册事件监听（EventCenter.AddEventListener），此时子物体可能尚未创建。
+        /// Awake 时调用，子类在此注册事件监听（EventCenter.Register），此时管理器尚未注入面板作用域。
         /// </summary>
         protected abstract void EventInit();
 

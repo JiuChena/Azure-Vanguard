@@ -25,9 +25,6 @@ public class Preloader : MonoBehaviour
         public int count = 8;
     }
 
-    [Header("新账号发放")]
-    //初始基础货币物品 id（ItemTable 主键，Inspector 可调；当前为信用点）
-    [SerializeField] private string defaultBaseCurrencyItemId = "Currency_CreditPoint";
 
     [Header("池预热")]
     //常用池化控件预缓存清单（列表项/背包格等小件；开局实例化备用入池常驻，消除首次开板实例化尖峰）
@@ -60,9 +57,17 @@ public class Preloader : MonoBehaviour
         //网络传输信息注册初始化
         MessageTool.Init();
 
-        //养成事务中断恢复：上次养成操作未提交时按快照回滚（材料回来、养成不生效），
-        //须在默认发放与任何读档 UI 之前；无遗留日志时零开销
-        CharacterProgressionManager.RecoverInterruptedOp();
+        try
+        {
+            if (PlayerDataCenter.IsNewAccount()) await PlayerDataCenter.EnsureNewAccountDefaultsAsync();
+            else CharacterProgressionManager.RecoverInterruptedOp();
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"[Preloader] 玩家数据准备失败：{exception}");
+            return;
+        }
+        if (this == null) return;
 
         //池预热：小件同步实例化（总量几十个、毫秒级），赶在任何面板开板前备好
         WarmObjectPools();
@@ -71,8 +76,6 @@ public class Preloader : MonoBehaviour
         //或 GetPanel<NoticePanel>(UIPath.NOTICEPANEL)?.Submit() 提交提示
         PanelManager.Instance.OpenPanel<NoticePanel>(UIPath.NOTICEPANEL, UILayer.System, 2);
 
-        //新账号默认数据发放（无存档发默认角色与初始货币；老账号幂等跳过），须在任何 UI 读档前完成
-        PlayerDataCenter.EnsureNewAccountDefaults(defaultBaseCurrencyItemId);
 
         //总进度汇聚（LoadProgressHub）：场景加载 + 配置预热统一进一根进度条，
         //经 EventNames.PreloadProgressChanged 广播，PreloadPanel 监听刷新
@@ -113,7 +116,7 @@ public class Preloader : MonoBehaviour
 
     /// <summary>
     /// 池预热：常用小控件（列表项/背包格等）开局实例化备用件入池常驻（ObjectsPool.Prewarm 幂等补足）。
-    /// 预制体引用走 Inspector 注入；条目缺失或引用为空跳过，逐条告警不阻塞启动。
+    /// 预制体提供所属业务的默认池名，Lua 业务可直接按自身池名预热。
     /// </summary>
     private void WarmObjectPools()
     {
@@ -121,7 +124,9 @@ public class Preloader : MonoBehaviour
         {
             PoolPrewarmEntry entry = poolPrewarms[i];
             if (entry == null || entry.prefab == null || entry.count <= 0) continue;
-            ObjectsPool.Instance.Prewarm(entry.prefab, entry.count);
+            if (entry.prefab.TryGetComponent(out IPoolPrewarm item))
+                ObjectsPool.Instance.Prewarm(item.PrewarmPoolName, entry.prefab, entry.count);
+            else Debug.LogError($"[Preloader] 预热条目未声明池名：{entry.prefab.name}");
         }
     }
 

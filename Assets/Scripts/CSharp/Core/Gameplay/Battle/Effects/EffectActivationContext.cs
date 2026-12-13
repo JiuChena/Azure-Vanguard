@@ -1,6 +1,4 @@
 using System;
-using Framework.Gameplay.Player;
-using Framework.Gameplay.Unit;
 
 namespace Framework.Gameplay.Battle
 {
@@ -38,14 +36,13 @@ namespace Framework.Gameplay.Battle
         /// <returns>参数等级。</returns>
         private static int ResolveLevel(BattleUnitState source)
         {
-            if (source == null || source.Camp == BattleCamp.Enemy
-                || !CharacterWarehouseManager.Instance.TryGetEntry(source.UnitId, out CharacterEntry entry)) return 1;
+            if (source == null) return 1;
+            BattleUnitStats stats = source.Stats;
             int id = source.CastingSkillId;
-            if (id > 0 && id == source.Stats.SkillEId) return Math.Max(1, entry.skillLevelE);
-            if (id > 0 && id == source.Stats.SkillQId) return Math.Max(1, entry.skillLevelQ);
-            if (SkillDataLibrary.TryGetSkillRow(source.UnitId, CharacterSkillRow.SkillTypes.Talent, out CharacterSkillRow talent)
-                && id == talent.SkillId) return Math.Max(1, entry.skillLevelTalent);
-            return Math.Max(1, entry.skillLevelNormal);
+            if (id > 0 && id == stats.SkillEId) return Math.Max(1, stats.SkillELevel);
+            if (id > 0 && id == stats.SkillQId) return Math.Max(1, stats.SkillQLevel);
+            if (id > 0 && id == stats.TalentSkillId) return Math.Max(1, stats.TalentSkillLevel);
+            return Math.Max(1, stats.NormalSkillLevel);
         }
     }
 }

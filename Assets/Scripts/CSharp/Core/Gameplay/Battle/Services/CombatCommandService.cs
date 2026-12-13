@@ -7,7 +7,7 @@ namespace Framework.Gameplay.Battle
     /// 战斗指令子服务：部署/移动/复活三类指令的校验、扣费、流水记账与事件外发。
     /// 指令流水是 ⑤④→③ 的唯一通道，被拒指令同样记账（seq 不断号）。
     /// </summary>
-    public sealed class CombatCommandService : ICombatSubservice
+    public sealed partial class CombatCommandService : ICombatSubservice
     {
         // 复活费用占位公式：base × mult^已复活次数（📐 挂账 #29，数值待拍板）。
         private const int ReviveBaseCost = 20;
@@ -24,20 +24,25 @@ namespace Framework.Gameplay.Battle
 
         /// <summary>绑定战斗服务（重复调用先清空流水）。</summary>
         /// <param name="combatService">所属战斗服务；不允许为 null。</param>
-        public void Begin(CombatService combatService)
+        /// <param name="viewService">当前视图服务，纯模拟允许为空。</param>
+        /// <param name="battleConfig">实际场景的部署配置，纯模拟允许为空。</param>
+        public void Begin(CombatService combatService, CombatViewService viewService = null, CombatBattleConfig battleConfig = null)
         {
             Reset();
             service = combatService;
+            views = viewService;
+            config = battleConfig;
         }
 
         /// <summary>清空指令流水。</summary>
         public void Reset()
         {
+            ResetDeployment();
             CommandLog.Clear();
             service = null;
         }
 
-        /// <summary>部署角色：点数 + 编队白名单 + 名额 + 重复上场四重校验，通过则扣费注册。</summary>
+        /// <summary>校验名单、名额、重复、落点及费用，通过后扣费并注册角色。</summary>
         /// <param name="unitId">角色 id。</param>
         /// <param name="position">部署点。</param>
         /// <returns>部署成功返回 true。</returns>
@@ -46,7 +51,7 @@ namespace Framework.Gameplay.Battle
             if (service == null || !service.IsBattleActive || service.DataPack == null) return false;
             BattleDataPack data = service.DataPack;
 
-            if (!data.DeployCosts.TryGetValue(unitId, out int cost))
+            if (string.IsNullOrEmpty(unitId) || !data.DeployCosts.TryGetValue(unitId, out int cost))
                 return RecordReject(BattleCommandType.Deploy, unitId, position, "未在编队白名单");
 
             if (service.Roster.DeployedCharacterCount >= MaxDeployed)
@@ -54,6 +59,9 @@ namespace Framework.Gameplay.Battle
 
             if (service.Roster.FindCharacter(unitId) != null)
                 return RecordReject(BattleCommandType.Deploy, unitId, position, "该角色已上场");
+
+            if (config != null && !EvaluateDeploy(position, out string reason))
+                return RecordReject(BattleCommandType.Deploy, unitId, position, reason);
 
             if (!service.Resources.TrySpend(cost))
                 return RecordReject(BattleCommandType.Deploy, unitId, position, "点数不足");
