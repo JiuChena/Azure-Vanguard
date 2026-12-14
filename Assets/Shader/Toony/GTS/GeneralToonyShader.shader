@@ -597,7 +597,7 @@ Shader "GTS/General Toony Shader"
 
                 //边缘光
                 #ifdef _USERIMLIGHT_ON
-                half ndv = 1 - max(0, dot( SafeNormalize( worldNormal ), worldViewDir ));
+                half ndv = saturate(1 - dot(SafeNormalize(worldNormal), worldViewDir));
                 ndv = pow(ndv, _RimFresnelSoftness); // 菲涅尔值幂次软化（Schlick式）：<1铺开更柔 >1贴轮廓 1=不变
                 half rimLight = smoothstep(_RimMin, _RimMax, ndv);
                 // 贴图色权重：0=纯边缘光色，1=纯贴图采样颜色
@@ -645,6 +645,64 @@ Shader "GTS/General Toony Shader"
                 return litColorFinal;
             }
             
+            ENDHLSL
+        }
+
+        // 独立遮罩只绘制模型表面，保留原有顶点外拓。与场景共用深度测试，不写回深度或模板。
+        Pass
+        {
+            Name "UnitContourMask"
+            Tags { "LightMode" = "UnitContourMask" }
+            Cull Off
+            ZTest LEqual
+            ZWrite Off
+
+            HLSLPROGRAM
+            #pragma editor_sync_compilation
+            #pragma vertex ContourVertex
+            #pragma fragment ContourMask
+            #pragma multi_compile_local_fragment _ _GHOST_ON
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _MaskTex_ST;
+                float _Transparency;
+                float _TransparencyChannel;
+                float _HairFaceType;
+                float _GhostAlpha;
+            CBUFFER_END
+            TEXTURE2D(_TransparencyMap);
+            SAMPLER(sampler_TransparencyMap);
+
+            struct ContourVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float eyeDepth : TEXCOORD0;
+                float2 uv : TEXCOORD1;
+            };
+
+            ContourVaryings ContourVertex(float3 positionOS : POSITION, float2 uv : TEXCOORD0)
+            {
+                ContourVaryings output;
+                float3 world = TransformObjectToWorld(positionOS);
+                output.positionCS = TransformWorldToHClip(world);
+                output.eyeDepth = -TransformWorldToView(world).z;
+                output.uv = TRANSFORM_TEX(uv, _MaskTex);
+                return output;
+            }
+
+            float2 ContourMask(ContourVaryings input) : SV_Target
+            {
+                half4 map = SAMPLE_TEXTURE2D(_TransparencyMap, sampler_TransparencyMap, input.uv);
+                half alpha = map[(int)clamp(_TransparencyChannel, 0, 3)] * _Transparency;
+                #if defined(_GHOST_ON)
+                    alpha *= _GhostAlpha;
+                #endif
+                clip(alpha - 0.001h);
+                // 深度按覆盖率预乘，MSAA 解析及双线性采样后可还原边缘的真实距离。
+                float weight = _HairFaceType > 1.5 && alpha > 0.999h ? 2.0 : alpha;
+                return float2(weight, weight * input.eyeDepth);
+            }
             ENDHLSL
         }
 

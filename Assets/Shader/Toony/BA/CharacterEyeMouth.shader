@@ -282,6 +282,35 @@ Shader "GTS/BACharacterEyeMouth"
             
             ENDHLSL
         }
+        // 眼口材质已按表情图集做过裁剪。只填平相同深度的遮罩空洞，防止眼眶多出一圈线。
+        Pass
+        {
+            Name "UnitContourMask"
+            Tags { "LightMode" = "UnitContourMask" }
+            Cull Back
+            ZTest Equal
+            ZWrite Off
+
+            HLSLPROGRAM
+            #pragma editor_sync_compilation
+            #pragma vertex ContourVertex
+            #pragma fragment ContourMask
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            float4 ContourVertex(float3 positionOS : POSITION, out float eyeDepth : TEXCOORD0) : SV_POSITION
+            {
+                float3 world = TransformObjectToWorld(positionOS);
+                eyeDepth = -TransformWorldToView(world).z;
+                return TransformWorldToHClip(world);
+            }
+
+            float2 ContourMask(float eyeDepth : TEXCOORD0) : SV_Target
+            {
+                // 权重 2 标记五官。深度同步预乘，混合采样仍能还原距离。
+                return float2(2, 2 * eyeDepth);
+            }
+            ENDHLSL
+        }
     }
     CustomEditor "CharacterEyeMouthEditor"
 }

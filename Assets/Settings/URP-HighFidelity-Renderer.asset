@@ -54,7 +54,8 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: -1878332245247344467}
   - {fileID: 123456789}
-  m_RendererFeatureMap: adc0de57c6d2eee515cd5b0700000000
+  - {fileID: 123456790}
+  m_RendererFeatureMap: adc0de57c6d2eee515cd5b070000000016cd5b0700000000
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}
@@ -117,3 +118,17 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   m_Active: 1
   compositeShader: {fileID: 4800000, guid: c7162d8ad241411e891976cdb081f43a, type: 3}
+--- !u!114 &123456790
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d298af65024a402c9b930f66c8fa9f17, type: 3}
+  m_Name: Unit Screen Contours
+  m_EditorClassIdentifier:
+  m_Active: 1
+  contour: {fileID: 2100000, guid: 97c18d56b2764d2289724035aa08bb33, type: 2}
