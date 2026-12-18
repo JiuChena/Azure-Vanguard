@@ -42,7 +42,7 @@ namespace Core.Gear
 
         /// <summary>
         /// 面板资源作用域,由 PanelManager 在打开时注入。面板用它加载自己的业务资源,
-        /// 释放统一在 <see cref="OnDestroy"/> 处理,面板业务无需手动管理资源释放。
+        /// 面板组统一在 <see cref="OnDestroy"/> 关闭。
         /// </summary>
         public ResourceScope ResourceScope { get; internal set; }
 
@@ -68,7 +68,7 @@ namespace Core.Gear
         private void Update() { OnUpdate(); }
 
         /// <summary>
-        /// 面板销毁时释放资源作用域,保证名下所有 Addressable 资源随面板一起释放。
+        /// 面板销毁时关闭资源组，统一归还名下的原生句柄。
         /// 任何销毁路径(管理器关闭、场景卸载、直接 Destroy)都会在此兜住。
         /// </summary>
         protected virtual void OnDestroy()

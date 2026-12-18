@@ -219,6 +219,20 @@ namespace XLua.CSObjectWrap
             
 			    int gen_param_count = LuaAPI.lua_gettop(L);
             
+                if(gen_param_count == 6&& (LuaAPI.lua_isnil(L, 2) || LuaAPI.lua_type(L, 2) == LuaTypes.LUA_TSTRING)&& translator.Assignable<UnityEngine.GameObject>(L, 3)&& translator.Assignable<UnityEngine.Events.UnityAction<UnityEngine.GameObject>>(L, 4)&& LuaTypes.LUA_TBOOLEAN == LuaAPI.lua_type(L, 5)&& (LuaAPI.lua_isnil(L, 6) || LuaAPI.lua_type(L, 6) == LuaTypes.LUA_TSTRING)) 
+                {
+                    string _poolName = LuaAPI.lua_tostring(L, 2);
+                    UnityEngine.GameObject _obj = (UnityEngine.GameObject)translator.GetObject(L, 3, typeof(UnityEngine.GameObject));
+                    UnityEngine.Events.UnityAction<UnityEngine.GameObject> _callback = translator.GetDelegate<UnityEngine.Events.UnityAction<UnityEngine.GameObject>>(L, 4);
+                    bool _worldPositionStays = LuaAPI.lua_toboolean(L, 5);
+                    string _dependencyKey = LuaAPI.lua_tostring(L, 6);
+                    
+                    gen_to_be_invoked.Put( _poolName, _obj, _callback, _worldPositionStays, _dependencyKey );
+                    
+                    
+                    
+                    return 0;
+                }
                 if(gen_param_count == 5&& (LuaAPI.lua_isnil(L, 2) || LuaAPI.lua_type(L, 2) == LuaTypes.LUA_TSTRING)&& translator.Assignable<UnityEngine.GameObject>(L, 3)&& translator.Assignable<UnityEngine.Events.UnityAction<UnityEngine.GameObject>>(L, 4)&& LuaTypes.LUA_TBOOLEAN == LuaAPI.lua_type(L, 5)) 
                 {
                     string _poolName = LuaAPI.lua_tostring(L, 2);

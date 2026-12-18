@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Core.Gear
 {
@@ -19,7 +20,7 @@ namespace Core.Gear
         // 已打开面板注册表：面板名 → 面板实例；用于去重与查询。
         private readonly Dictionary<string, PanelBase> panelsDic = new Dictionary<string, PanelBase>();
         // 共享 Canvas 的异步加载任务，首次打开面板时等待完成。
-        private readonly Task<ResourceLease<GameObject>> canvasLoadTask;
+        private readonly Task<AsyncOperationHandle<GameObject>> canvasLoadTask;
         // 每次打开独占资源作用域。同名请求关闭后重开，旧请求只能释放自己的资源。
         private readonly Dictionary<string, ResourceScope> opening = new Dictionary<string, ResourceScope>();
 
@@ -29,7 +30,8 @@ namespace Core.Gear
         private PanelManager()
         {
             // 预加载共享 Canvas 资源，并监听每帧输入以处理 ESC 回退。
-            canvasLoadTask = AddressableManager.Instance.AcquirePersistentAssetAsync<GameObject>(CorePathDependencies.Addressable_UISystem_Canvas);
+            canvasLoadTask = AddressableManager.Instance.AcquireAssetAsync<GameObject>(
+                CorePathDependencies.Addressable_UISystem_Canvas, ResourceScope.Persistent);
             PublicMono.Instance.AddListener(HandleEscape);
         }
 
@@ -70,12 +72,12 @@ namespace Core.Gear
                 await EnsureCanvasLoaded();
                 if (Cancelled()) return null;
 
-                ResourceLease<GameObject> panelLease = await AddressableManager.Instance
+                var panelHandle = await AddressableManager.Instance
                     .AcquireAssetAsync<GameObject>(panelName, panelScope);
                 if (Cancelled()) return null;
 
                 // 直接挂到共享 Canvas，使用面板自己的根 Canvas 排序。
-                obj = GameObject.Instantiate(panelLease.Asset, canvas.transform);
+                obj = GameObject.Instantiate(panelHandle.Result, canvas.transform);
                 obj.name = panelName;
                 Canvas panelCanvas = obj.GetComponent<Canvas>();
                 if (panelCanvas == null) throw new InvalidOperationException($"{panelName} requires a root Canvas.");
@@ -234,14 +236,14 @@ namespace Core.Gear
             if (canvas != null) return;
 
             // 等待 Canvas 资源异步加载完成。
-            ResourceLease<GameObject> canvasLease = await canvasLoadTask;
+            var canvasHandle = await canvasLoadTask;
             if (canvas != null) return;
 
             // 加载失败时抛出异常由调用方捕获。
-            if (canvasLease == null || canvasLease.Asset == null) throw new Exception("Canvas load failed.");
+            if (canvasHandle.Result == null) throw new Exception("Canvas load failed.");
 
             // 实例化 Canvas 并设为不随场景销毁。
-            GameObject obj = GameObject.Instantiate(canvasLease.Asset);
+            GameObject obj = GameObject.Instantiate(canvasHandle.Result);
             canvas = obj.GetComponent<Canvas>();
             canvas.worldCamera = CameraManager.Instance.Get(CameraType.UI);
             GameObject.DontDestroyOnLoad(obj);

@@ -8,7 +8,7 @@ namespace Framework.Gameplay.Abilities
     /// <summary>
     /// 单位配置运行时库：按单位 ID（= Addressables 地址 = SO.unitId）加载 <see cref="UnitConfig"/> 资产。
     /// 不传作用域时将单位配置保留在常驻缓存中。
-    /// 传入 <see cref="ResourceScope"/> 则每次调用登记独立租约、随作用域统一释放（面板类调用方传 PanelBase.ResourceScope），不走静态缓存。
+    /// 传入 <see cref="ResourceScope"/> 时由该组持有原生句柄，释放随组处理。
     /// 常驻口径缓存命中直接短路；并发加载经 pending 表去重；加载失败的 id 不入缓存，下次自动重试。
     /// </summary>
     public static class UnitConfigLibrary
@@ -21,10 +21,10 @@ namespace Framework.Gameplay.Abilities
 
         /// <summary>
         /// 获取单位配置；缓存命中直接返回，否则从 Addressables 加载（地址 = unitId）。
-        /// 传入作用域时走作用域租约（不进静态缓存，随作用域释放）。
+        /// 传入资源组时从统一入口加载，由该组持有句柄。
         /// </summary>
         /// <param name="unitId">单位 ID（如 CH0221）。</param>
-        /// <param name="scope">可选资源作用域：传入则租约随作用域统一释放（面板资源口径），不传则常驻缓存。</param>
+        /// <param name="scope">可选资源组，传入时随组释放，为空时使用常驻缓存。</param>
         /// <returns>单位配置；id 非法或加载失败返回 null（失败详情由 AddressableManager 报错定位）。</returns>
         public static async Task<UnitConfig> GetAsync(string unitId, ResourceScope scope = null)
         {
@@ -72,9 +72,8 @@ namespace Framework.Gameplay.Abilities
         /// <summary>加载单个配置；CharacterUnitConfig 为现有唯一子类，按子类型加载（缓存键仍为基类口径）。</summary>
         private static async Task<UnitConfig> LoadAsync(string unitId)
         {
-            ResourceLease<CharacterUnitConfig> lease = await AddressableManager.Instance
-                .AcquirePersistentAssetAsync<CharacterUnitConfig>(unitId);
-            return lease?.Asset;
+            var handle = await AddressableManager.Instance.AcquireAssetAsync<CharacterUnitConfig>(unitId, ResourceScope.Persistent);
+            return handle.Result;
         }
     }
 }

@@ -69,7 +69,7 @@ updated: 2026-12-13
 
 ## 生命周期要点
 
-- `PanelManager` 加载面板时创建并注入 `PanelBase.ResourceScope`。面板用该作用域申请随自身生命周期释放的资源。
+- `PanelManager` 加载面板时创建并注入 `PanelBase.ResourceScope`。面板预制体与常用子资源的原生句柄归该组持有，销毁面板时一起归还。在途请求完成时发现原组已关闭会自行归还。
 - 动态列表使用独立 Item 预制体，Content 保留容器和布局。关闭时先解绑并回池，再释放作用域。见 [[_规范/项目规范#动态列表接入细则]] 和 [[03-框架/对象池-ObjectsPool]]。
 - 事件注册/反注册必须成对：`EventInit` 注册 ↔ `OnDestroy` 反注册
 

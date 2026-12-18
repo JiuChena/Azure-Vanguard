@@ -1,35 +1,30 @@
 ---
 tags: [project, framework, addressables, resource]
 created: 2026-10-14
-updated: 2026-12-13
+updated: 2026-12-19
 ---
 
 # 资源加载（AddressableManager）
 
 代码位置：`Assets/Scripts/CSharp/Core/Gear/ResourceSystem/`——`AddressableManager.cs` / `ResourceScope.cs` / `IconLibrary.cs`。Addressables 1.22.3。
 
-## 核心语义
+## 原生句柄与资源组
+| 接口 | 用法 |
+|---|---|
+| `AcquireAssetAsync<T>(key, scope)` | 按唯一地址申请。返回加载成功的 `AsyncOperationHandle<T>`，业务从 `handle.Result` 取资源。 |
+| `AcquireAssetWithLabelsAsync<T>(key, requiredLabels, scope)` | 按地址和全部标签解析唯一位置。多命中或无命中报错。无标签时走按地址申请。 |
+| `scope.TryLoadAssetAsync<T>(key)` | 从同一个管理器申请，直接返回资源对象。组关闭或加载失败时返回空，加载失败记录警告。 |
 
-- Lease/Scope 引用计数；resourceKey = `FullTypeName::key`（同 key 同类型共享缓存条目）
-- **scope 一律调用方自备，内部不创建**：不传则 Lease 需手动 Dispose；面板场景传面板自己的 scope 随关闭整批释放；常驻走 `ResourceScope.Persistent`
-- 只在当前作用域内使用资源时，调用 `scope.TryLoadAssetAsync<T>(key)` 取得对象。作用域关闭会静默返回空，其他加载失败会记录警告并返回空。更新 UI 前仍要核对条目绑定版本。
-- 切换角色模型等需要提前归还资源的地方，直接用下表的 `Acquire` 方法保留租约，传入面板作用域。换下模型时销毁实例并释放该租约，剩余租约随面板销毁统一释放。
+- 每次申请都从 Addressables 取得一份引用。重复请求的操作复用和引用计数由 Unity 管理。管理器的事件登记仅用于归零通知。
+- 由调用方提供拥有这批资源的 `ResourceScope`。调用方用 `Result` 实例化或读取，组用 `Dispose()` 批量归还。两个相等的句柄若来自两次独立申请，组也会归还两次。业务需在组存活期间使用结果，释放统一通过组。
+- 发起申请时保留原组。加载失败由申请归还句柄。若加载完成时原组已经关闭，也由申请归还，并抛出 `OperationCanceledException`。重开的同名面板有独立的新组。组归属与业务的绑定状态都需校验，旧 UI 数据不能覆盖已重新绑定的控件。
+- 可提前卸下的模型、视频持有各自的资源组，销毁实例或换下视频后关闭对应组。全局 Canvas 和明确需要常驻的资源可加入 `ResourceScope.Persistent`。
 
-## 三类加载 API
+## 资源归零通知
 
-| 类别 | API | 语义 |
-|------|-----|------|
-| 资源地址 | `AcquireAssetAsync<T>(key, scope)` / `AcquirePersistentAssetAsync<T>(key)` | 单 key 加载 |
-| 按标签批量 | `AcquireAssetsByLabelsAsync<T>(labels, scope)`（并集）/ `AcquireAssetsByLabelsIntersectAsync<T>(labels, scope)`（交集） | 多标签解析命中地址后逐个走缓存加载，返回 `List<ResourceLease<T>>`，整批注册 scope、也可单个提前释放 |
-| 地址+标签 | `AcquireAssetWithLabelsAsync<T>(key, requiredLabels, scope)` | 地址命中的资源必须带全部指定标签（解析用交集），否则抛异常；标签为空退化为按地址加载 |
-
-批量加载先解析位置并释放位置查询句柄。每个位置优先按 `InternalId` 建键，缺失时才用 `PrimaryKey`。直接按地址请求与按标签请求仅在完整资源键相同时共享条目。整批成功后才发放租约，任一项失败则归还整批在途占用。
-
-## 并发、取消与清理
-
-- 每个申请在等待句柄前增加 `PendingAcquires`，在 `finally` 中归还。即使第一个调用方拿到数据后立即归还租约，其他等待者仍能取得有效资源。
-- 作用域在等待中已关闭时，创建租约会抛出 `OperationCanceledException`。面板打开流程和图标库分别将本次取消处理为空结果。其他调用方应区分主动取消与真正的资源错误。
-- `ReferenceCount` 和 `PendingAcquires` 都为零才释放条目。已加载资源释放时通过 `OnResourceReleased` 通知完整键，[[03-框架/对象池-ObjectsPool]] 据此清理依赖它的业务池。
+- 外部通过 `EventCenter.Instance.Register("资源名_ResReleased", callback)` 注册无参回调，用同名 `Unregister` 退订。管理器监听原生操作的 `Destroyed`，在 Unity 完成操作销毁后发通知。若同名地址对应多个实际操作，等这一名称下剩余操作全部归零才通知。
+- 对象池还可以按精确事件订阅。直接加载的键为 `FullTypeName::地址`。标签定位的键为 `FullTypeName::InternalId`，缺失内部路径时使用地址。调用 `EventNames.ResourceReleased(key)` 生成事件名。
+- 这里的归零指原生加载操作销毁。多个资源可以共用 AssetBundle，Unity 按 Bundle 的引用另外决定何时卸载。
 
 ## Addressables 1.22.3 API 坑
 
@@ -41,7 +36,7 @@ updated: 2026-12-13
 代码位置：`Core/Gear/ResourceSystem/IconLibrary.cs`。
 
 - 单图 Addressables 约定（2026-10-08 拍板，弃图集）：png 按变体入组，地址 = 文件名去扩展
-- 面板头像使用 `GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, ResourceScope)`，通用图标使用 `GetAsync(名, ResourceScope)`。传作用域时各次申请有独立租约，随面板释放。只有需要常驻缓存的图标才省略作用域。
+- 面板头像通过 `GetCharacterAvatarAsync` 传入所属资源组。通用图标调用 `GetAsync` 时同样传入资源组。需要常驻缓存的图标可以省略作用域。
 - **池化单元格异步回包必须校验 `cell.unitId` 未改绑（防串图）**
 
 | 图标族 | 命名 | Addressables 组 |

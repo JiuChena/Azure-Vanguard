@@ -48,8 +48,10 @@ public class HomePanel : PanelBase
     //展示数据模型，Control 的唯一数据来源（货币槽位 id 注入）
     private HomePanelModel model;
 
-    // 当前持有的背景视频资源租约，用于跨角色切换时归还旧引用以及销毁时释放。
-    private ResourceLease<VideoClip> currentVideoLease;
+    // 正在播放的视频组，替换成功或面板销毁时关闭。
+    private ResourceScope currentVideoScope;
+    // 尚未交给播放器的视频组，新请求会关闭此前的等待。
+    private ResourceScope pendingVideoScope;
 
     // 界面控件显隐状态标志位：用于背景展开/收起按钮切换主界面 UI 元素的展示与隐藏。
     private bool gearDisplay = true;
@@ -104,7 +106,7 @@ public class HomePanel : PanelBase
         RefreshPlayerDisplay();
         RefreshStatus();
 
-        // 异步加载并播放主城背景视频（资源租约绑定 ResourceScope 实现随面板关闭级联卸载）
+        // 异步加载并播放主城背景视频。
         _ = LoadAndPlayBackgroundVideoAsync();
 
         //TODO RefreshMenuTime()：顶部时间文本（menuBar.timeText，节点就绪后启用）
@@ -120,9 +122,11 @@ public class HomePanel : PanelBase
         // 停止背景视频播放并清理贴图残影
         if (bg != null) bg.StopVideo();
 
-        // 释放视频租约（ResourceScope 也会统一级联兜底释放）
-        currentVideoLease?.Dispose();
-        currentVideoLease = null;
+        // 关闭在途和已播放的视频组。
+        pendingVideoScope?.Dispose();
+        pendingVideoScope = null;
+        currentVideoScope?.Dispose();
+        currentVideoScope = null;
 
         base.OnDestroy();
     }
@@ -242,8 +246,7 @@ public class HomePanel : PanelBase
 
     /// <summary>
     /// 异步加载并播放主城背景视频。
-    /// 根据玩家当前佩戴的头像提取角色 ID（如 CH0221），通过 AddressableManager 获取视频资源租约并绑定至当前面板的 ResourceScope。
-    /// 面板关闭销毁时，将由 ResourceScope 级联卸载视频资源。
+    /// 根据头像提取角色 ID，加载成功后替换当前播放的视频组。
     /// </summary>
     /// <returns>异步任务。</returns>
     private async Task LoadAndPlayBackgroundVideoAsync()
@@ -255,39 +258,32 @@ public class HomePanel : PanelBase
         string unitId = GetUnitIdFromAvatar(model.PlayerInfo.avatarName);
         if (string.IsNullOrEmpty(unitId)) unitId = "CH0221";
 
+        // 保留当前视频，直到新请求成功后再关闭旧组。
+        pendingVideoScope?.Dispose();
+        var scope = new ResourceScope("HomeBackgroundVideo");
+        pendingVideoScope = scope;
         try
         {
-            // 通过面板自身的 ResourceScope 申请视频资源租约，实现随面板关闭级联自动卸载
-            ResourceLease<VideoClip> lease = await AddressableManager.Instance.AcquireAssetAsync<VideoClip>(unitId, ResourceScope);
+            var handle = await AddressableManager.Instance.AcquireAssetAsync<VideoClip>(unitId, scope);
+            if (scope.IsDisposed || this == null || bg == null) return;
 
-            // 异步等待返回后检查面板实例是否已被销毁
-            if (this == null || bg == null)
-            {
-                lease.Dispose();
-                return;
-            }
-
-            // 释放上一次播放持有的租约
-            currentVideoLease?.Dispose();
-            currentVideoLease = lease;
-
-            // 开始播放背景视频
-            if (lease.Asset != null)
-            {
-                bg.PlayVideo(lease.Asset);
-            }
-            else
-            {
-                Debug.LogWarning($"[HomePanel] 背景视频加载成功但 Asset 为空: {unitId}");
-            }
+            bg.PlayVideo(handle.Result);
+            currentVideoScope?.Dispose();
+            currentVideoScope = scope;
         }
-        catch (System.OperationCanceledException) when (this == null || ResourceScope == null || ResourceScope.IsDisposed)
+        catch (System.OperationCanceledException) when (scope.IsDisposed)
         {
             // 视频尚未返回时大厅已关闭。
         }
         catch (System.Exception ex)
         {
             Debug.LogWarning($"[HomePanel] 加载背景视频失败: {unitId}, 异常: {ex.Message}");
+        }
+        finally
+        {
+            // 未成为播放用资源的组由本次请求关闭。
+            if (pendingVideoScope == scope) pendingVideoScope = null;
+            if (currentVideoScope != scope) scope.Dispose();
         }
     }
 

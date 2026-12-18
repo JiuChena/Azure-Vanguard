@@ -44,26 +44,22 @@ namespace Core.Gear
         internal LuaTable NewTable() => Environment.NewTable();
 
         /// <summary>通过 Addressables 读取脚本字节，调用方可用作用域保留同批资源。</summary>
-        /// <param name="address">脚本 TextAsset 的 Addressables 地址。</param>
-        /// <param name="scope">可选资源作用域。为空时读取后立即归还租约。</param>
+        /// <param name="address">脚本 TextAsset 的非空 Addressables 地址。</param>
+        /// <param name="scope">可选资源组。为空时使用临时组，复制字节后立即释放。</param>
         /// <returns>可用于执行的脚本字节。</returns>
         public async Task<byte[]> LoadSourceAsync(string address, ResourceScope scope = null)
         {
             if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("Lua 脚本地址为空。", nameof(address));
             if (scope?.IsDisposed == true) throw new ObjectDisposedException(scope.Name);
 
-            ResourceLease<TextAsset> lease = await AddressableManager.Instance.AcquireAssetAsync<TextAsset>(address, scope);
-            try
-            {
-                if (scope?.IsDisposed == true) throw new ObjectDisposedException(scope.Name);
-                TextAsset asset = lease.Asset;
-                if (asset == null || asset.dataSize == 0) throw new InvalidOperationException($"Lua 脚本为空：{address}");
-                return asset.bytes;
-            }
-            finally
-            {
-                if (scope == null || scope.IsDisposed) lease.Dispose();
-            }
+            // 复制脚本字节，临时使用时随读取完成归还原始文本资源。
+            using ResourceScope temporaryScope = scope == null ? new ResourceScope("LuaSource") : null;
+            ResourceScope owner = scope ?? temporaryScope;
+            var handle = await AddressableManager.Instance.AcquireAssetAsync<TextAsset>(address, owner);
+            if (owner.IsDisposed) throw new ObjectDisposedException(owner.Name);
+            TextAsset asset = handle.Result;
+            if (asset == null || asset.dataSize == 0) throw new InvalidOperationException($"Lua 脚本为空：{address}");
+            return asset.bytes;
         }
 
         /// <summary>执行脚本并返回作为 self 的实例表。</summary>

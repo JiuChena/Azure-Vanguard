@@ -94,7 +94,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     //预览卡片按固定槽序缓存，角色 ID 用于防止异步图标串位。
     private readonly (GameObject display, GameObject empty, Image avatar, TMP_Text level, TMP_Text stars, Image role, string unitId)[]
         previewCards = new (GameObject, GameObject, Image, TMP_Text, TMP_Text, Image, string)[FormationTeamData.TeamSlotCount / 2];
-    //定位图集随面板加载，避免每张卡片重复获取租约。
+    // 定位图集由面板组持有，所有卡片复用同一次加载。
     private Task<SpriteAtlas> roleAtlasTask;
     private readonly Dictionary<string, Sprite> roleSprites = new Dictionary<string, Sprite>();
 
@@ -116,12 +116,10 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     //8 槽信息栏缓存：左页 0~3、右页 4~7，EventInit 建立一次
     private CharacterInformation[] slotInfos;
 
-    //槽位模型租约/实例/加载令牌（下标 = 槽位 0~7；切槽/切队/关板按令牌判失效防竞态）
-    private readonly ResourceLease<GameObject>[] slotModelLeases =
-        new ResourceLease<GameObject>[FormationTeamData.TeamSlotCount];
+    // 每个槽位独立持有模型组和实例，换槽时关闭旧组。
+    private readonly ResourceScope[] slotModelScopes = new ResourceScope[FormationTeamData.TeamSlotCount];
     private readonly GameObject[] slotModelInstances = new GameObject[FormationTeamData.TeamSlotCount];
-    private readonly int[] slotModelTokens = new int[FormationTeamData.TeamSlotCount];
-    //各槽在途加载的角色 id（null=无在途）：同槽同角重复请求直接短路，防并发取址互杀共享条目
+    // 各槽正在加载的角色 ID，空值表示没有在途请求。
     private readonly string[] slotLoadingIds = new string[FormationTeamData.TeamSlotCount];
 
     //编辑名单展示数据：仓库条目与角色表行配对（编队中角色排前）
@@ -195,7 +193,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     }
 
     /// <summary>
-    /// 面板销毁时释放全部槽位模型租约并注销编辑多选回调，防止向已销毁组件写入。
+    /// 面板销毁时关闭全部槽位模型组并移除编辑多选回调。
     /// </summary>
     protected override void OnDestroy()
     {
@@ -341,42 +339,39 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
     /// <summary>
     /// 加载战备专用模型（角色 ID + Formation 标签），预览相机按原槽位挂点取景。
-    /// 切换槽位或编队先卸旧再加载，等待期间连切或关板由令牌判失效，
-    /// 结果直接归还；空槽仅卸载。
+    /// 切换槽位或编队先关闭旧组，空槽只卸载。
     /// </summary>
     /// <param name="slotIndex">槽位下标（0~7）。</param>
     /// <param name="unitId">角色 id（模型 Addressable 地址）；空串清空槽位模型。</param>
     private async Task ShowSlotModelAsync(int slotIndex, string unitId)
     {
-        //同槽同角在途：直接让在途链落模型（本次请求不再起链，避免令牌互杀共享加载条目——
-        //编队面板一轮点击/表就绪都会重跑 RefreshTeamSlots，同角两条链并发时后者必死，10-10 培养面板同型竞态）
+        // 同槽同角正在加载时复用现有请求。
         if (!string.IsNullOrEmpty(unitId) && slotLoadingIds[slotIndex] == unitId) return;
 
-        int token = ++slotModelTokens[slotIndex];
         ReleaseSlotModel(slotIndex);
         slotLoadingIds[slotIndex] = string.IsNullOrEmpty(unitId) ? null : unitId;
         if (string.IsNullOrEmpty(unitId)) return;
 
-        ResourceLease<GameObject> lease;
+        // 当前请求专属的组作为本次槽位加载的身份。
+        var scope = new ResourceScope($"FormationModel:{slotIndex}");
+        slotModelScopes[slotIndex] = scope;
+        GameObject prefab;
         try
         {
-            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, ResourceScope);
+            var handle = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, scope);
+            if (scope.IsDisposed) return;
+            prefab = handle.Result;
         }
-        catch (OperationCanceledException) when (this == null || token != slotModelTokens[slotIndex])
+        catch (OperationCanceledException) when (scope.IsDisposed)
         {
             return;
         }
         catch (Exception e)
         {
+            if (scope.IsDisposed) return;
             Debug.LogError($"[FormationPanel] 编队模型加载失败：{unitId}（未登记 Addressable 或缺 Formation 标签）：{e.Message}");
-            if (token == slotModelTokens[slotIndex]) slotLoadingIds[slotIndex] = null;
-            return;
-        }
-
-        //令牌失效：等待期间已切槽/切队/关板，新租约立即归还避免悬挂引用
-        if (token != slotModelTokens[slotIndex])
-        {
-            lease.Dispose();
+            ReleaseSlotModel(slotIndex);
+            slotLoadingIds[slotIndex] = null;
             return;
         }
 
@@ -388,16 +383,15 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
                 ? slotInfos[slotIndex].chModelAnchor
                 : slotInfos[slotIndex].transform) as RectTransform;
         }
-        if (anchor == null || modelPreview == null || lease.Asset == null)
+        if (anchor == null || modelPreview == null || prefab == null)
         {
             Debug.LogError($"[FormationPanel] 槽位锚点缺失，模型未挂载：slot={slotIndex}");
-            lease.Dispose();
+            ReleaseSlotModel(slotIndex);
             slotLoadingIds[slotIndex] = null;
             return;
         }
 
-        slotModelLeases[slotIndex] = lease;
-        GameObject instance = Instantiate(lease.Asset, modelPreview.GetSlotParent(slotIndex));
+        GameObject instance = Instantiate(prefab, modelPreview.GetSlotParent(slotIndex));
         instance.name = unitId;
         //保留模型预制体的缩放；画面中的显示比例由透视相机取景决定。
         instance.transform.localPosition = Vector3.zero;
@@ -407,7 +401,8 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         slotLoadingIds[slotIndex] = null;
     }
 
-    /// <summary>卸载单槽模型：销毁实例 + 归还租约（引用计数归零时 AddressableManager 释放底层资源）。</summary>
+    /// <summary>移除单槽模型并关闭对应的模型组。</summary>
+    /// <param name="slotIndex">需要释放的槽位下标。</param>
     private void ReleaseSlotModel(int slotIndex)
     {
         if (modelPreview != null) modelPreview.SetSlot(slotIndex, null, null);
@@ -417,16 +412,15 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
             Destroy(slotModelInstances[slotIndex]);
         }
         slotModelInstances[slotIndex] = null;
-        slotModelLeases[slotIndex]?.Dispose();
-        slotModelLeases[slotIndex] = null;
+        slotModelScopes[slotIndex]?.Dispose();
+        slotModelScopes[slotIndex] = null;
     }
 
-    /// <summary>卸载全部槽位模型：先令在途加载令牌全部失效再逐槽释放（关板防竞态）。</summary>
+    /// <summary>逐槽卸载模型并清除在途请求记录。</summary>
     private void ReleaseAllSlotModels()
     {
-        for (int i = 0; i < slotModelTokens.Length; i++)
+        for (int i = 0; i < slotModelScopes.Length; i++)
         {
-            slotModelTokens[i]++;
             ReleaseSlotModel(i);
             //关板即全链作废：在途标记一并清掉，重开面板的同角请求按新链加载
             slotLoadingIds[i] = null;

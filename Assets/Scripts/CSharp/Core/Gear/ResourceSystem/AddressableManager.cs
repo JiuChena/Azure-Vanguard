@@ -10,452 +10,158 @@ using Object = UnityEngine.Object;
 
 namespace Core.Gear
 {
-    /// <summary>
-    /// Addressable 资源管理器，通过 Lease/Scope 引用计数机制管理资源的异步加载与生命周期。
-    /// </summary>
+    /// <summary>统一申请 Addressables 句柄，并转发 Unity 操作的归零释放通知。</summary>
     public sealed class AddressableManager
     {
-        private static readonly AddressableManager instance = new AddressableManager();
-        public static AddressableManager Instance => instance;
+        // 全局资源申请入口。
+        public static AddressableManager Instance { get; } = new AddressableManager();
 
-        // 已加载资源的引用和在途申请都归零后广播，参数为完整资源键。
-        public static event Action<string> OnResourceReleased;
+        // 事件名 → 涉及的原生操作及本轮是否有成功加载的操作释放，仅用于归零通知。
+        private readonly Dictionary<string, (List<AsyncOperationHandle> Operations, bool ReleasedAsset)> releaseEvents = new();
 
-        // 已加载资源缓存：resourceKey → ResourceEntry
-        private readonly Dictionary<string, ResourceEntry> resources = new Dictionary<string, ResourceEntry>(32);
-
-        // 活动 Lease 表：leaseId → ResourceLease，用于释放时查找
-        private readonly Dictionary<int, ResourceLease> activeLeases = new Dictionary<int, ResourceLease>(64);
-
-        // Lease ID 自增计数器，接近 int.MaxValue 时回绕
-        private int nextLeaseId = 1;
-
+        /// <summary>由项目持有唯一的资源加载入口。</summary>
         private AddressableManager() { }
 
-        #region 资源获取
+        #region 资源申请
 
-        /// <summary>
-        /// 异步获取资源 Lease。相同 key 共享一个底层加载条目，调用方通过释放 Lease 归还引用。
-        /// 约定：本接口只用于全项目唯一的地址（面板/SO/视频/图标等）；同址多份的资源（如按标签区分的展示模型）
-        /// 必须走 <see cref="AcquireAssetWithLabelsAsync{T}"/>——裸地址查撞名地址会静默取构建目录中的第一条。
-        /// </summary>
-        /// <param name="key">Addressable 资源 key</param>
-        /// <param name="scope">可选的作用域，lease 自动注册到 scope 中</param>
-        /// <returns>包含资源实例的租约，释放后资源引用计数递减</returns>
-        public async Task<ResourceLease<T>> AcquireAssetAsync<T>(string key, ResourceScope scope = null) where T : Object
+        /// <summary>按唯一地址加载资源，并把本次申请的 Unity 引用交给资源组。</summary>
+        /// <param name="key">非空的 Addressables 地址。</param>
+        /// <param name="scope">负责归还的资源组，不能为空或已关闭。</param>
+        /// <returns>加载成功的原生句柄，调用方通过 Result 使用资源，由组负责释放。</returns>
+        public Task<AsyncOperationHandle<T>> AcquireAssetAsync<T>(string key, ResourceScope scope) where T : Object
         {
-            // 参数校验
-            if (string.IsNullOrWhiteSpace(key))
+            if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Addressable key 不能为空。", nameof(key));
+            return LoadAsync<T>(key, key, scope);
+        }
+
+        /// <summary>用地址加全部指定标签定位唯一资源，再把本次 Unity 引用交给资源组。</summary>
+        /// <param name="key">非空的 Addressables 地址。</param>
+        /// <param name="requiredLabels">要求同时匹配的标签，空列表或空值时仅按地址加载。</param>
+        /// <param name="scope">负责归还的资源组，不能为空或已关闭。</param>
+        /// <returns>加载成功的原生句柄。命中零个或多个位置时抛出异常。</returns>
+        public async Task<AsyncOperationHandle<T>> AcquireAssetWithLabelsAsync<T>(string key,
+            IList<string> requiredLabels, ResourceScope scope) where T : Object
+        {
+            if (requiredLabels == null || requiredLabels.Count == 0) return await AcquireAssetAsync<T>(key, scope);
+            if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Addressable key 不能为空。", nameof(key));
+            if (scope == null) throw new ArgumentNullException(nameof(scope));
+            scope.ThrowIfDisposed();
+
+            // 先查目录位置。相同地址的不同预制体由标签区分。
+            var keys = new List<object>(requiredLabels.Count + 1) { key };
+            foreach (string label in requiredLabels)
             {
-                throw new ArgumentException("Addressable key 不能为空。", nameof(key));
+                if (string.IsNullOrWhiteSpace(label)) throw new ArgumentException("资源标签不能为空。", nameof(requiredLabels));
+                keys.Add(label);
             }
 
-            scope?.ThrowIfDisposed();
-            ResourceEntry entry = ReserveEntry<T>(BuildResourceKey<T>(key), key);
+            IResourceLocation location;
+            var lookup = Addressables.LoadResourceLocationsAsync((IEnumerable)keys, Addressables.MergeMode.Intersection, typeof(T));
             try
             {
-                await entry.Task;
-                return CreateLease<T>(entry, scope);
-            }
-            finally
-            {
-                ReleaseReservation(entry);
-            }
-        }
-
-        /// <summary>
-        /// 异步获取常驻资源 Lease，适用于 UI 根节点等长期驻留资源，不会随 Scope 释放。
-        /// </summary>
-        /// <param name="key">Addressable 资源 key</param>
-        public Task<ResourceLease<T>> AcquirePersistentAssetAsync<T>(string key) where T : Object
-        {
-            return AcquireAssetAsync<T>(key, ResourceScope.Persistent);
-        }
-
-        /// <summary>
-        /// 按标签批量异步获取资源 Lease（多标签并集：挂任一标签的资源都会命中）。
-        /// 返回一组 Lease，全部注册进 scope，可整批随 Scope 释放，也可单个提前释放。
-        /// </summary>
-        /// <param name="labels">标签列表，不可为空</param>
-        /// <param name="scope">可选的作用域，整批 Lease 自动注册到 scope 中</param>
-        public Task<List<ResourceLease<T>>> AcquireAssetsByLabelsAsync<T>(IList<string> labels, ResourceScope scope = null) where T : Object
-        {
-            return AcquireAssetsByKeysCoreAsync<T>(ToObjectKeys(labels), Addressables.MergeMode.Union, scope);
-        }
-
-        /// <summary>
-        /// 按标签批量异步获取资源 Lease（多标签交集：必须同时挂全部标签才命中）。
-        /// 返回一组 Lease，全部注册进 scope，可整批随 Scope 释放，也可单个提前释放。
-        /// </summary>
-        /// <param name="labels">标签列表，不可为空</param>
-        /// <param name="scope">可选的作用域，整批 Lease 自动注册到 scope 中</param>
-        public Task<List<ResourceLease<T>>> AcquireAssetsByLabelsIntersectAsync<T>(IList<string> labels, ResourceScope scope = null) where T : Object
-        {
-            return AcquireAssetsByKeysCoreAsync<T>(ToObjectKeys(labels), Addressables.MergeMode.Intersection, scope);
-        }
-
-        /// <summary>
-        /// 按资源地址 + 标签指定异步获取单个资源 Lease：地址命中的资源必须同时挂有全部指定标签，
-        /// 否则解析不出资源位置并抛异常。标签列表为空时等价于 <see cref="AcquireAssetAsync{T}"/>。
-        /// 命中结果必须唯一：>1 条 = 标签写错或组标签不规范，加载前直接抛异常。
-        /// </summary>
-        /// <param name="key">Addressable 资源地址 key</param>
-        /// <param name="requiredLabels">地址资源必须携带的标签列表</param>
-        /// <param name="scope">可选的作用域，Lease 自动注册到 scope 中</param>
-        public async Task<ResourceLease<T>> AcquireAssetWithLabelsAsync<T>(string key, IList<string> requiredLabels, ResourceScope scope = null) where T : Object
-        {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                throw new ArgumentException("Addressable key 不能为空。", nameof(key));
-            }
-
-            // 未指定标签约束时退化为普通按地址加载
-            if (requiredLabels == null || requiredLabels.Count == 0)
-            {
-                return await AcquireAssetAsync<T>(key, scope);
-            }
-
-            // 地址 + 全部标签按交集解析：命中空列表即“资源不带指定标签”
-            List<object> keys = new List<object>(requiredLabels.Count + 1) { key };
-            for (int i = 0; i < requiredLabels.Count; i++) keys.Add(requiredLabels[i]);
-            List<ResourceLease<T>> leases = await AcquireAssetsByKeysCoreAsync<T>(keys, Addressables.MergeMode.Intersection, scope, requireSingleResult: true);
-            return leases[0];
-        }
-
-        /// <summary>
-        /// 仅在资源已加载完成时同步获取，不会触发新的加载。
-        /// </summary>
-        /// <param name="key">Addressable 资源 key</param>
-        /// <param name="asset">输出的资源实例</param>
-        /// <returns>资源已缓存且加载完成时返回 true</returns>
-        public bool TryGetLoadedAsset<T>(string key, out T asset) where T : Object
-        {
-            string resourceKey = BuildResourceKey<T>(key);
-            if (resources.TryGetValue(resourceKey, out ResourceEntry entry) &&
-                entry.IsLoaded &&
-                entry.Asset is T typedAsset)
-            {
-                asset = typedAsset;
-                return true;
-            }
-
-            asset = null;
-            return false;
-        }
-
-        /// <summary>
-        /// 查询资源是否已在缓存中且加载完成。
-        /// </summary>
-        public bool IsAssetLoaded<T>(string key) where T : Object
-        {
-            return TryGetEntry<T>(key, out ResourceEntry entry) && entry.IsLoaded && entry.Asset != null;
-        }
-
-        /// <summary>
-        /// 查询资源的异步加载状态，未缓存时返回 None。
-        /// </summary>
-        public AsyncOperationStatus GetResourceStatus<T>(string key) where T : Object
-        {
-            return TryGetEntry<T>(key, out ResourceEntry entry) ? entry.Handle.Status : AsyncOperationStatus.None;
-        }
-
-        /// <summary>
-        /// 获取资源的调试信息快照，仅用于诊断。
-        /// </summary>
-        public bool TryGetResourceDebugInfo<T>(string key, out ResourceDebugInfo debugInfo) where T : Object
-        {
-            if (!TryGetEntry<T>(key, out ResourceEntry entry))
-            {
-                debugInfo = default;
-                return false;
-            }
-
-            debugInfo = new ResourceDebugInfo(
-                entry.Key,
-                entry.Asset,
-                entry.ReferenceCount,
-                entry.Handle.Status,
-                entry.LoadFailed);
-            return true;
-        }
-
-        /// <summary>
-        /// 按完整资源键（lease.ResourceKey，已含类型前缀）精确查询调试信息快照：一次哈希，
-        /// 供扫漏等诊断场景使用（带标签加载的条目按 InternalId 入账，须用加载时的同源键查询）。
-        /// </summary>
-        public bool TryGetDebugInfoByResourceKey(string resourceKey, out ResourceDebugInfo debugInfo)
-        {
-            if (!string.IsNullOrEmpty(resourceKey) && resources.TryGetValue(resourceKey, out ResourceEntry entry))
-            {
-                debugInfo = new ResourceDebugInfo(
-                    entry.Key,
-                    entry.Asset,
-                    entry.ReferenceCount,
-                    entry.Handle.Status,
-                    entry.LoadFailed);
-                return true;
-            }
-
-            debugInfo = default;
-            return false;
-        }
-
-        #endregion
-
-        #region 资源释放与清理
-
-        /// <summary>
-        /// 释放所有引用计数已归零但仍残留在缓存中的资源条目，作为兜底清理使用。
-        /// </summary>
-        public void ReleaseUnusedResources()
-        {
-            if (resources.Count == 0) return;
-
-            // 收集所有引用计数归零的条目
-            List<string> pendingRemoval = null;
-            foreach (KeyValuePair<string, ResourceEntry> pair in resources)
-            {
-                ResourceEntry entry = pair.Value;
-                if (entry.ReferenceCount > 0 || entry.PendingAcquires > 0) continue;
-
-                entry.ReleaseHandle();
-                pendingRemoval ??= new List<string>(4);
-                pendingRemoval.Add(pair.Key);
-            }
-
-            if (pendingRemoval == null) return;
-
-            // 从缓存中移除
-            for (int i = 0; i < pendingRemoval.Count; i++) resources.Remove(pendingRemoval[i]);
-        }
-
-        /// <summary>
-        /// 强制释放所有缓存资源和活动 Lease。仅限关机、域清理或测试复位使用。
-        /// </summary>
-        public void ForceReleaseAllResourcesForShutdown()
-        {
-            // 静默强制释放所有 Lease（不触发引用计数变更）
-            if (activeLeases.Count > 0)
-            {
-                List<ResourceLease> leases = new List<ResourceLease>(activeLeases.Values);
-                for (int i = 0; i < leases.Count; i++) leases[i].ForceDisposeSilently();
-
-                activeLeases.Clear();
-            }
-
-            // 释放所有底层资源 Handle
-            foreach (KeyValuePair<string, ResourceEntry> pair in resources) pair.Value.ReleaseHandle();
-
-            resources.Clear();
-        }
-
-        /// <summary>
-        /// 归还租约。没有引用或在途申请时才释放底层句柄并广播。
-        /// </summary>
-        internal void ReleaseLease(int leaseId, string resourceKey)
-        {
-            // 从活动 Lease 表中移除
-            if (!activeLeases.Remove(leaseId, out ResourceLease lease)) return;
-            if (!resources.TryGetValue(resourceKey, out ResourceEntry entry)) return;
-
-            // 递减引用计数
-            entry.ReferenceCount -= 1;
-            if (entry.ReferenceCount < 0)
-            {
-                entry.ReferenceCount = 0;
-                Debug.LogError($"AddressableManager 检测到重复释放：{resourceKey}");
-            }
-
-            ReleaseIfUnused(entry);
-        }
-
-        #endregion
-
-        #region Private
-        
-        /// <summary>
-        /// 为已加载条目创建 Lease：引用计数 +1，登记活动 Lease 表并注册进作用域。
-        /// </summary>
-        private ResourceLease<T> CreateLease<T>(ResourceEntry entry, ResourceScope scope) where T : Object
-        {
-            scope?.ThrowIfDisposed();
-            if (!entry.IsLoaded || entry.Asset == null)
-                throw new InvalidOperationException($"Addressable 资源加载失败：{entry.Key}");
-
-            // 分配 Lease ID（接近上限时回绕）
-            int leaseId = nextLeaseId++;
-            if (leaseId == int.MaxValue)
-            {
-                nextLeaseId = 1;
-                leaseId = nextLeaseId++;
-            }
-
-            // 增加引用计数，创建 Lease 并注册
-            entry.ReferenceCount += 1;
-            ResourceLease<T> lease = new ResourceLease<T>(this, leaseId, entry.Key, entry.Asset as T, scope);
-            activeLeases.Add(leaseId, lease);
-            scope?.Register(lease);
-            return lease;
-        }
-
-        /// <summary>
-        /// 标签/多 key 批量获取共用核心：按合并模式解析确切资源位置（IResourceLocation），
-        /// 逐条按位置异步加载并使用唯一 InternalId 构建缓存，统一出 Lease 列表。
-        /// 任一条资源加载失败即抛异常（此时尚未创建 Lease，不产生半批引用）。
-        /// </summary>
-        /// <param name="requireSingleResult">单资产语义（按地址+标签唯一定位）时为 true：
-        /// 命中多条即标签写错或组标签不规范，加载前直接抛异常。</param>
-        private async Task<List<ResourceLease<T>>> AcquireAssetsByKeysCoreAsync<T>(
-            List<object> keys, Addressables.MergeMode mergeMode, ResourceScope scope, bool requireSingleResult = false) where T : Object
-        {
-            // 解析多 key 命中的资源位置列表（IResourceLocation 包含具体资源路径与元数据）
-            scope?.ThrowIfDisposed();
-            List<IResourceLocation> locations = await ResolveLocationsAsync<T>(keys, mergeMode);
-
-            //单资产定位应唯一命中：>1 条说明数据配错（标签写错或组标签不规范）——加载前报错，
-            //不产生多余加载也不吞多余 lease；报错信息带全量上下文（key/标签/逐条精确路径与依赖 bundle），便于定位数据问题
-            if (requireSingleResult && locations.Count > 1)
-            {
-                List<string> labels = new List<string>(keys.Count - 1);
-                for (int i = 1; i < keys.Count; i++) labels.Add(keys[i].ToString());
-                List<string> detailLines = new List<string>(locations.Count);
-                for (int i = 0; i < locations.Count; i++)
-                {
-                    IResourceLocation location = locations[i];
-                    List<string> bundleIds = new List<string>();
-                    if (location.Dependencies != null)
-                    {
-                        for (int j = 0; j < location.Dependencies.Count; j++)
-                            bundleIds.Add(location.Dependencies[j].InternalId);
-                    }
-                    detailLines.Add($"PrimaryKey={location.PrimaryKey}，InternalId={location.InternalId}，依赖bundle=[{string.Join(" | ", bundleIds)}]");
-                }
-                throw new InvalidOperationException(
-                    $"[AddressableManager] 按地址+标签加载应唯一命中 1 条，实际命中 {locations.Count} 条（标签写错或组标签不规范）。\n" +
-                    $"加载请求：地址 \"{keys[0]}\"，标签 [{string.Join(", ", labels)}]，类型 {typeof(T).Name}。\n" +
-                    $"命中明细：\n  {string.Join("\n  ", detailLines)}");
-            }
-
-            // 整批资源就绪之前保留每一项，失败时统一归还，避免只发出部分租约。
-            List<ResourceEntry> entries = new List<ResourceEntry>(locations.Count);
-            try
-            {
-                foreach (IResourceLocation location in locations)
-                {
-                    scope?.ThrowIfDisposed();
-                    string uniqueKey = !string.IsNullOrEmpty(location.InternalId) ? location.InternalId : location.PrimaryKey;
-                    ResourceEntry entry = ReserveEntry<T>(BuildResourceKey<T>(uniqueKey), location);
-                    entries.Add(entry);
-                    await entry.Task;
-                    if (!entry.IsLoaded || entry.Asset == null)
-                        throw new InvalidOperationException($"Addressable 资源加载失败：{location.PrimaryKey}({typeof(T).Name})");
-                }
-
-                List<ResourceLease<T>> leases = new List<ResourceLease<T>>(entries.Count);
-                foreach (ResourceEntry entry in entries) leases.Add(CreateLease<T>(entry, scope));
-                return leases;
-            }
-            finally
-            {
-                foreach (ResourceEntry entry in entries) ReleaseReservation(entry);
-            }
-        }
-
-        /// <summary>
-        /// 按多 key + 合并模式解析资源确切位置列表。
-        /// location 列表只是临时解析结果，Handle 用完即释放，不驻留底层缓存。
-        /// </summary>
-        private static async Task<List<IResourceLocation>> ResolveLocationsAsync<T>(List<object> keys, Addressables.MergeMode mergeMode) where T : Object
-        {
-            // keys 转 IEnumerable 绑定现行重载（IList<object> 重载已标 Obsolete）
-            AsyncOperationHandle<IList<IResourceLocation>> handle =
-                Addressables.LoadResourceLocationsAsync((IEnumerable)keys, mergeMode, typeof(T));
-            try
-            {
-                IList<IResourceLocation> locations = await handle.Task;
-                if (handle.Status != AsyncOperationStatus.Succeeded || locations == null || locations.Count == 0)
-                {
+                var matches = await lookup.Task;
+                scope.ThrowIfDisposed();
+                if (lookup.Status != AsyncOperationStatus.Succeeded || matches == null || matches.Count != 1)
                     throw new InvalidOperationException(
-                        $"Addressable 资源位置解析失败：[{string.Join(", ", keys)}]({typeof(T).Name}) 未命中任何资源位置。");
-                }
-
-                return new List<IResourceLocation>(locations);
+                        $"资源定位需要唯一结果：{key}（{typeof(T).Name}），标签 [{string.Join(", ", requiredLabels)}]，命中 {matches?.Count ?? 0} 项。",
+                        lookup.OperationException);
+                location = matches[0];
             }
             finally
             {
-                Addressables.Release(handle);
+                Addressables.Release(lookup);
             }
+
+            return await LoadAsync<T>(key, location, scope);
         }
 
-        /// <summary>
-        /// 校验并转换 key 列表为 object 列表（Addressables 多 key 接口入参）。
-        /// </summary>
-        private static List<object> ToObjectKeys(IList<string> keys)
+        /// <summary>直接向 Unity 取得一份引用，加载完成后交给发起请求的组。</summary>
+        /// <param name="key">业务提供的资源地址。</param>
+        /// <param name="source">资源地址或已解析的唯一位置。</param>
+        /// <param name="scope">本次申请原先所属的资源组。</param>
+        /// <returns>加载完成并已登记到原组的句柄。</returns>
+        private async Task<AsyncOperationHandle<T>> LoadAsync<T>(string key, object source, ResourceScope scope) where T : Object
         {
-            if (keys == null || keys.Count == 0)
+            if (scope == null) throw new ArgumentNullException(nameof(scope));
+            scope.ThrowIfDisposed();
+
+            // 每次调用都从 Unity 获得自己的引用，原生操作的复用由 Unity 负责。
+            var location = source as IResourceLocation;
+            var handle = location == null
+                ? Addressables.LoadAssetAsync<T>(source)
+                : Addressables.LoadAssetAsync<T>(location);
+            bool registered = false;
+            try
             {
-                throw new ArgumentException("Addressable key 列表不能为空。", nameof(keys));
-            }
+                // 在等待前登记释放事件，让仍在途的同名操作也参与归零判断。
+                string identity = string.IsNullOrEmpty(location?.InternalId) ? key : location.InternalId;
+                string name = string.IsNullOrEmpty(location?.PrimaryKey) ? identity : location.PrimaryKey;
+                ObserveRelease(handle, EventNames.ResourceReleased(BuildResourceKey<T>(identity)));
+                ObserveRelease(handle, EventNames.ResourceReleased(name));
 
-            List<object> objectKeys = new List<object>(keys.Count);
-            for (int i = 0; i < keys.Count; i++)
+                await handle.Task;
+                scope.ThrowIfDisposed();
+                if (handle.Status != AsyncOperationStatus.Succeeded || handle.Result == null)
+                    throw new InvalidOperationException($"Addressable 资源加载失败：{key}（{typeof(T).Name}）。", handle.OperationException);
+
+                scope.Register(handle);
+                registered = true;
+                return handle;
+            }
+            finally
             {
-                if (string.IsNullOrWhiteSpace(keys[i]))
-                {
-                    throw new ArgumentException($"Addressable key 列表第 {i} 项为空。", nameof(keys));
-                }
-                objectKeys.Add(keys[i]);
+                // 失败或原组已关闭时，本次请求仍持有引用，由它负责归还。
+                if (!registered) Addressables.Release(handle);
             }
-            return objectKeys;
         }
 
-        /// <summary>
-        /// 按 key + 类型查找已缓存的资源条目：一次哈希精确匹配，不做任何模糊兜底。
-        /// 查询键必须与加载键同模式（裸地址加载查裸地址；带标签加载的条目用 lease.ResourceKey 查）。
-        /// </summary>
-        private bool TryGetEntry<T>(string key, out ResourceEntry entry) where T : Object
-        {
-            return resources.TryGetValue(BuildResourceKey<T>(key), out entry);
-        }
+        #endregion
 
-        // 等待前占用条目，防止先完成的调用者立即归还租约导致其他等待者拿到失效句柄。
-        private ResourceEntry ReserveEntry<T>(string resourceKey, object source) where T : Object
+        #region 释放通知
+
+        /// <summary>为某个释放事件登记涉及的原生操作，相等的句柄只登记一次。</summary>
+        /// <param name="handle">用于观察 Unity 归零的有效操作句柄。</param>
+        /// <param name="eventName">精确资源键或资源地址对应的事件名。</param>
+        private void ObserveRelease(AsyncOperationHandle handle, string eventName)
         {
-            if (!resources.TryGetValue(resourceKey, out ResourceEntry entry))
+            if (!releaseEvents.TryGetValue(eventName, out var entry))
             {
-                AsyncOperationHandle<T> handle = source is IResourceLocation location
-                    ? Addressables.LoadAssetAsync<T>(location)
-                    : Addressables.LoadAssetAsync<T>(source);
-                entry = new ResourceEntry(resourceKey, handle);
-                resources.Add(resourceKey, entry);
+                entry = (new List<AsyncOperationHandle>(1), false);
+                releaseEvents.Add(eventName, entry);
             }
-            entry.PendingAcquires++;
-            return entry;
+
+            // 使用原生操作的相等判定，位置名不同的句柄也可能指向同一个操作。
+            foreach (AsyncOperationHandle operation in entry.Operations)
+                if (operation.Equals(handle)) return;
+            entry.Operations.Add(handle);
+            handle.Destroyed += destroyed => PublishReleaseAsync(destroyed, eventName);
         }
 
-        private void ReleaseReservation(ResourceEntry entry)
+        /// <summary>等 Unity 完成销毁，再在该事件名下最后一个操作退出时广播。</summary>
+        /// <param name="handle">当前引用归零的操作句柄。</param>
+        /// <param name="eventName">这次操作对应的释放事件名。</param>
+        private async void PublishReleaseAsync(AsyncOperationHandle handle, string eventName)
         {
-            entry.PendingAcquires--;
-            ReleaseIfUnused(entry);
+            bool loaded = handle.Status == AsyncOperationStatus.Succeeded && handle.Result is Object asset && asset != null;
+            // Destroyed 发生在 Unity 从内部缓存移除当前操作之前。
+            await Task.Yield();
+
+            var entry = releaseEvents[eventName];
+            entry.Operations.RemoveAll(operation => operation.Equals(handle));
+            if (entry.Operations.Count != 0)
+            {
+                releaseEvents[eventName] = (entry.Operations, entry.ReleasedAsset || loaded);
+                return;
+            }
+
+            releaseEvents.Remove(eventName);
+            if (entry.ReleasedAsset || loaded) EventCenter.Instance.SetEventTriggerSafely(eventName);
         }
 
-        private void ReleaseIfUnused(ResourceEntry entry)
-        {
-            if (entry.ReferenceCount != 0 || entry.PendingAcquires != 0) return;
-            if (!resources.TryGetValue(entry.Key, out ResourceEntry current) || current != entry) return;
-            resources.Remove(entry.Key);
-            bool loaded = entry.IsLoaded;
-            entry.ReleaseHandle();
-            if (loaded) OnResourceReleased?.Invoke(entry.Key);
-        }
-
-        /// <summary>
-        /// 构建完整 resourceKey（FullTypeName::key），确保不同类型同名 key 不冲突。
-        /// </summary>
-        internal static string BuildResourceKey<T>(string key) where T : Object
-        {
-            return typeof(T).FullName + "::" + key;
-        }
+        /// <summary>构建供资源依赖使用的精确事件键。</summary>
+        /// <param name="key">直接加载的地址或标签定位得到的内部路径。</param>
+        /// <returns>包含 Unity 资源类型的键。</returns>
+        internal static string BuildResourceKey<T>(string key) where T : Object => typeof(T).FullName + "::" + key;
 
         #endregion
     }

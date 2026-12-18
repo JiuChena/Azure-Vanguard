@@ -137,6 +137,21 @@ namespace Core.Gear
                 container.eventsContainer?.Invoke();
         }
 
+        /// <summary>发布用于清理的无参事件，记录单个回调的异常后继续通知其他监听者。</summary>
+        /// <param name="eventName">已约定的无参事件名，无监听时直接返回。</param>
+        internal void SetEventTriggerSafely(string eventName)
+        {
+            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer container ||
+                container.eventsContainer == null) return;
+
+            // 使用本轮监听快照，允许清理回调在执行中退订。
+            foreach (UnityAction action in container.eventsContainer.GetInvocationList())
+            {
+                try { action(); }
+                catch (Exception exception) { Debug.LogException(exception); }
+            }
+        }
+
         /// <summary>
         /// 触发一参事件。
         /// </summary>

@@ -17,6 +17,11 @@ namespace Core.Gear
         // 玩家向通知请求（载荷 = 英文文案；通知面板消费，Core 层拒绝提示走此通道不依赖 UI）。
         public const string NoticeRequested = nameof(NoticeRequested);
 
+        /// <summary>生成资源释放的无参事件名。</summary>
+        /// <param name="resourceName">Addressables 地址或租约的完整资源键。</param>
+        /// <returns>资源名或完整键追加 _ResReleased 后的事件名。</returns>
+        public static string ResourceReleased(string resourceName) => resourceName + "_ResReleased";
+
         #endregion
 
         #region Gameplay

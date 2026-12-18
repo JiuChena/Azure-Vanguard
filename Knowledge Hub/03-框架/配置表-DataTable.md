@@ -38,7 +38,7 @@ updated: 2026-12-13
 | `IConfigTableRow<TKey>` | 行约定：`TKey PrimaryKey { get; }` |
 | `DataTable<TRow,TKey>` | 只读行集 + 主键索引；重复主键 LogError 保留先出现的行 |
 | `ITableSource` | 来源抽象（后续热更/服务端推表实现此接口即可替换） |
-| `AddressableTableSource` | 默认来源：`AcquirePersistentAssetAsync<TextAsset>("ConfigTables/<表名>")`；读完 bytes 立即归还 lease（表数据以托管副本返回） |
+| `AddressableTableSource` | 用临时资源组经 `AcquireAssetAsync<TextAsset>` 读取 `ConfigTables/<表名>`，复制字节后立即关闭该组。 |
 | `DataTableManager` | 懒加载单例；`LoadTableAsync<TRow,TKey>(表名)` 按名缓存，类型不符抛异常；`LoadRowsAsync<TRow>(表名)` 只读行列表、不建索引不进缓存；`SetSource()` 注入来源 |
 
 同名、同类型的 `LoadTableAsync` 并发首读共享一次读取、反序列化和建索引。成功后以表实例替换在途任务，失败或返回空时移除任务，允许后续重试。相同表名使用不同的行类型或主键类型，在等待期间也会报错。`LoadRowsAsync` 则每次独立解码，不写入全局表缓存。

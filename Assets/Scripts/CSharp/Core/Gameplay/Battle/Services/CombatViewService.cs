@@ -6,6 +6,7 @@ using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Abilities.Buff;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Framework.Gameplay.Battle
 {
@@ -37,9 +38,10 @@ namespace Framework.Gameplay.Battle
         private readonly Dictionary<BattleUnitState, GameObject> views =
             new Dictionary<BattleUnitState, GameObject>();
 
-        // 单位 id → prefab 租约（战斗生命周期共享，同 id 多实例共用一份）。
-        private readonly Dictionary<string, ResourceLease<GameObject>> viewPrefabLeases =
-            new Dictionary<string, ResourceLease<GameObject>>();
+        // 一场战斗的视图资源由同一个组保活。
+        private ResourceScope viewScope;
+        // 单位 ID → 本场预制体加载任务，让重复出场的单位共用一份模板引用。
+        private readonly Dictionary<string, Task<AsyncOperationHandle<GameObject>>> viewLoads = new();
 
         // 已出表但视图仍在首载的单位（视图就位后立即销毁，防幽灵尸体）。
         private readonly HashSet<BattleUnitState> removedWithoutView = new HashSet<BattleUnitState>();
@@ -63,7 +65,7 @@ namespace Framework.Gameplay.Battle
             service.HealingReceived += ShowHealingAtTarget;
         }
 
-        /// <summary>退订事件、销毁全部视图、释放 prefab 租约并清空挂起状态。</summary>
+        /// <summary>退订事件、销毁全部视图、关闭视图资源组并清空挂起状态。</summary>
         public void Reset()
         {
             viewEpoch++;
@@ -81,18 +83,9 @@ namespace Framework.Gameplay.Battle
             }
             views.Clear();
 
-            foreach (ResourceLease<GameObject> lease in viewPrefabLeases.Values)
-            {
-                try
-                {
-                    lease?.Dispose();
-                }
-                catch (Exception exception)
-                {
-                    Debug.LogError($"[CombatView] prefab 租约释放异常：{exception.Message}");
-                }
-            }
-            viewPrefabLeases.Clear();
+            viewLoads.Clear();
+            viewScope?.Dispose();
+            viewScope = null;
             removedWithoutView.Clear();
 
             service = null;
@@ -160,32 +153,28 @@ namespace Framework.Gameplay.Battle
                 Debug.LogError($"[CombatView] '{unitId}' 视图仅在运行时按 id 加载（EditMode 不拉 Addressables），无表现。");
                 return null;
             }
-            if (viewPrefabLeases.TryGetValue(unitId, out ResourceLease<GameObject> cached))
-            {
-                return cached.Asset;
-            }
-
-            int epoch = viewEpoch;
+            // 战前准备及出场加载都归同一组，重置后旧组闭合。
+            ResourceScope scope = viewScope ??= new ResourceScope("CombatViews");
+            Task<AsyncOperationHandle<GameObject>> load = null;
             try
             {
-                ResourceLease<GameObject> lease = await AddressableManager.Instance
-                    .AcquireAssetWithLabelsAsync<GameObject>(unitId, UnitViewLabels);
-                // Reset/Begin 已发生：迟到租约不入缓存，立即释放防泄漏
-                if (epoch != viewEpoch)
+                if (!viewLoads.TryGetValue(unitId, out load))
                 {
-                    lease?.Dispose();
-                    return null;
+                    load = AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, UnitViewLabels, scope);
+                    viewLoads.Add(unitId, load);
                 }
-                if (viewPrefabLeases.TryGetValue(unitId, out cached))
-                {
-                    lease.Dispose();
-                    return cached.Asset;
-                }
-                viewPrefabLeases[unitId] = lease;
-                return lease.Asset;
+
+                var handle = await load;
+                return scope.IsDisposed ? null : handle.Result;
+            }
+            catch (OperationCanceledException) when (scope.IsDisposed)
+            {
+                return null;
             }
             catch (Exception ex)
             {
+                if (scope.IsDisposed) return null;
+                if (viewLoads.TryGetValue(unitId, out var current) && current == load) viewLoads.Remove(unitId);
                 Debug.LogError($"[CombatView] 战斗视图 prefab 加载失败：'{unitId}'" +
                     $"（Combat 组未登记该 id 或标签缺失）。{ex.Message}");
                 return null;

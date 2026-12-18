@@ -31,8 +31,8 @@ public class CombatSelectPanel : PanelBase
     // 模型加载标签约束：必须同时携带 CombatSelect 标签，防止与 Cultivate 面板同单位 ID 的展示模型交集串载
     private static readonly string[] ModelLabels = { "CombatSelect" };
 
-    // 当前加载的角色模型资源租约（随面板关闭或切角级联释放）
-    private ResourceLease<GameObject> characterModelLease;
+    // 当前展示模型的资源组，切换角色或销毁面板时关闭。
+    private ResourceScope characterModelScope;
     // 当前实例化的角色模型 GameObject
     private GameObject characterModelInstance;
     // 角色模型上的动画与行为控制代理组件
@@ -142,7 +142,7 @@ public class CombatSelectPanel : PanelBase
     }
 
     /// <summary>
-    /// 面板销毁时清理模型实例与释放资源租约。
+    /// 面板销毁时清理模型实例并关闭模型组。
     /// </summary>
     protected override void OnDestroy()
     {
@@ -232,47 +232,51 @@ public class CombatSelectPanel : PanelBase
         if (string.IsNullOrEmpty(unitId)) unitId = "CH0221";
 
         // 已加载同角色则无需重复加载
-        if (loadedModelUnitId == unitId && characterModelInstance != null) return;
+        if (closing || loadedModelUnitId == unitId) return;
 
         // 卸载并释放先前的模型
         ReleaseCharacterModel();
         loadedModelUnitId = unitId;
 
-        ResourceLease<GameObject> lease = null;
+        // 角色切换会关闭此前的组，旧加载结果随请求归还。
+        var scope = new ResourceScope("CombatSelectModel");
+        characterModelScope = scope;
+        GameObject prefab;
         try
         {
-            // 通过 ResourceScope 申请资源租约（要求携带 CombatSelect 标签以区分培养面板模型）
-            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, ResourceScope);
+            var handle = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, scope);
+            if (scope.IsDisposed) return;
+            prefab = handle.Result;
         }
-        catch (OperationCanceledException) when (this == null || closing)
+        catch (OperationCanceledException) when (scope.IsDisposed)
         {
             return;
         }
         catch (Exception ex)
         {
-            loadedModelUnitId = null;
+            if (scope.IsDisposed) return;
+            ReleaseCharacterModel();
             Debug.LogWarning($"[CombatSelectPanel] 角色展示模型加载失败: {unitId} (标签: CombatSelect), 异常: {ex.Message}");
             return;
         }
 
-        // 异步等待期间如果面板已销毁或 Scope 已释放，则立即退租
-        if (this == null || closing || ResourceScope == null || ResourceScope.IsDisposed)
+        // 关板期间丢弃迟到的模型。
+        if (closing)
         {
-            lease?.Dispose();
+            ReleaseCharacterModel();
             return;
         }
-
-        characterModelLease = lease;
 
         // 挂载至 MainPage 锚点
         Transform anchor = view != null && view.mainPage != null ? view.mainPage.characterPos : null;
-        if (anchor == null || lease.Asset == null)
+        if (anchor == null || prefab == null)
         {
             Debug.LogWarning("[CombatSelectPanel] 角色挂载锚点缺失或模型资产为空");
+            ReleaseCharacterModel();
             return;
         }
 
-        characterModelInstance = Instantiate(lease.Asset, anchor);
+        characterModelInstance = Instantiate(prefab, anchor);
         characterModelInstance.transform.localPosition = Vector3.zero;
         characterModelInstance.transform.localRotation = Quaternion.identity;
         characterModelInstance.transform.localScale = Vector3.one;
@@ -286,7 +290,7 @@ public class CombatSelectPanel : PanelBase
     }
 
     /// <summary>
-    /// 释放当前持有的角色模型实例与资源租约。
+    /// 销毁当前模型实例并关闭对应的资源组。
     /// </summary>
     private void ReleaseCharacterModel()
     {
@@ -298,11 +302,8 @@ public class CombatSelectPanel : PanelBase
 
         characterAgent = null;
 
-        if (characterModelLease != null)
-        {
-            characterModelLease.Dispose();
-            characterModelLease = null;
-        }
+        characterModelScope?.Dispose();
+        characterModelScope = null;
 
         loadedModelUnitId = null;
     }

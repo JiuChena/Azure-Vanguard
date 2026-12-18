@@ -15,7 +15,7 @@ namespace Framework.Gameplay.Battle
         private readonly Dictionary<string, LuaTable> modules = new Dictionary<string, LuaTable>(StringComparer.Ordinal); // 脚本键到模块表。
         private readonly HashSet<string> commonKeys = new HashSet<string>(StringComparer.Ordinal); // 常驻模块键。
         private readonly Dictionary<string, LuaTable> pendingModules = new Dictionary<string, LuaTable>(StringComparer.Ordinal); // 尚未发布的本批模块。
-        private ResourceScope sourceScope; // 加载期间持有脚本资源，取消时立即归还。
+        private ResourceScope sourceScope; // 加载期间持有已取得的脚本资源，结束时统一归还。
         private bool preparing; // 阻止并发准备复用批次状态。
         private bool disposed; // 仓库释放状态。
         private int generation; // 使已清理战斗的迟到加载失效。
@@ -152,7 +152,7 @@ namespace Framework.Gameplay.Battle
             commonKeys.Clear();
         }
 
-        /// <summary>同步释放未发布的模块和租约，确保在共享环境关闭前清空。</summary>
+        /// <summary>清理未发布的模块并关闭脚本资源组。</summary>
         private void DiscardPending()
         {
             foreach (LuaTable module in pendingModules.Values) module.Dispose();

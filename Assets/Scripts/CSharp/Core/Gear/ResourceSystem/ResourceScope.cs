@@ -1,94 +1,83 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Core.Gear
 {
-    /// <summary>
-    /// 资源生命周期作用域。Dispose 时级联释放名下所有 Lease，用于将一组资源的生命周期绑定在一起。
-    /// </summary>
-    public class ResourceScope : IDisposable
+    /// <summary>持有一组 Addressables 引用，并在所属生命周期结束时一起归还。</summary>
+    public sealed class ResourceScope : IDisposable
     {
-        // 常驻作用域，永不自动释放
-        public static ResourceScope Persistent { get; } = new ResourceScope("Persistent", false);
+        // 持有全局 Canvas 等跨场景资源，业务不关闭此组。
+        public static ResourceScope Persistent { get; } = new ResourceScope("Persistent");
 
-        // 名下注册的 Lease 列表
-        private readonly List<ResourceLease> leases = new List<ResourceLease>(4);
+        // 每个元素对应一次独立申请。相等的原生句柄仍各自占用一份引用。
+        private List<AsyncOperationHandle> handles = new List<AsyncOperationHandle>(4);
 
-        // 是否启用自动释放（Persistent 为 false）
-        private readonly bool autoDisposeEnabled;
-
-        // 作用域名称，用于调试和日志
+        // 用于错误日志定位组的使用者。
         public string Name { get; }
 
-        // 是否已释放
-        public bool IsDisposed { get; private set; }
+        // 组关闭后，后续加载结果由原申请归还。
+        public bool IsDisposed => handles == null;
 
-        /// <param name="name">作用域名称</param>
-        /// <param name="autoDisposeEnabled">是否启用 Dispose 级联释放</param>
-        public ResourceScope(string name = null, bool autoDisposeEnabled = true)
+        /// <summary>创建资源所有者独立持有的组。</summary>
+        /// <param name="name">日志中的组名，空值时使用默认名称。</param>
+        public ResourceScope(string name = null)
         {
             Name = string.IsNullOrWhiteSpace(name) ? "UnnamedScope" : name;
-            this.autoDisposeEnabled = autoDisposeEnabled;
         }
 
+        #region 资源登记
+
+        /// <summary>组已关闭时终止本次申请。</summary>
         internal void ThrowIfDisposed()
         {
             if (IsDisposed) throw new OperationCanceledException($"资源作用域已关闭：{Name}");
         }
 
-        /// <summary>借用随本作用域一起释放的资源。需要提前归还的调用方直接向管理器申请租约。</summary>
+        /// <summary>接管本次成功申请的引用，由关组统一归还。</summary>
+        /// <param name="handle">本次申请取得的原生句柄。</param>
+        internal void Register(AsyncOperationHandle handle)
+        {
+            ThrowIfDisposed();
+            handles.Add(handle);
+        }
+
+        /// <summary>通过统一入口申请资产，由本组持有引用。</summary>
+        /// <param name="key">要加载的 Addressables 地址。</param>
+        /// <returns>加载到的资源。组已关闭或加载失败时返回空。</returns>
         public async Task<T> TryLoadAssetAsync<T>(string key) where T : UnityEngine.Object
         {
             if (IsDisposed) return null;
             try
             {
-                ResourceLease<T> lease = await AddressableManager.Instance.AcquireAssetAsync<T>(key, this);
-                return IsDisposed ? null : lease.Asset;
+                var handle = await AddressableManager.Instance.AcquireAssetAsync<T>(key, this);
+                return IsDisposed ? null : handle.Result;
             }
             catch (OperationCanceledException) when (IsDisposed)
             {
-                // 等待期间关闭面板或结束战斗属于正常取消。
                 return null;
             }
             catch (Exception exception)
             {
-                UnityEngine.Debug.LogWarning($"[{Name}] 资源加载失败：{key}（{typeof(T).Name}）：{exception.Message}");
+                Debug.LogWarning($"[{Name}] 资源加载失败：{key}（{typeof(T).Name}）：{exception.Message}");
                 return null;
             }
         }
 
-        /// <summary>
-        /// 将 Lease 注册到本作用域。已释放的作用域拒绝注册。
-        /// </summary>
-        internal void Register(ResourceLease lease)
-        {
-            if (lease == null || IsDisposed) return;
-            leases.Add(lease);
-        }
+        #endregion
 
-        /// <summary>
-        /// 将 Lease 从本作用域移除。
-        /// </summary>
-        internal void Unregister(ResourceLease lease)
-        {
-            if (lease == null || leases.Count == 0) return;
-            leases.Remove(lease);
-        }
-
-        /// <summary>
-        /// 释放作用域，级联释放名下所有 Lease。
-        /// </summary>
+        /// <summary>先关组，再按登记顺序倒序归还本组持有的全部引用。</summary>
         public void Dispose()
         {
-            if (IsDisposed || !autoDisposeEnabled) return;
+            if (IsDisposed) return;
+            List<AsyncOperationHandle> pendingRelease = handles;
+            handles = null;
 
-            IsDisposed = true;
-
-            // 反向遍历释放所有 Lease
-            for (int i = leases.Count - 1; i >= 0; i--) leases[i]?.Dispose();
-
-            leases.Clear();
+            for (int i = pendingRelease.Count - 1; i >= 0; i--)
+                Addressables.Release(pendingRelease[i]);
         }
     }
 }

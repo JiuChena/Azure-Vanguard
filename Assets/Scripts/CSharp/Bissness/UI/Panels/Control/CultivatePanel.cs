@@ -122,18 +122,16 @@ public class CultivatePanel : PanelBase
     //ComponentInit 是否已执行：Bind 依赖此标记区分"首开预绑"与"已开补挂"
     private bool started;
 
-    //当前模型租约：切换角色/关闭面板时 Dispose 归还引用计数
-    private ResourceLease<GameObject> modelLease;
+    // 当前展示模型的资源组，切换角色或销毁面板时关闭。
+    private ResourceScope modelScope;
     //当前模型实例：挂在展示区锚点下的实例（非预制体资产）
     private GameObject modelInstance;
     //当前实例上的分页展示组件：预制体未挂时为 null（仅静态展示）
     private CultivateModelDisplay modelDisplay;
-    //当前已加载模型的角色 ID：关板扫漏按此查缓存残留
+    // 已展示或正在加载的角色 ID，用于合并同角色的刷新。
     private string loadedModelId;
     //当前页下标：模型展示跟随切页
     private int currentPageIndex;
-    //加载竞态令牌：连点切角/关板后，旧加载结果按令牌失效直接归还
-    private int modelLoadToken;
 
     //技能格下标 → 技能类型（CharacterSkillRow.SkillTypes 取值；与 Abilities 子节点顺序对齐 普攻/天赋/E/Q）
     private static readonly string[] AbilitySlotTypes = { CharacterSkillRow.SkillTypes.Normal, CharacterSkillRow.SkillTypes.Talent, CharacterSkillRow.SkillTypes.E, CharacterSkillRow.SkillTypes.Burst };
@@ -239,7 +237,7 @@ public class CultivatePanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing) ReturnPanelItems();
-        // 仅释放本实例的租约，重开的面板可能已在使用同一资源。
+        // 关闭本实例持有的模型组。
         closing = true;
         ReleaseModel();
         EventCenter.Instance.Unregister(EventNames.CharacterAcquired, OnCharacterAcquired);
@@ -480,57 +478,55 @@ public class CultivatePanel : PanelBase
     #region 角色模型展示
 
     /// <summary>
-    /// 加载并展示角色模型：按单位 ID + UI/Non-Combat 标签交集解析（模型预制体与 UnitConfigs 的 SO
-    /// 同址不同型，加载以类型参数过滤），实例挂展示区锚点并归一变换；切换角色先卸旧再加载，
-    /// 加载等待期间连点切角/关板由令牌判失效、结果直接归还。
-    /// 同角短路：已挂载或在途（升级/突破广播回流刷新）直接返回——模型内容与数值无关，
-    /// 不重载也消掉并发刷新双加载竞态（输家退租把共享句柄计数砸到 0）的触发源头。
+    /// 按单位 ID 和标签加载展示模型，切换时关闭旧模型组，同角色复用已有请求。
     /// </summary>
     /// <param name="unitId">角色 ID（模型 Addressable 地址，如 CH0221）。</param>
     private async Task ShowModelAsync(string unitId)
     {
         if (closing || loadedModelId == unitId) return;
 
-        int token = ++modelLoadToken;
         ReleaseModel();
-        loadedModelId = unitId; //在途占位：加载完成前同角再入同样短路（双广播只留一路加载）
+        loadedModelId = unitId;
 
-        ResourceLease<GameObject> lease;
+        // 单独持有模型组，角色切换时可提前释放。
+        var scope = new ResourceScope("CultivateModel");
+        modelScope = scope;
+        GameObject prefab;
         try
         {
-            lease = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, ResourceScope);
+            var handle = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, scope);
+            if (scope.IsDisposed) return;
+            prefab = handle.Result;
         }
-        catch (OperationCanceledException) when (closing || this == null)
+        catch (OperationCanceledException) when (scope.IsDisposed)
         {
             return;
         }
         catch (Exception e)
         {
-            if (closing || token != modelLoadToken) return;
-            loadedModelId = null; //失败清占位，下次刷新可重试
+            if (scope.IsDisposed) return;
+            ReleaseModel();
             Debug.LogError($"[CultivatePanel] 角色模型加载失败：{unitId}（未登记 Addressable 或缺 UI/Non-Combat 标签）：{e.Message}");
             return;
         }
 
-        //令牌失效：等待期间已切角/关板，新租约立即归还避免悬挂引用（占位已归新链，不清）
-        if (closing || token != modelLoadToken)
+        // 退出动画期间已有模型可继续显示，迟到结果直接归还。
+        if (closing)
         {
-            lease.Dispose();
+            ReleaseModel();
             return;
         }
 
         //锚点缺失：展示区未接或资产为空时不挂模型
         Transform anchor = view != null && view.displayView != null ? view.displayView.pos : null;
-        if (anchor == null || lease.Asset == null)
+        if (anchor == null || prefab == null)
         {
             Debug.LogError("[CultivatePanel] 展示区锚点缺失，模型未挂载");
-            lease.Dispose();
-            loadedModelId = null;
+            ReleaseModel();
             return;
         }
 
-        modelLease = lease;
-        modelInstance = Instantiate(lease.Asset, anchor);
+        modelInstance = Instantiate(prefab, anchor);
         modelInstance.name = unitId;
         modelInstance.transform.localPosition = Vector3.zero;
         modelInstance.transform.localRotation = Quaternion.identity;
@@ -545,14 +541,14 @@ public class CultivatePanel : PanelBase
         if (modelDisplay != null) modelDisplay.Play(currentPageIndex, view != null ? view.displayView : null);
     }
 
-    /// <summary>卸载当前模型：销毁实例 + 归还租约（引用计数归零时 AddressableManager 释放底层资源）。</summary>
+    /// <summary>销毁当前展示模型并关闭对应的资源组。</summary>
     private void ReleaseModel()
     {
         if (modelInstance != null) Destroy(modelInstance);
         modelInstance = null;
         modelDisplay = null;
-        modelLease?.Dispose();
-        modelLease = null;
+        modelScope?.Dispose();
+        modelScope = null;
         loadedModelId = null;
     }
 
@@ -2387,7 +2383,7 @@ public class CultivatePanel : PanelBase
         }
     }
 
-    /// <summary>标签图集面板级加载（租约登记进 ResourceScope 随面板释放，任务去重）：失败返回 null 并清任务，下次刷新重试。</summary>
+    /// <summary>面板复用标签图集的加载任务，图集随面板组释放，失败后允许重试。</summary>
     private async Task<SpriteAtlas> EnsureTagAtlasAsync()
     {
         if (closing || ResourceScope == null || ResourceScope.IsDisposed) return null;

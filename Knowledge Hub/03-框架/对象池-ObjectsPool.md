@@ -15,8 +15,8 @@ updated: 2026-12-13
 | 参数 | 由谁提供 | 用途 |
 |---|---|---|
 | `poolName` | C# 或 Lua 业务模块就近声明 | `Get`、`Put`、`TimerPut`、`Prewarm`、`Clear` 的第一参。新实例以此命名，回收时显式传回原池名。 |
-| `prefab` 或 `addressableKey` | 创建实例的业务方 | 指定模板。传地址时由池取得模板租约，调用方在业务结束时 `Clear(poolName)`。 |
-| `dependencyKey` | 使用已加载模板的业务方 | 传 `PanelName` 时按 `GameObject` 地址匹配，也可传 `lease.ResourceKey`。最后一个引用和在途申请均释放后，清理全部依赖此完整资源键的池。 |
+| `prefab` 或 `addressableKey` | 创建实例的业务方 | 指定模板。按地址取用时，由该池自己的资源组保活模板。业务结束时调用 `Clear(poolName)`。 |
+| `dependencyKey` | 使用已加载模板的业务方 | `Get`、`Prewarm` 或 `Put` 时可绑定。传 `PanelName` 时按 `GameObject` 地址匹配，也可传完整事件键的资源部分。每个池只登记首次声明的依赖。 |
 
 同一池名只对应一种模板和一个资源归属。池名冲突由业务方解决。Lua 可以直接新增名字，见 [[_规范/项目规范#Lua 热更新与业务 key]]。
 
@@ -29,7 +29,8 @@ updated: 2026-12-13
 - 从独立预制体取用 `ObjectsPool.Instance.Get(poolName, itemPrefab, PanelName, content, worldPositionStays: false)`。保持局部空间一致，由预制体与布局决定尺度和位置。
 - 刷新前从尾向头遍历，或使用实际借出的条目集合。先用 `RemoveListener` 拆本次业务回调，清绑定 ID 和动态图片，再调用 `ObjectsPool.Instance.Put(poolName, item, worldPositionStays: false)`。关闭时先归还，再由 `PanelBase.OnDestroy` 释放作用域。
 - 需要开局预热时，由 Item 组件实现 `IPoolPrewarm.PrewarmPoolName`，与正式取用时的池名一致。`Preloader` 从现有清单读取模板和数量，补足空闲数。首次领取时绑定所属面板依赖。
-- `Clear(poolName)` 清理空闲队列、该池的延迟回收项及池自行持有的模板租约。借用方负责在所属资源释放前归还活跃实例。
+- `Clear(poolName)` 清理空闲队列和该池的延迟回收项，再关闭模板资源组。在途加载完成后看到原组已关闭，会归还自己的句柄。借用方负责在所属资源释放前归还活跃实例。
+- 绑定依赖的池订阅 `完整资源键_ResReleased`。Unity 确认关联操作的引用归零并销毁后，匹配的池通过现有 `Clear` 兜底清理。手动清池和自动清池都会退订本池回调。
 - 异步回包检查实例、绑定 ID 或代数和所属面板的状态。重复绑定同一 ID 时需要能区分绑定批次或作用域。回包失效直接丢弃，旧任务不能再归还新绑定的条目。
 
 > 详见 [[08-踩坑与排查/池化与UI]]。

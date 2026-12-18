@@ -39,8 +39,8 @@ public class UnitStatPanel : MonoBehaviour
     // Tag 图集加载任务（去重：同一次刷新只发一次加载）；失败清任务下次刷新重试
     private Task<SpriteAtlas> tagAtlasTask;
 
-    // Tag 图集常驻租约：本面板非 PanelBase 无 ResourceScope，无作用域获取、OnDestroy 手动释放
-    private ResourceLease<SpriteAtlas> tagAtlasLease;
+    // Tag 图集由详情组件持有，销毁时关闭此组。
+    private readonly ResourceScope tagAtlasScope = new ResourceScope("UnitStatTagAtlas");
 
     // Tracks whether the details page owns the current open interaction.
     private bool open;
@@ -125,9 +125,7 @@ public class UnitStatPanel : MonoBehaviour
     private void OnDestroy()
     {
         if (view != null && view.CloseBtn != null) view.CloseBtn.onClick.RemoveListener(Close);
-        // 释放 Tag 图集常驻租约（本面板无 ResourceScope，必须手动归还）
-        if (tagAtlasLease != null) tagAtlasLease.Dispose();
-        tagAtlasLease = null;
+        tagAtlasScope.Dispose();
     }
 
     #endregion
@@ -687,27 +685,12 @@ public class UnitStatPanel : MonoBehaviour
     // Tag 图集加载（任务去重）：失败清任务，下次刷新重试
     private async Task<SpriteAtlas> EnsureTagAtlasAsync()
     {
-        if (tagAtlasTask == null) tagAtlasTask = LoadTagAtlasAsync();
+        if (tagAtlasTask == null) tagAtlasTask = tagAtlasScope.TryLoadAssetAsync<SpriteAtlas>(TagAtlasAddress);
         SpriteAtlas atlas = await tagAtlasTask;
         if (atlas == null) tagAtlasTask = null;
         return atlas;
     }
 
-    // Tag 图集常驻加载（本面板无 ResourceScope：无作用域租约自持，OnDestroy 释放；失败记日志返回 null）
-    private async Task<SpriteAtlas> LoadTagAtlasAsync()
-    {
-        try
-        {
-            if (tagAtlasLease == null || tagAtlasLease.IsReleased)
-                tagAtlasLease = await AddressableManager.Instance.AcquireAssetAsync<SpriteAtlas>(TagAtlasAddress);
-            return tagAtlasLease != null ? tagAtlasLease.Asset : null;
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[UnitStatPanel] 标签图集加载失败：{TagAtlasAddress}（{e.Message}）");
-            return null;
-        }
-    }
 
     #endregion
 

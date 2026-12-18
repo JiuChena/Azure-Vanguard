@@ -80,7 +80,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 - 右侧名单从 `TeamEditRosterItem` 独立预制体对应的池取条目，固定八个编队槽继续使用面板内的槽位。
 - 编队编辑内容容器以 `2670 × 1200` 为参考分辨率，整体按 `min(当前宽 / 2670, 当前高 / 1200)` 等比缩放。容器的本地倍率扣除共享 Canvas 已施加的倍率，根遮罩与其他面板保持不变。
 - 技能与装备仍由原有两个单选页签切换。装备页的前三格对应当前角色穿戴的三个饰品，图标在预制体原框内等比显示。第四格仅保留节点，不显示、不绑定；角色专属武器不占饰品格。
-- 动态素材沿用既有 Addressables 分组与标签：头像 `Sprite-Character-Avatar-Small` / `CHAvatar_Small`，技能图标 `Sprite-Character-Skill-Icon` / `CHSkillIcon`，饰品图标 `Sprite-ItemIcon-Trinket` / `Trinket`，定位图集 `Tag`。单图和 `Tag` 图集均绑定 `TeamEditPanel.ResourceScope`；关闭面板后由作用域释放。若图集加载与关板竞态，迟到的租约会显式归还。配置表通过共享 `DataTableManager` 加载，字节资源读完即释放，表数据作为共享缓存保留。
+- 动态素材沿用既有 Addressables 分组与标签。头像用 `Sprite-Character-Avatar-Small` / `CHAvatar_Small`，技能图标用 `Sprite-Character-Skill-Icon` / `CHSkillIcon`，饰品图标用 `Sprite-ItemIcon-Trinket` / `Trinket`，定位图集用 `Tag`。单图和图集均归 `TeamEditPanel.ResourceScope`。若完成时原组已关闭，加载请求自行归还句柄。配置表的字节资源读完即释放，表数据由 `DataTableManager` 缓存。
 - 战备角色模型由独立 Addressables 组 `Prefab-Unit-Character-Formation` 提供，按角色 ID 和 `Formation` 标签定位。战备 Variant 沿用角色模型和轨道绑定，移除培养页转向组件，改挂 `FormationModelDisplay`；显示时播放 Director 上配置的正面 `Stat` Timeline，可切换 Timeline，不修改朝向。
 - 战备模型由 Canvas 外独立场地上的单台透视相机渲染到透明 RT，前后四槽与编队切换共用相机和纹理。场地按面板方向偏移出主镜头，不继承 Canvas 缩放；原 `LayerInBGUI` 挂点只决定各槽的位置和固定朝向，模型保留预制体缩放，画面中的大小由预览相机取景控制。RT 通过底图上方、槽位信息下方的 `ModelPreview` 绘制，参与原有 Canvas 排序；隐藏面板时停用场地，关闭时销毁场地并释放 RT，不改变 LoadingPanel 或共享 Canvas 的管理方式。
 - 战备 RT 依赖 Alpha 做 UI 合成。General Toony 的不混合描边通道保留材质描边 RGB，但输出不透明覆盖，避免旧材质的描边颜色 Alpha 为零时轮廓消失。

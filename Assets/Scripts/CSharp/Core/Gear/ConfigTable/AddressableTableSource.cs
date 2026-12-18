@@ -5,7 +5,7 @@ namespace Core.Gear
 {
     /// <summary>
     /// 默认配置表来源：从 Addressables 读取 TextAsset(.bytes)，地址 = "ConfigTables/&lt;表名&gt;"。
-    /// 读完 bytes 立即归还 lease（bytes 是托管副本），表数据反序列化后不依赖资源常驻。
+    /// 复制表字节后关闭临时资源组。
     /// </summary>
     public sealed class AddressableTableSource : ITableSource
     {
@@ -13,17 +13,15 @@ namespace Core.Gear
         private const string AddressPrefix = "ConfigTables/";
 
         /// <summary>
-        /// 按表名读取二进制副本后归还租约。解码后的表是否缓存由 DataTableManager 决定。
+        /// 按表名复制二进制数据后关闭临时资源组。
         /// </summary>
         /// <param name="tableName">表名（不含扩展名）。</param>
         /// <returns>表二进制内容；加载失败时返回 null 并由上层报错。</returns>
         public async Task<byte[]> LoadTableBytesAsync(string tableName)
         {
-            using ResourceLease<TextAsset> lease = await AddressableManager.Instance
-                .AcquirePersistentAssetAsync<TextAsset>(AddressPrefix + tableName);
-
-            // TextAsset.bytes 返回托管副本；离开 using 即归还引用，引用归零后资源可被卸载
-            return lease.Asset != null ? lease.Asset.bytes : null;
+            using var scope = new ResourceScope("ConfigTable");
+            var handle = await AddressableManager.Instance.AcquireAssetAsync<TextAsset>(AddressPrefix + tableName, scope);
+            return handle.Result.bytes;
         }
     }
 }
