@@ -15,7 +15,7 @@ updated: 2026-10-14
 **解法**：验证脚本开头注入直读源，绕开 Addressables 整条链：
 
 ```csharp
-DataTableManager.Instance.SetSource(new LocalFileTableSource());
+ConfigLoader.Instance.SetSource(new LocalFileTableSource());
 // 直读 Assets/Module/<模块>/ .bytes、已完成态 Task，整条 await 链同步完成
 ```
 

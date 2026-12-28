@@ -230,13 +230,13 @@ public class CharacterListPanel : PanelBase
     #region Private
 
     /// <summary>
-    /// 加载角色表（DataTableManager 命中缓存时直接短路）并首刷列表；加载失败时报错，列表保持空。
+    /// 加载角色表（ConfigLoader 命中缓存时直接短路）并首刷列表；加载失败时报错，列表保持空。
     /// </summary>
     private async void InitTableAsync()
     {
         try
         {
-            characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
             if (characterTable == null)
             {
                 Debug.LogError("[CharacterListPanel] 角色表加载失败，列表为空");

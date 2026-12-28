@@ -43,8 +43,8 @@ namespace Framework.Gameplay.Unit
         private static async Task LoadCoreAsync()
         {
             // 不经框架的容错主键索引，业务表必须拒绝全部重复行。
-            IReadOnlyList<EffectRow> effectRows = await DataTableManager.Instance.LoadRowsAsync<EffectRow>("EffectsTable");
-            IReadOnlyList<EffectParameterRow> parameterRows = await DataTableManager.Instance.LoadRowsAsync<EffectParameterRow>("EffectParameterTable");
+            IReadOnlyList<EffectRow> effectRows = await ConfigLoader.Instance.LoadRowsAsync<EffectRow>("EffectsTable");
+            IReadOnlyList<EffectParameterRow> parameterRows = await ConfigLoader.Instance.LoadRowsAsync<EffectParameterRow>("EffectParameterTable");
             if (effectRows.Count == 0 || parameterRows.Count == 0)
                 throw new InvalidOperationException("EffectsTable 或 EffectParameterTable 为空，效果配置未就绪。");
 

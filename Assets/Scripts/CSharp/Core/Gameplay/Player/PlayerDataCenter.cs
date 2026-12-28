@@ -166,8 +166,8 @@ namespace Framework.Gameplay.Player
         /// <summary>写盘前用正式表确认角色、物品和数量有效。</summary>
         private static async Task ValidateGrantsAsync(NewAccountPlan plan)
         {
-            var characters = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
-            var items = await DataTableManager.Instance.LoadTableAsync<ItemRow, string>("ItemTable");
+            var characters = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            var items = await ConfigLoader.Instance.LoadTableAsync<ItemRow, string>("ItemTable");
             if (characters == null || items == null || plan.CharacterIds == null || plan.Items == null)
                 throw new InvalidOperationException("新账号发放需要有效清单、角色表和物品表。");
 

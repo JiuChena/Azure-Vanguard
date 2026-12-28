@@ -6,7 +6,7 @@ namespace Framework.Gameplay.Abilities
 {
     /// <summary>
     /// 单位静态配置基类：收拢一个单位全部相关资源引用（标识、BE 行为资产、数据表），
-    /// 单位入队加载该资产即一次到位，卸载也跟随释放；表数据本身经 DataTableManager 缓存共享（待接入）。
+    /// 单位入队加载该资产即一次到位，卸载也跟随释放；表数据本身经 ConfigLoader 缓存共享（待接入）。
     /// 不要直接创建本基类资产——角色用 <see cref="CharacterUnitConfig"/>，敌人将来另开子类继承扩展。
     /// 数值与身份（属性/技能/突破等可调平衡数据）一律进 Excel 配置表，SO 只留资产引用。
     /// </summary>

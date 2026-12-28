@@ -177,7 +177,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     {
         try
         {
-            characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
             if (this == null) return;
             if (characterTable == null)
             {
@@ -742,8 +742,8 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         {
             var portrait = IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantCollection, entry.unitId, scope);
             var skills = SkillDataLibrary.EnsureLoadedAsync();
-            var weapons = DataTableManager.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable");
-            var trinkets = DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
+            var weapons = ConfigLoader.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable");
+            var trinkets = ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
             await Task.WhenAll(portrait, skills, weapons, trinkets);
             if (this == null || scope.IsDisposed || request != editMemberRequest) return;
 

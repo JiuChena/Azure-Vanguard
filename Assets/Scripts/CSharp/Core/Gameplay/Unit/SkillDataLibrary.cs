@@ -42,8 +42,8 @@ namespace Framework.Gameplay.Unit
         private static async Task LoadCoreAsync()
         {
             await EffectDataLibrary.EnsureLoadedAsync();
-            DataTable<CharacterRow, string> characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
-            IReadOnlyList<CharacterSkillRow> rows = await DataTableManager.Instance.LoadRowsAsync<CharacterSkillRow>("CharacterSkillTable");
+            DataTable<CharacterRow, string> characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            IReadOnlyList<CharacterSkillRow> rows = await ConfigLoader.Instance.LoadRowsAsync<CharacterSkillRow>("CharacterSkillTable");
             if (characterTable == null || rows.Count == 0) throw new InvalidOperationException("CharacterTable 或 CharacterSkillTable 未就绪。");
 
             // 先校验骨架与主键，拒绝旧结构反序列化产生的零等级行。

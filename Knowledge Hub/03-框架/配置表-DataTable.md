@@ -6,7 +6,7 @@ updated: 2026-12-13
 
 # 配置表系统（DataTable）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/ConfigTable/`（DataTableManager 等）。操作流程见 [[02-流程SOP/SOP-数据表流水线]] 与 [[02-流程SOP/SOP-新加物品与配表]]。
+代码位置：`Assets/Scripts/CSharp/Core/Gear/ConfigTable/`（ConfigLoader 等）。操作流程见 [[02-流程SOP/SOP-数据表流水线]] 与 [[02-流程SOP/SOP-新加物品与配表]]。
 
 ## 数据两分法
 
@@ -22,7 +22,7 @@ updated: 2026-12-13
   ├─→ <模块>/ConfigTables/<表名>.bytes   运行时格式（MessagePack map 格式）
   └─→ <模块>/ConfigTables/<表名>.json    调试副本（工具直接生成带字段名）
         ↓ Addressables 组 ConfigTables，地址 ConfigTables/<表名>，标签 DataTable
-运行时 DataTableManager → ITableSource → 反序列化 → DataTable<TRow,TKey>
+运行时 ConfigLoader → ITableSource → 反序列化 → DataTable<TRow,TKey>
 ```
 
 - **工具**：`Tools/ExcelTableExporter/`（ClosedXML 读 xlsx；直接引用 `Assets/Plugins/MessagePack/Runtime/MessagePack.dll`，两端零版本漂移）。无参全量导出（DefaultDirPairs 多目录对）；`--init 表名 字段:类型...` 生成模板；校验（主键唯一/必填/类型）错误定位到单元格坐标，有错不写文件
@@ -39,13 +39,13 @@ updated: 2026-12-13
 | `DataTable<TRow,TKey>` | 只读行集 + 主键索引；重复主键 LogError 保留先出现的行 |
 | `ITableSource` | 来源抽象（后续热更/服务端推表实现此接口即可替换） |
 | `AddressableTableSource` | 用临时资源组经 `AcquireAssetAsync<TextAsset>` 读取 `ConfigTables/<表名>`，复制字节后立即关闭该组。 |
-| `DataTableManager` | 懒加载单例；`LoadTableAsync<TRow,TKey>(表名)` 按名缓存，类型不符抛异常；`LoadRowsAsync<TRow>(表名)` 只读行列表、不建索引不进缓存；`SetSource()` 注入来源 |
+| `ConfigLoader` | 懒加载单例；`LoadTableAsync<TRow,TKey>(表名)` 按名缓存，类型不符抛异常；`LoadRowsAsync<TRow>(表名)` 只读行列表、不建索引不进缓存；`SetSource()` 注入来源 |
 
 同名、同类型的 `LoadTableAsync` 并发首读共享一次读取、反序列化和建索引。成功后以表实例替换在途任务，失败或返回空时移除任务，允许后续重试。相同表名使用不同的行类型或主键类型，在等待期间也会报错。`LoadRowsAsync` 则每次独立解码，不写入全局表缓存。
 
 ## 用法
-- 常驻热表：`await DataTableManager.Instance.LoadTableAsync<ItemRow, string>("ItemTable")`
-- 按需表（选关/章波次）：`IReadOnlyList<StageRow> rows = await DataTableManager.Instance.LoadRowsAsync<StageRow>("StageTable")`——用完丢引用即可，生命周期由调用方（选关面板/一场战斗）管理。
+- 常驻热表：`await ConfigLoader.Instance.LoadTableAsync<ItemRow, string>("ItemTable")`
+- 按需表（选关/章波次）：`IReadOnlyList<StageRow> rows = await ConfigLoader.Instance.LoadRowsAsync<StageRow>("StageTable")`——用完丢引用即可，生命周期由调用方（选关面板/一场战斗）管理。
 
 **编辑态死路**：Addressables 在 EditMode/CLI 直载不可用——验证脚本用 `LocalFileTableSource`（同步读 .bytes）替代（VerifyTrinket/VerifyCharacterProgression 先例），见 [[08-踩坑与排查/Addressables与资源]]。
 

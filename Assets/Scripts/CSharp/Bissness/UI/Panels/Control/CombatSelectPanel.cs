@@ -90,7 +90,7 @@ public class CombatSelectPanel : PanelBase
         IReadOnlyList<StageRow> rows = Array.Empty<StageRow>();
         try
         {
-            rows = await DataTableManager.Instance.LoadRowsAsync<StageRow>("StageTable");
+            rows = await ConfigLoader.Instance.LoadRowsAsync<StageRow>("StageTable");
         }
         catch (Exception exception)
         {

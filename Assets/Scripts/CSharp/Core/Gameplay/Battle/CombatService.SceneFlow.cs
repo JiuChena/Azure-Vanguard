@@ -68,7 +68,7 @@ namespace Framework.Gameplay.Battle
 
                 // 从关卡表读取场景、波次表和评级阈值。
                 DataTable<StageRow, string> stageTable =
-                    await DataTableManager.Instance.LoadTableAsync<StageRow, string>("StageTable");
+                    await ConfigLoader.Instance.LoadTableAsync<StageRow, string>("StageTable");
                 if (!stageTable.TryGet(stageId, out StageRow stage)
                     || string.IsNullOrWhiteSpace(stage.SceneName)
                     || string.IsNullOrWhiteSpace(stage.WaveTable)
@@ -174,7 +174,7 @@ namespace Framework.Gameplay.Battle
             if (config == null || string.IsNullOrWhiteSpace(config.StageId)) return false;
 
             DataTable<StageRow, string> stageTable =
-                await DataTableManager.Instance.LoadTableAsync<StageRow, string>("StageTable");
+                await ConfigLoader.Instance.LoadTableAsync<StageRow, string>("StageTable");
             if (!stageTable.TryGet(config.StageId, out StageRow stage)
                 || string.IsNullOrWhiteSpace(stage.WaveTable)
                 || !stage.TryGetRankThresholds(out int[] thresholds))

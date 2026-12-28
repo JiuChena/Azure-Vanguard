@@ -8,11 +8,11 @@ namespace Core.Gear
     /// <summary>
     /// 配置表管理器：按表名加载并缓存 <see cref="DataTable{TRow,TKey}"/>，数据来源可替换。
     /// </summary>
-    public sealed class DataTableManager
+    public sealed class ConfigLoader
     {
         // 单例实例
-        private static readonly DataTableManager _instance = new DataTableManager();
-        public static DataTableManager Instance => _instance;
+        private static readonly ConfigLoader _instance = new ConfigLoader();
+        public static ConfigLoader Instance => _instance;
 
         // 同一张表在首读期间保存构建任务，成功后替换为成表，失败后允许重试。
         private readonly Dictionary<string, object> _tables = new Dictionary<string, object>();
@@ -26,7 +26,7 @@ namespace Core.Gear
         // 当前工具导出的文件格式版本约定
         private const int CurrentFileVersion = 1;
 
-        private DataTableManager() { }
+        private ConfigLoader() { }
 
         /// <summary>
         /// 注入表数据来源；不注入时默认使用 Addressables。应在首次加载前调用。
@@ -105,7 +105,7 @@ namespace Core.Gear
         /// <summary>
         /// 按表名一次性读取行列表：不建主键索引、不写缓存、不与其他调用共享实例。
         /// 适用于"打开面板遍历构造 / 进战斗读一份"的短生命周期表（如 StageTable、章波次表）——
-        /// 用完丢引用即可，不占 <see cref="DataTableManager"/> 缓存。
+        /// 用完丢引用即可，不占 <see cref="ConfigLoader"/> 缓存。
         /// </summary>
         /// <typeparam name="TRow">行类型，需与导出工具的列一一对应。</typeparam>
         /// <param name="tableName">表名（不含扩展名，与 Excel 页签名一致）。</param>

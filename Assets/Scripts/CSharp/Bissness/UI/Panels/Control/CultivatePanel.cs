@@ -62,7 +62,7 @@ public class CultivatePanel : PanelBase
     //物品表缓存：消耗条目图标按 itemId 查 ItemRow.icon（物品 id 为字符串）
     private DataTable<ItemRow, string> itemTable;
 
-    //装备表缓存：装备槽位词条/图标按实例 itemId 查 TrinketRow（与 TrinketManager 同用 DataTableManager 缓存实例）
+    //装备表缓存：装备槽位词条/图标按实例 itemId 查 TrinketRow（与 TrinketManager 同用 ConfigLoader 缓存实例）
     private DataTable<TrinketRow, string> trinketTable;
 
     //合奏表缓存：生效合奏的展示文案按 ensembleId 查 EnsembleRow
@@ -276,11 +276,11 @@ public class CultivatePanel : PanelBase
                 return;
             }
 
-            characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
-            weaponTable = await DataTableManager.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable");
-            itemTable = await DataTableManager.Instance.LoadTableAsync<ItemRow, string>("ItemTable");
-            trinketTable = await DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
-            ensembleTable = await DataTableManager.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable");
+            characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            weaponTable = await ConfigLoader.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable");
+            itemTable = await ConfigLoader.Instance.LoadTableAsync<ItemRow, string>("ItemTable");
+            trinketTable = await ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
+            ensembleTable = await ConfigLoader.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable");
 
             //默认页：属性页（预制体四个页面均为隐藏态）
             ShowPage(0);
@@ -848,9 +848,9 @@ public class CultivatePanel : PanelBase
         CultivateTrinketPageView page = view.trinketPage;
         string unitId = model.UnitId;
 
-        //表缺失时按需补载（InitAsync 预载失败时的兜底，命中 DataTableManager 缓存则零代价）
-        if (trinketTable == null) trinketTable = await DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
-        if (ensembleTable == null) ensembleTable = await DataTableManager.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable");
+        //表缺失时按需补载（InitAsync 预载失败时的兜底，命中 ConfigLoader 缓存则零代价）
+        if (trinketTable == null) trinketTable = await ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
+        if (ensembleTable == null) ensembleTable = await ConfigLoader.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable");
 
         List<TrinketInstance> worn = TrinketManager.Instance.GetWornBy(unitId);
 
@@ -1289,9 +1289,9 @@ public class CultivatePanel : PanelBase
 
         EnsureTrinketBagBound();
 
-        //表缺失时按需补载（与装备槽位共用缓存；命中 DataTableManager 缓存则零代价）
-        if (trinketTable == null) trinketTable = await DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
-        if (ensembleTable == null) ensembleTable = await DataTableManager.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable");
+        //表缺失时按需补载（与装备槽位共用缓存；命中 ConfigLoader 缓存则零代价）
+        if (trinketTable == null) trinketTable = await ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
+        if (ensembleTable == null) ensembleTable = await ConfigLoader.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable");
         if (trinketTable == null) return;
 
         //套装选项依赖 EnsembleTable，两表齐了才构建（未就绪则下次刷新重试）

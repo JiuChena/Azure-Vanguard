@@ -137,7 +137,7 @@ public class Preloader : MonoBehaviour
     }
 
     /// <summary>
-    /// 配置缓存预热：全部业务表在加载阶段就经 DataTableManager 解码缓存
+    /// 配置缓存预热：全部业务表在加载阶段就经 ConfigLoader 解码缓存
     ///（Excel 导出的 MessagePack 表 → 内存字典，非 json 文本遍历），玩家操作路径零首载等待。
     /// 进度逐表汇入总进度（配置阶段，权重按表数均分）；失败只记日志并标记阶段完成，
     /// 业务侧会自动重试。
@@ -149,18 +149,18 @@ public class Preloader : MonoBehaviour
             //预热清单：逐项惰性起载、串行 await，进度条随表数均分平滑推进
             (string table, Func<Task> load)[] warmups =
             {
-                ("ItemTable", () => DataTableManager.Instance.LoadTableAsync<ItemRow, string>("ItemTable")),
-                ("CharacterLevelTable", () => DataTableManager.Instance.LoadTableAsync<CharacterLevelRow, int>("CharacterLevelTable")),
-                ("CharacterTable", () => DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable")),
-                ("WeaponTable", () => DataTableManager.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable")),
-                ("BreakthroughTable", () => DataTableManager.Instance.LoadTableAsync<BreakthroughRow, string>("BreakthroughTable")),
-                ("WeaponLevelTable", () => DataTableManager.Instance.LoadTableAsync<WeaponLevelRow, int>("WeaponLevelTable")),
-                ("TrinketTable", () => DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable")),
-                ("EnsembleTable", () => DataTableManager.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable")),
+                ("ItemTable", () => ConfigLoader.Instance.LoadTableAsync<ItemRow, string>("ItemTable")),
+                ("CharacterLevelTable", () => ConfigLoader.Instance.LoadTableAsync<CharacterLevelRow, int>("CharacterLevelTable")),
+                ("CharacterTable", () => ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable")),
+                ("WeaponTable", () => ConfigLoader.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable")),
+                ("BreakthroughTable", () => ConfigLoader.Instance.LoadTableAsync<BreakthroughRow, string>("BreakthroughTable")),
+                ("WeaponLevelTable", () => ConfigLoader.Instance.LoadTableAsync<WeaponLevelRow, int>("WeaponLevelTable")),
+                ("TrinketTable", () => ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable")),
+                ("EnsembleTable", () => ConfigLoader.Instance.LoadTableAsync<EnsembleRow, string>("EnsembleTable")),
                 ("CharacterSkillTable", () => SkillDataLibrary.EnsureLoadedAsync()),
-                ("CharacterSkillLevelTable", () => DataTableManager.Instance.LoadTableAsync<CharacterSkillLevelRow, int>("CharacterSkillLevelTable")),
+                ("CharacterSkillLevelTable", () => ConfigLoader.Instance.LoadTableAsync<CharacterSkillLevelRow, int>("CharacterSkillLevelTable")),
                 ("EffectsTable+EffectParameterTable", () => EffectDataLibrary.EnsureLoadedAsync()),
-                ("EnemyTable", () => DataTableManager.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable")),
+                ("EnemyTable", () => ConfigLoader.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable")),
                 // 角色Growth整表、战斗表（StageTable/章波次表）不预热：选关面板与进战斗时按需 LoadRowsAsync
             };
             for (int i = 0; i < warmups.Length; i++)

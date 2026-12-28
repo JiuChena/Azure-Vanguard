@@ -22,7 +22,7 @@ public static class VerifyBulletAim
     /// <summary>run_script 入口：逐段验证并在失败时抛出（console 回读按 Tag grep）。</summary>
     public static string Run()
     {
-        // 注册表跨 run_script 存活（同 DataTableManager._tables 坑），开头清空防上一脚本残留
+        // 注册表跨 run_script 存活（同 ConfigLoader._tables 坑），开头清空防上一脚本残留
         FieldUnitRegistry.Clear();
         VerifyFieldUnitRegistry();
         VerifyAimMath();

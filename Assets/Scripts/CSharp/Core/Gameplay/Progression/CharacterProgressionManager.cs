@@ -70,7 +70,7 @@ namespace Framework.Gameplay.Progression
     /// <summary>
     /// 角色养成服务层：技能书喂养升级/突破/节点解锁/属性计算的业务规则入口。
     /// 只编排规则与校验：数据读写走 <see cref="CharacterWarehouseManager"/>（哑台账），
-    /// 消耗扣除走 <see cref="InventoryManager"/>；配置表经 DataTableManager 惰性加载（项目首个消费者）。
+    /// 消耗扣除走 <see cref="InventoryManager"/>；配置表经 ConfigLoader 惰性加载（项目首个消费者）。
     /// 任意 Async 操作前会自动确保表就绪；同步查询（GetLevelCap）需先 await EnsureReadyAsync。
     /// </summary>
     public class CharacterProgressionManager
@@ -88,7 +88,7 @@ namespace Framework.Gameplay.Progression
             EventCenter.Instance.SetEventTrigger(EventNames.NoticeRequested, message);
         }
 
-        // 表名（DataTableManager 缓存键，与 ConfigTables 地址一致）
+        // 表名（ConfigLoader 缓存键，与 ConfigTables 地址一致）
         private const string TableNameCharacter = "CharacterTable";
         private const string TableNameCharacterLevel = "CharacterLevelTable";
         private const string TableNameBreakthrough = "BreakthroughTable";
@@ -118,7 +118,7 @@ namespace Framework.Gameplay.Progression
         /// 确保七张养成表已加载；LoadTableAsync 命中缓存时直接短路，重复调用无代价。
         /// 同步查询（GetLevelCap / GetUpgradeCost）或养成 UI 首次展示前 await 一次。
         /// </summary>
-        /// <returns>七张表全部就绪返回 true；任一加载失败返回 false（失败详情由 DataTableManager 报错定位）。</returns>
+        /// <returns>七张表全部就绪返回 true；任一加载失败返回 false（失败详情由 ConfigLoader 报错定位）。</returns>
         public async Task<bool> EnsureReadyAsync()
         {
             return await EnsureTablesAsync();
@@ -1026,13 +1026,13 @@ namespace Framework.Gameplay.Progression
         /// <summary>确保七张养成表已加载并缓存到字段；某张失败为 null 时下次调用自动重试。</summary>
         private async Task<bool> EnsureTablesAsync()
         {
-            characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>(TableNameCharacter);
-            levelTable = await DataTableManager.Instance.LoadTableAsync<CharacterLevelRow, int>(TableNameCharacterLevel);
-            breakthroughTable = await DataTableManager.Instance.LoadTableAsync<BreakthroughRow, string>(TableNameBreakthrough);
-            weaponTable = await DataTableManager.Instance.LoadTableAsync<WeaponRow, string>(TableNameWeapon);
-            weaponLevelTable = await DataTableManager.Instance.LoadTableAsync<WeaponLevelRow, int>(TableNameWeaponLevel);
-            itemTable = await DataTableManager.Instance.LoadTableAsync<ItemRow, string>(TableNameItem);
-            skillLevelTable = await DataTableManager.Instance.LoadTableAsync<CharacterSkillLevelRow, int>(TableNameCharacterSkillLevel);
+            characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>(TableNameCharacter);
+            levelTable = await ConfigLoader.Instance.LoadTableAsync<CharacterLevelRow, int>(TableNameCharacterLevel);
+            breakthroughTable = await ConfigLoader.Instance.LoadTableAsync<BreakthroughRow, string>(TableNameBreakthrough);
+            weaponTable = await ConfigLoader.Instance.LoadTableAsync<WeaponRow, string>(TableNameWeapon);
+            weaponLevelTable = await ConfigLoader.Instance.LoadTableAsync<WeaponLevelRow, int>(TableNameWeaponLevel);
+            itemTable = await ConfigLoader.Instance.LoadTableAsync<ItemRow, string>(TableNameItem);
+            skillLevelTable = await ConfigLoader.Instance.LoadTableAsync<CharacterSkillLevelRow, int>(TableNameCharacterSkillLevel);
 
             return characterTable != null && levelTable != null
                 && breakthroughTable != null

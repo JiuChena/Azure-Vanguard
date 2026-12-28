@@ -102,7 +102,7 @@ namespace Framework.Gameplay.Battle
         private static BattleDataPack BuildPack(string[] unitIds, IReadOnlyList<WaveGroup> waveGroups)
         {
             var pack = new BattleDataPack();
-            var characters = DataTableManager.Instance
+            var characters = ConfigLoader.Instance
                 .LoadTableAsync<CharacterRow, string>("CharacterTable").GetAwaiter().GetResult();
 
             for (int i = 0; i < unitIds.Length; i++)

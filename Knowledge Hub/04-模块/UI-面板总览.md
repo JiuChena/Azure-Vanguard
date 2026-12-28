@@ -80,7 +80,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 - 右侧名单从 `TeamEditRosterItem` 独立预制体对应的池取条目，固定八个编队槽继续使用面板内的槽位。
 - 编队编辑内容容器以 `2670 × 1200` 为参考分辨率，整体按 `min(当前宽 / 2670, 当前高 / 1200)` 等比缩放。容器的本地倍率扣除共享 Canvas 已施加的倍率，根遮罩与其他面板保持不变。
 - 技能与装备仍由原有两个单选页签切换。装备页的前三格对应当前角色穿戴的三个饰品，图标在预制体原框内等比显示。第四格仅保留节点，不显示、不绑定；角色专属武器不占饰品格。
-- 动态素材沿用既有 Addressables 分组与标签。头像用 `Sprite-Character-Avatar-Small` / `CHAvatar_Small`，技能图标用 `Sprite-Character-Skill-Icon` / `CHSkillIcon`，饰品图标用 `Sprite-ItemIcon-Trinket` / `Trinket`，定位图集用 `Tag`。单图和图集均归 `TeamEditPanel.ResourceScope`。若完成时原组已关闭，加载请求自行归还句柄。配置表的字节资源读完即释放，表数据由 `DataTableManager` 缓存。
+- 动态素材沿用既有 Addressables 分组与标签。头像用 `Sprite-Character-Avatar-Small` / `CHAvatar_Small`，技能图标用 `Sprite-Character-Skill-Icon` / `CHSkillIcon`，饰品图标用 `Sprite-ItemIcon-Trinket` / `Trinket`，定位图集用 `Tag`。单图和图集均归 `TeamEditPanel.ResourceScope`。若完成时原组已关闭，加载请求自行归还句柄。配置表的字节资源读完即释放，表数据由 `ConfigLoader` 缓存。
 - 战备角色模型由独立 Addressables 组 `Prefab-Unit-Character-Formation` 提供，按角色 ID 和 `Formation` 标签定位。战备 Variant 沿用角色模型和轨道绑定，移除培养页转向组件，改挂 `FormationModelDisplay`；显示时播放 Director 上配置的正面 `Stat` Timeline，可切换 Timeline，不修改朝向。
 - 战备模型由 Canvas 外独立场地上的单台透视相机渲染到透明 RT，前后四槽与编队切换共用相机和纹理。场地按面板方向偏移出主镜头，不继承 Canvas 缩放；原 `LayerInBGUI` 挂点只决定各槽的位置和固定朝向，模型保留预制体缩放，画面中的大小由预览相机取景控制。RT 通过底图上方、槽位信息下方的 `ModelPreview` 绘制，参与原有 Canvas 排序；隐藏面板时停用场地，关闭时销毁场地并释放 RT，不改变 LoadingPanel 或共享 Canvas 的管理方式。
 - 战备 RT 依赖 Alpha 做 UI 合成。General Toony 的不混合描边通道保留材质描边 RGB，但输出不透明覆盖，避免旧材质的描边颜色 Alpha 为零时轮廓消失。
@@ -93,7 +93,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 主城 `studentsButton` 通过 `OpenPanel<CharacterListPanel>(UIPath.CHARACTERLISTPANEL, UILayer.Mid, 2, rebackPanel: this)` 打开角色列表。列表项点击进入 [[04-模块/面板-CultivatePanel]]。
 
 - **MVC**：`Control/CharacterListPanel.cs`（PanelBase）+ `View/CharacterList/CHListView.cs`（挂 CHList 页根：scrollContent + sortType）+ `View/CharacterList/CHListItem.cs`（列表项卡片纯引用：rarityBg/iconImg/nameText/levelText）；列表项预制体 `CHListItem.prefab`（215×245，按 Content 格子尺寸生成，字体取面板 Title）
-- **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（DataTableManager 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色列表用 `IconLibrary.GetCharacterAvatarAsync(VariantCollection, unitId, ResourceScope)`，战备底栏和编队编辑的小头像使用 `VariantSmall`。
+- **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（ConfigLoader 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色列表用 `IconLibrary.GetCharacterAvatarAsync(VariantCollection, unitId, ResourceScope)`，战备底栏和编队编辑的小头像使用 `VariantSmall`。
 - **行为**。排序下拉框支持 Default、Rarity、Level。角色获取及成长广播驱动列表刷新，销毁时退订。返回按钮绑定 `Reback`。
 - **池化刷新**：见"共性运作流程"第 3 条（本面板是先例出处）
 - **点击入口**。`OpenCultivate(unitId)` 复用已打开的养成面板，或在 `UILayer.Top, 4` 打开新实例并绑定角色。

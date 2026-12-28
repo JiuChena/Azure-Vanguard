@@ -43,7 +43,7 @@ run_script 在**主线程**执行。脚本里对真异步（冷缓存的 Address
 
 识别特征：脚本自己的 console 输出停在半路、后续 run_script 零输出超时。
 
-**修复**：验证脚本开头 `DataTableManager.Instance.SetSource(new LocalFileTableSource())`（直读 .bytes、已完成态 Task，整条 await 链同步完成），GetResult 即安全——这就是 VerifyCharacterProgression 能全绿而新脚本死锁的差别。
+**修复**：验证脚本开头 `ConfigLoader.Instance.SetSource(new LocalFileTableSource())`（直读 .bytes、已完成态 Task，整条 await 链同步完成），GetResult 即安全——这就是 VerifyCharacterProgression 能全绿而新脚本死锁的差别。
 
 ## 编辑态 await 链路死路
 

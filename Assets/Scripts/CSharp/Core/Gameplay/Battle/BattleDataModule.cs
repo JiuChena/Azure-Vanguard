@@ -14,7 +14,7 @@ namespace Framework.Gameplay.Battle
     /// 四域：加载（EnsureLoadedAsync，幂等并发共享）、预热（PreloadAsync，进战斗一次性装配）、
     /// 查询（战斗中纯同步 O(1) 字典直查，零 async 零表 IO）、失效（Clear，缓存生命周期 = 一场战斗）。
     /// 缓存键：角色 = unitId，敌人 = id@等级（EnemyCacheKey，如 EN_Solider_AR_0001@1，1 级也带后缀）；两源装配到同一形状。
-    /// 常驻表经 DataTableManager.LoadTableAsync（进程级缓存，与养成域/技能域共享，无二次 IO）；
+    /// 常驻表经 ConfigLoader.LoadTableAsync（进程级缓存，与养成域/技能域共享，无二次 IO）；
     /// 章波次表经 LoadRowsAsync 按需读行列表（不进缓存），随战斗 Clear 释放。
     /// </summary>
     public static class BattleDataModule
@@ -22,7 +22,7 @@ namespace Framework.Gameplay.Battle
         // 移动/攻击朝向默认转速（2026-11-05：rotateSpeed 已移出 Character/Enemy 表，沿用现有攻击转向链路）
         private const float DefaultMoveRotateSpeed = 360f;
 
-        // 角色表缓存（装配角色战斗字段用；与养成域共享 DataTableManager 缓存）
+        // 角色表缓存（装配角色战斗字段用；与养成域共享 ConfigLoader 缓存）
         private static DataTable<CharacterRow, string> characterTable;
 
         // 敌人表缓存
@@ -31,7 +31,7 @@ namespace Framework.Gameplay.Battle
         // 敌人独立等级倍率表，与角色逐级基础属性表无关。
         private static DataTable<EnemyLevelRow, int> levelTable;
 
-        // 当前战斗波次表行列表（LoadRowsAsync 按需读取，不进 DataTableManager 缓存；Clear 释放）
+        // 当前战斗波次表行列表（LoadRowsAsync 按需读取，不进 ConfigLoader 缓存；Clear 释放）
         private static IReadOnlyList<WaveRow> waveRows;
 
         // 加载任务（并发调用共享同一次加载）
@@ -45,7 +45,7 @@ namespace Framework.Gameplay.Battle
 
         /// <summary>
         /// 加载域：确保战斗相关表全部就位（幂等，并发调用共享同一次加载）；
-        /// 任一表失败时保持未加载状态，下次调用重试。命中 DataTableManager 缓存时近似零开销。
+        /// 任一表失败时保持未加载状态，下次调用重试。命中 ConfigLoader 缓存时近似零开销。
         /// </summary>
         public static async Task<bool> EnsureLoadedAsync()
         {
@@ -68,11 +68,11 @@ namespace Framework.Gameplay.Battle
         private static async Task<bool> LoadAllAsync()
         {
             Task<DataTable<CharacterRow, string>> characterTask =
-                DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+                ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
             Task<DataTable<EnemyRow, string>> enemyTask =
-                DataTableManager.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable");
+                ConfigLoader.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable");
             Task<DataTable<EnemyLevelRow, int>> levelTask =
-                DataTableManager.Instance.LoadTableAsync<EnemyLevelRow, int>("EnemyLevelTable");
+                ConfigLoader.Instance.LoadTableAsync<EnemyLevelRow, int>("EnemyLevelTable");
 
             characterTable = await characterTask;
             enemyTable = await enemyTask;
@@ -118,8 +118,8 @@ namespace Framework.Gameplay.Battle
             }
             if (!await EnsureLoadedAsync()) return false;
 
-            // 波次表按需读取：只取行列表、不进 DataTableManager 缓存；一场战斗内共享 waveRows，Clear 时释放
-            waveRows = await DataTableManager.Instance.LoadRowsAsync<WaveRow>(waveTable);
+            // 波次表按需读取：只取行列表、不进 ConfigLoader 缓存；一场战斗内共享 waveRows，Clear 时释放
+            waveRows = await ConfigLoader.Instance.LoadRowsAsync<WaveRow>(waveTable);
             if (waveRows == null || waveRows.Count == 0)
             {
                 Debug.LogError($"[BattleData] 章波次表为空或加载失败：waveTable={waveTable}");
@@ -265,7 +265,7 @@ namespace Framework.Gameplay.Battle
 
         #endregion
 
-        /// <summary>失效域：清空全部战斗缓存（战斗结束调用；常驻表留在 DataTableManager，不清）。</summary>
+        /// <summary>失效域：清空全部战斗缓存（战斗结束调用；常驻表留在 ConfigLoader，不清）。</summary>
         public static void Clear()
         {
             statsCache.Clear();

@@ -35,8 +35,8 @@ public static class VerifySkillEnergy
     public static async Task<string> Run()
     {
         _passed = _failed = 0;
-        var sourceField = typeof(DataTableManager).GetField("_source", BindingFlags.Instance | BindingFlags.NonPublic);
-        object previousSource = sourceField.GetValue(DataTableManager.Instance);
+        var sourceField = typeof(ConfigLoader).GetField("_source", BindingFlags.Instance | BindingFlags.NonPublic);
+        object previousSource = sourceField.GetValue(ConfigLoader.Instance);
         perceptionConfig = ScriptableObject.CreateInstance<PerceptionAbilitySO>();
         try
         {
@@ -52,7 +52,7 @@ public static class VerifySkillEnergy
         {
             UnityEngine.Object.DestroyImmediate(perceptionConfig);
             BattleDataModule.Clear();
-            sourceField.SetValue(DataTableManager.Instance, previousSource);
+            sourceField.SetValue(ConfigLoader.Instance, previousSource);
         }
     }
 
@@ -116,7 +116,7 @@ public static class VerifySkillEnergy
     private static async Task VerifyTableAssemblyAsync()
     {
         Debug.Log($"{Tag} === C 表装配 ===");
-        DataTableManager.Instance.SetSource(new SyncLocalTableSource());
+        ConfigLoader.Instance.SetSource(new SyncLocalTableSource());
         ClearTableCacheForTest();
         bool ok = await BattleDataModule.PreloadAsync(new[] { "CH0221" }, "LV_0001", "Wave_LV_0001",
             id => Task.FromResult(new CharacterStats(900, 110, 42, 0.05f, 0.5f, 1f, 0f)));
@@ -379,10 +379,10 @@ public static class VerifySkillEnergy
 
     private static void ClearTableCacheForTest()
     {
-        var field = typeof(DataTableManager).GetField("_tables",
+        var field = typeof(ConfigLoader).GetField("_tables",
             BindingFlags.NonPublic | BindingFlags.Instance);
-        var tables = field?.GetValue(DataTableManager.Instance) as IDictionary;
-        if (tables == null) throw new InvalidOperationException("DataTableManager._tables 反射失败");
+        var tables = field?.GetValue(ConfigLoader.Instance) as IDictionary;
+        if (tables == null) throw new InvalidOperationException("ConfigLoader._tables 反射失败");
         tables.Clear();
 
         const BindingFlags staticFlags = BindingFlags.NonPublic | BindingFlags.Static;

@@ -158,7 +158,7 @@ public sealed class TeamEditPanel : PanelBase
     {
         try
         {
-            characterTable = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
             if (this == null || closing || characterTable == null) return;
             RefreshAll();
         }
@@ -382,7 +382,7 @@ public sealed class TeamEditPanel : PanelBase
         try
         {
             var skills = SkillDataLibrary.EnsureLoadedAsync();
-            var trinkets = DataTableManager.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
+            var trinkets = ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
             await Task.WhenAll(skills, trinkets);
             if (this == null || closing || ResourceScope == null || ResourceScope.IsDisposed || inspectedId != unitId) return;
             int[] levels = { entry.skillLevelNormal, entry.skillLevelTalent, entry.skillLevelE, entry.skillLevelQ };

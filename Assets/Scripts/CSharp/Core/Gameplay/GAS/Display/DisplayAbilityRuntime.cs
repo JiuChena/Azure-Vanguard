@@ -56,7 +56,7 @@ namespace Framework.Gameplay.Abilities.Display
 
         /// <summary>
         /// 异步回填显示名（fire-and-forget，不外传任务）：
-        /// 角色经 UnitConfigLibrary 取配置名；敌人经 DataTableManager 查 EnemyTable 名。
+        /// 角色经 UnitConfigLibrary 取配置名；敌人经 ConfigLoader 查 EnemyTable 名。
         /// 回填失败保留 UnitId 兜底（显示名缺失不阻断面板）。异常一律吞掉只告警。
         /// </summary>
         /// <param name="unit">单位模拟状态（仅读身份/阵营，不持有）。</param>
@@ -73,7 +73,7 @@ namespace Framework.Gameplay.Abilities.Display
                 else
                 {
                     DataTable<EnemyRow, string> table =
-                        await DataTableManager.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable");
+                        await ConfigLoader.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable");
                     if (table != null && table.TryGet(unit.UnitId, out EnemyRow row) && row != null)
                     {
                         name = row.Name;

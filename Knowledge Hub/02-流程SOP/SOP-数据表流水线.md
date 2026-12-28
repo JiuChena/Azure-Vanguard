@@ -24,7 +24,7 @@ Assets/Module/<模块>/Excel/*.xlsx   ← 唯一真源（git 管理，手改这�
   ├─→ Assets/Module/<模块>/ConfigTables/<表名>.bytes      运行时格式
   └─→ Assets/Module/<模块>/ConfigTables/<表名>.json       调试副本
         ↓ Addressables 组 ConfigTables（地址 ConfigTables/<表名>，标签 DataTable）
-运行时 DataTableManager.LoadTableAsync<TRow,TKey>(表名)
+运行时 ConfigLoader.LoadTableAsync<TRow,TKey>(表名)
 ```
 
 ## 常用操作
@@ -88,7 +88,7 @@ rows.json 按表头字段名/类型行写单元格；**主键幂等跳过**（�
 
 | 场景 | 用法 |
 |---|---|
-| 业务加载 | `await DataTableManager.Instance.LoadTableAsync<TRow,TKey>(表名)`（按名缓存，类型不符抛异常） |
+| 业务加载 | `await ConfigLoader.Instance.LoadTableAsync<TRow,TKey>(表名)`（按名缓存，类型不符抛异常） |
 | UnitConfig | 仅引用行为表现资产，不持有数值表；成长按需读取（[[04-模块/角色养成系统]]） |
 | 编辑态/CLI 验证 | LocalFileTableSource 同步读 .bytes（Addressables 编辑态死路，[[08-踩坑与排查/Addressables与资源]]） |
 | 换来源 | 实现 `ITableSource` 注入 `SetSource()`（热更/服务端推表预留） |

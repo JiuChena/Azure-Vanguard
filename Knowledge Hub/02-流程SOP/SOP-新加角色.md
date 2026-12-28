@@ -60,7 +60,7 @@ ID命名示例（运行时不根据数字推导，必须填写主表显式槽位
 
 - `AgentScripts/SetupUnitConfigsAddressables.cs`：NameMap 追加 `(assetName, 显示名)` 一行 → 跑脚本：
   - 创建/复用 `Assets/Configurations/Unit/Character/<unitId>.asset`，写 unitId/unitName；
-  - 仅保留表现资产引用，不接任何共享数据表或成长表；共享表由DataTableManager及业务索引加载；
+  - 仅保留表现资产引用，不接任何共享数据表或成长表；共享表由ConfigLoader及业务索引加载；
   - 入组 **Configuration-UnitConfig**，地址 = unitId（⚠️ 组名不是 "UnitConfigs"——2026-10-08 纠正）。
 - 显示名占位时：定名后改 NameMap 该行 + CharacterTable.name 列，重跑脚本即可（脚本幂等）。
 

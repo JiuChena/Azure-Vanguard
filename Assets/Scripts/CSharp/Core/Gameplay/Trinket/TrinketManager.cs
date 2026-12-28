@@ -51,11 +51,11 @@ namespace Framework.Gameplay.Trinket
         /// 确保两张装备表已加载；LoadTableAsync 命中缓存时直接短路，重复调用无代价。
         /// 同步查询或装备页首次展示前 await 一次。
         /// </summary>
-        /// <returns>两张表全部就绪返回 true；任一加载失败返回 false（失败详情由 DataTableManager 报错定位）。</returns>
+        /// <returns>两张表全部就绪返回 true；任一加载失败返回 false（失败详情由 ConfigLoader 报错定位）。</returns>
         public async Task<bool> EnsureTablesAsync()
         {
-            trinketTable = await DataTableManager.Instance.LoadTableAsync<TrinketRow, string>(TableNameTrinket);
-            ensembleTable = await DataTableManager.Instance.LoadTableAsync<EnsembleRow, string>(TableNameEnsemble);
+            trinketTable = await ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>(TableNameTrinket);
+            ensembleTable = await ConfigLoader.Instance.LoadTableAsync<EnsembleRow, string>(TableNameEnsemble);
             return trinketTable != null && ensembleTable != null;
         }
 

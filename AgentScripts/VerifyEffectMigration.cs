@@ -28,8 +28,8 @@ public static class VerifyEffectMigration
     public static string Run()
     {
         passed = failed = 0;
-        FieldInfo sourceField = typeof(DataTableManager).GetField("_source", BindingFlags.Instance | BindingFlags.NonPublic);
-        object originalSource = sourceField.GetValue(DataTableManager.Instance);
+        FieldInfo sourceField = typeof(ConfigLoader).GetField("_source", BindingFlags.Instance | BindingFlags.NonPublic);
+        object originalSource = sourceField.GetValue(ConfigLoader.Instance);
         var prepared = (HashSet<string>)typeof(EffectContentCatalog).GetField("prepared", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
         var originalPrepared = new List<string>(prepared);
         FieldInfo luaModulesField = typeof(EffectContentCatalog).GetField("luaModules", BindingFlags.Static | BindingFlags.NonPublic);
@@ -41,7 +41,7 @@ public static class VerifyEffectMigration
         {
             VerifyLifecycle();
             VerifyReentrancyAndCleanup();
-            DataTableManager.Instance.SetSource(new LocalSource());
+            ConfigLoader.Instance.SetSource(new LocalSource());
             EffectDataLibrary.EnsureLoadedAsync().GetAwaiter().GetResult();
             SkillDataLibrary.EnsureLoadedAsync().GetAwaiter().GetResult();
             luaModules.PrepareAsync(new[] { "Effects/CH0209/2090401", "Effects/CH0209/2090202", "Effects/CH0221/2210201",
@@ -66,7 +66,7 @@ public static class VerifyEffectMigration
         finally
         {
             // 每个BattleScope负责清理实例；归还临时表来源与模块准备集合。
-            sourceField.SetValue(DataTableManager.Instance, originalSource);
+            sourceField.SetValue(ConfigLoader.Instance, originalSource);
             EffectContentCatalog.ClearBattle();
             foreach (string key in originalPrepared) prepared.Add(key);
             luaModulesField.SetValue(null, originalLuaModules);

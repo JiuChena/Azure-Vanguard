@@ -28,7 +28,7 @@ namespace Framework.Gameplay.Progression
                 throw new ArgumentException("角色 ID 无效。", nameof(unitId));
             if (level < 1 || level > MaxLevel) throw new ArgumentOutOfRangeException(nameof(level));
             string tableName = unitId + "_BaseStatsTable";
-            IReadOnlyList<CharacterBaseStatsRow> rows = await DataTableManager.Instance.LoadRowsAsync<CharacterBaseStatsRow>(tableName);
+            IReadOnlyList<CharacterBaseStatsRow> rows = await ConfigLoader.Instance.LoadRowsAsync<CharacterBaseStatsRow>(tableName);
 
             // 整表仅作为本次读取的局部对象，选中行复制后不持有其他等级。
             CharacterBaseStatsRow selected = null;

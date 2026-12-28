@@ -570,13 +570,13 @@ public class UnitStatPanel : MonoBehaviour
         _ = RefreshArchetypeAndTagsAsync(unit.UnitId);
     }
 
-    // 异步：查角色表取行（DataTableManager 命中缓存短路）→ 定位文本 + 图标 + 标签池化
+    // 异步：查角色表取行（ConfigLoader 命中缓存短路）→ 定位文本 + 图标 + 标签池化
     private async Task RefreshArchetypeAndTagsAsync(string unitId)
     {
         DataTable<CharacterRow, string> table;
         try
         {
-            table = await DataTableManager.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
+            table = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
         }
         catch (Exception e)
         {
