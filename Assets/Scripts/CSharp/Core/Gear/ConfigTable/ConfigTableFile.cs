@@ -21,6 +21,6 @@ namespace Core.Gear
 
         // 全部数据行
         [Key("rows")]
-        public List<TRow> Rows = new List<TRow>();
+        public List<TRow> Rows;
     }
 }

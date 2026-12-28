@@ -43,7 +43,8 @@ namespace Core.Gear
         /// <typeparam name="TRow">行类型，需与导出工具的列一一对应。</typeparam>
         /// <typeparam name="TKey">主键类型。</typeparam>
         /// <param name="tableName">表名（不含扩展名，与 Excel 页签名一致）。</param>
-        /// <returns>配置表；数据为空或反序列化失败时返回 null。</returns>
+        /// <returns>已加载的配置表。</returns>
+        /// <exception cref="InvalidOperationException">读取、解码、建索引失败或请求类型不一致。</exception>
         public async Task<DataTable<TRow, TKey>> LoadTableAsync<TRow, TKey>(string tableName)
             where TRow : class, IConfigTableRow<TKey>
         {
@@ -66,7 +67,7 @@ namespace Core.Gear
             try
             {
                 DataTable<TRow, TKey> table = await loading;
-                if (table != null) _tables[tableName] = table;
+                _tables[tableName] = table;
                 return table;
             }
             finally
@@ -80,26 +81,15 @@ namespace Core.Gear
         private async Task<DataTable<TRow, TKey>> BuildTableAsync<TRow, TKey>(string tableName)
             where TRow : class, IConfigTableRow<TKey>
         {
-            _source ??= new AddressableTableSource();
-            byte[] bytes = await _source.LoadTableBytesAsync(tableName);
-            if (bytes == null || bytes.Length == 0)
+            ConfigTableFile<TRow> file = await ReadTableFileAsync<TRow>(tableName);
+            try
             {
-                Debug.LogError($"配置表 '{tableName}' 数据为空，请检查导出工具是否已生成该表。");
-                return null;
+                return new DataTable<TRow, TKey>(file.Rows, tableName, file.Version);
             }
-
-            ConfigTableFile<TRow> file = _runtime.Deserialize<ConfigTableFile<TRow>>(bytes);
-            if (file?.Rows == null)
+            catch (ArgumentException exception)
             {
-                Debug.LogError($"配置表 '{tableName}' 反序列化失败，请检查行类型 [Key] 列名是否与 Excel 表头一致。");
-                return null;
+                throw new InvalidOperationException($"配置表 '{tableName}' 无法建立主键索引。", exception);
             }
-            if (file.Version > CurrentFileVersion)
-            {
-                Debug.LogWarning($"配置表 '{tableName}' 文件版本 {file.Version} 高于运行时约定的 {CurrentFileVersion}，可能需要更新客户端。");
-            }
-
-            return new DataTable<TRow, TKey>(file.Rows, tableName, file.Version);
         }
 
         /// <summary>
@@ -109,7 +99,8 @@ namespace Core.Gear
         /// </summary>
         /// <typeparam name="TRow">行类型，需与导出工具的列一一对应。</typeparam>
         /// <param name="tableName">表名（不含扩展名，与 Excel 页签名一致）。</param>
-        /// <returns>表内原始顺序的行列表；加载/反序列化失败返回空列表（已 LogError）。</returns>
+        /// <returns>表内原始顺序的行列表，合法空表返回空列表。</returns>
+        /// <exception cref="InvalidOperationException">读取或解码失败。</exception>
         public async Task<IReadOnlyList<TRow>> LoadRowsAsync<TRow>(string tableName)
         {
             if (string.IsNullOrWhiteSpace(tableName))
@@ -117,25 +108,44 @@ namespace Core.Gear
                 throw new ArgumentException("表名不能为空。", nameof(tableName));
             }
 
+            ConfigTableFile<TRow> file = await ReadTableFileAsync<TRow>(tableName);
+            return file.Rows;
+        }
+
+        /// <summary>读取并解码两种加载入口共用的表文件。</summary>
+        private async Task<ConfigTableFile<TRow>> ReadTableFileAsync<TRow>(string tableName)
+        {
             _source ??= new AddressableTableSource();
-            byte[] bytes = await _source.LoadTableBytesAsync(tableName);
-            if (bytes == null || bytes.Length == 0)
+            byte[] bytes;
+            try
             {
-                Debug.LogError($"配置表 '{tableName}' 数据为空，请检查导出工具是否已生成该表。");
-                return Array.Empty<TRow>();
+                bytes = await _source.LoadTableBytesAsync(tableName);
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException($"配置表 '{tableName}' 读取失败。", exception);
             }
 
-            ConfigTableFile<TRow> file = _runtime.Deserialize<ConfigTableFile<TRow>>(bytes);
-            if (file?.Rows == null)
+            if (bytes == null || bytes.Length == 0)
+                throw new InvalidOperationException($"配置表 '{tableName}' 没有可解码的数据。");
+
+            ConfigTableFile<TRow> file;
+            try
             {
-                Debug.LogError($"配置表 '{tableName}' 反序列化失败，请检查行类型 [Key] 列名是否与 Excel 表头一致。");
-                return Array.Empty<TRow>();
+                file = _runtime.DeserializeOrThrow<ConfigTableFile<TRow>>(bytes);
             }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException($"配置表 '{tableName}' 反序列化失败。", exception);
+            }
+            if (file?.Rows == null)
+                throw new InvalidOperationException($"配置表 '{tableName}' 缺少行列表。");
+
             if (file.Version > CurrentFileVersion)
             {
                 Debug.LogWarning($"配置表 '{tableName}' 文件版本 {file.Version} 高于运行时约定的 {CurrentFileVersion}，可能需要更新客户端。");
             }
-            return file.Rows;
+            return file;
         }
     }
 }

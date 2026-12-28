@@ -38,7 +38,7 @@ namespace Core.Gear
         {
             try
             {
-                return MessagePackSerializer.Deserialize<T>(bytes, _options);
+                return DeserializeOrThrow<T>(bytes);
             }
             catch (Exception ex)
             {
@@ -49,5 +49,9 @@ namespace Core.Gear
                 return default;
             }
         }
+
+        /// <summary>反序列化字节数组，将异常交给调用方处理。</summary>
+        public T DeserializeOrThrow<T>(byte[] bytes) =>
+            MessagePackSerializer.Deserialize<T>(bytes, _options);
     }
 }

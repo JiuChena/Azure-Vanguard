@@ -41,7 +41,9 @@ updated: 2026-12-13
 | `AddressableTableSource` | 用临时资源组经 `AcquireAssetAsync<TextAsset>` 读取 `ConfigTables/<表名>`，复制字节后立即关闭该组。 |
 | `ConfigLoader` | 懒加载单例；`LoadTableAsync<TRow,TKey>(表名)` 按名缓存，类型不符抛异常；`LoadRowsAsync<TRow>(表名)` 只读行列表、不建索引不进缓存；`SetSource()` 注入来源 |
 
-同名、同类型的 `LoadTableAsync` 并发首读共享一次读取、反序列化和建索引。成功后以表实例替换在途任务，失败或返回空时移除任务，允许后续重试。相同表名使用不同的行类型或主键类型，在等待期间也会报错。`LoadRowsAsync` 则每次独立解码，不写入全局表缓存。
+同名、同类型的 `LoadTableAsync` 并发首读共享一次读取、反序列化和建索引。成功后以表实例替换在途任务，失败时移除任务以便重试。相同表名使用不同的行类型或主键类型，在等待期间也会报错。`LoadRowsAsync` 每次独立解码，不写入全局表缓存。
+
+两个入口遇到资源读取或解码失败时都抛出带表名的异常，保留源异常供定位。合法空表仍返回零行，由选关、出击等调用方处理相应业务条件。
 
 ## 用法
 - 常驻热表：`await ConfigLoader.Instance.LoadTableAsync<ItemRow, string>("ItemTable")`

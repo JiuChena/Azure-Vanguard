@@ -16,7 +16,7 @@ namespace Core.Gear
         /// 按表名复制二进制数据后关闭临时资源组。
         /// </summary>
         /// <param name="tableName">表名（不含扩展名）。</param>
-        /// <returns>表二进制内容；加载失败时返回 null 并由上层报错。</returns>
+        /// <returns>表二进制内容，加载异常向上传递。</returns>
         public async Task<byte[]> LoadTableBytesAsync(string tableName)
         {
             using var scope = new ResourceScope("ConfigTable");

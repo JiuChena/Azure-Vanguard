@@ -80,7 +80,7 @@ rows.json 按表头字段名/类型行写单元格；**主键幂等跳过**（�
 ## 导出工具细则（Tools/ExcelTableExporter）
 
 - ClosedXML 读 xlsx；直接引用 `Assets/Plugins/MessagePack/Runtime/MessagePack.dll`（两端零版本漂移）
-- 校验：主键唯一/必填/类型，**错误定位到单元格坐标**；有错不写文件（产物不会半新半旧）
+- 先检查整批表的主键、必填项、类型和输出路径，错误定位到单元格坐标。整批通过后才开始写入，发布出错时会尝试恢复已替换的旧产物。批处理脚本将导出器退出码传回调用方。
 - 序列化：MessagePack map 格式按列名匹配（工具端不需要知道 C# 行类）；信封 `{version, tableName, rows}`
 - **加列不破坏契约**：Excel 加列而行类没加字段 → 运行时反序列化忽略该 key
 

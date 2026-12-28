@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -41,6 +42,9 @@ namespace ExcelTableExporter
     {
         // 收集的校验错误，任何一条都会让导出以非零码退出
         private static readonly List<string> Errors = new List<string>();
+
+        private sealed record TableOutput(string BasePath, int RowCount, byte[] Bytes, string Json);
+        private sealed record PendingOutput(string Target, string Temp, string Backup);
 
         private static int Main(string[] args)
         {
@@ -225,7 +229,8 @@ namespace ExcelTableExporter
         {
             string root = DetectProjectRoot();
 
-            int tableCount = 0;
+            var tables = new List<TableOutput>();
+            var outputPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach ((string sourceRel, string outRel) in DefaultDirPairs)
             {
                 string sourceDir = Path.Combine(root, sourceRel);
@@ -235,28 +240,34 @@ namespace ExcelTableExporter
                     Console.WriteLine($"未找到 {sourceDir}，跳过该目录对。");
                     continue;
                 }
-                Directory.CreateDirectory(outDir);
-                tableCount += ExportDirectory(sourceDir, outDir);
+                CollectDirectory(sourceDir, outDir, tables, outputPaths);
             }
 
             Console.WriteLine();
             if (Errors.Count > 0)
             {
-                Console.WriteLine($"导出完成，但有 {Errors.Count} 条错误：");
+                Console.WriteLine($"[失败] 共 {Errors.Count} 条校验错误，本次未写入任何表：");
                 foreach (string error in Errors) Console.WriteLine("  " + error);
+                return;
             }
-            else
-            {
-                Console.WriteLine($"[完成] 共导出 {tableCount} 张表。");
-            }
+
+            // 同一工程的多个导出进程独立校验，串行发布产物。
+            string projectPath = OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root;
+            string mutexKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(projectPath)));
+            using var publicationLock = new Mutex(false, $"UnityExcelTableExport-{mutexKey}");
+            try { publicationLock.WaitOne(); }
+            catch (AbandonedMutexException) { }
+            try { WriteBatch(tables); }
+            finally { publicationLock.ReleaseMutex(); }
+            Console.WriteLine($"[完成] 共导出 {tables.Count} 张表。");
         }
 
         /// <summary>
-        /// 导出单个源目录下全部 .xlsx 的每个可见页签，返回导出的表数量。
+        /// 校验并生成一个源目录中的表数据，结果暂存于内存中。
         /// </summary>
-        private static int ExportDirectory(string sourceDir, string outDir)
+        private static void CollectDirectory(string sourceDir, string outDir,
+            List<TableOutput> tables, HashSet<string> outputPaths)
         {
-
             // 只扫顶层；~$ 开头是 Excel 打开时的锁文件，跳过
             string[] files = Directory.GetFiles(sourceDir, "*.xlsx", SearchOption.TopDirectoryOnly)
                 .Where(f => !Path.GetFileName(f).StartsWith("~$"))
@@ -265,10 +276,9 @@ namespace ExcelTableExporter
             if (files.Length == 0)
             {
                 Console.WriteLine($"{sourceDir} 下没有 .xlsx 文件。");
-                return 0;
+                return;
             }
 
-            int tableCount = 0;
             foreach (string file in files)
             {
                 using XLWorkbook workbook = new XLWorkbook(file);
@@ -286,19 +296,22 @@ namespace ExcelTableExporter
                         continue;
                     }
 
-                    ExportSheet(sheet, outDir);
-                    tableCount++;
+                    string basePath = Path.Combine(outDir, sheet.Name);
+                    if (!outputPaths.Add(basePath))
+                        AddError(sheet.Name, "A1", $"输出文件名冲突：{basePath}（工作簿 {Path.GetFileName(file)}）。");
+
+                    TableOutput table = BuildSheet(sheet, basePath);
+                    if (table != null) tables.Add(table);
                 }
             }
-
-            return tableCount;
         }
 
         /// <summary>
-        /// 导出单个工作表为 .bytes + .json。
+        /// 校验单个工作表，生成 .bytes 和 .json 的内容。
         /// </summary>
-        private static void ExportSheet(IXLWorksheet sheet, string outDir)
+        private static TableOutput BuildSheet(IXLWorksheet sheet, string basePath)
         {
+            int previousErrors = Errors.Count;
             // 1) 解析表头：第 1 行字段名（第一个空名即停止），第 2 行类型（第 3 行注释不读）
             List<ColumnSpec> columns = new List<ColumnSpec>();
             for (int col = 1; ; col++)
@@ -370,11 +383,7 @@ namespace ExcelTableExporter
                 if (rowValid) rows.Add(rowData);
             }
 
-            if (Errors.Count > 0)
-            {
-                Console.WriteLine($"[失败] {sheet.Name}：存在校验错误，未写出文件。");
-                return;
-            }
+            if (Errors.Count != previousErrors) return null;
 
             // 3) 组信封并序列化：行内仍是 Dictionary（列名 → 基元值），走 map 格式按 [Key] 列名与运行时匹配
             TableEnvelope envelope = new TableEnvelope
@@ -387,11 +396,84 @@ namespace ExcelTableExporter
 
             // 4) 调试副本：工具手里就有列名与类型，直接生成带字段名的 JSON（不依赖 ConvertToJson）
             string json = BuildJson(envelope);
-            string basePath = Path.Combine(outDir, sheet.Name);
-            File.WriteAllBytes(basePath + ".bytes", bytes);
-            File.WriteAllText(basePath + ".json", json);
+            return new TableOutput(basePath, rows.Count, bytes, json);
+        }
 
-            Console.WriteLine($"[OK] {sheet.Name}：{rows.Count} 行，bytes {bytes.Length} B，json {json.Length} B");
+        /// <summary>先生成全部临时文件，发布失败时恢复已替换的产物。</summary>
+        private static void WriteBatch(List<TableOutput> tables)
+        {
+            string batchId = Guid.NewGuid().ToString("N");
+            var files = new List<PendingOutput>(tables.Count * 2);
+            int published = 0;
+            bool keepBackups = false;
+            try
+            {
+                foreach (TableOutput table in tables)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(table.BasePath));
+                    StageOutput(table.BasePath + ".bytes", table.Bytes);
+                    StageOutput(table.BasePath + ".json", Encoding.UTF8.GetBytes(table.Json));
+                }
+
+                foreach (PendingOutput file in files)
+                {
+                    if (File.Exists(file.Target)) File.Replace(file.Temp, file.Target, file.Backup);
+                    else File.Move(file.Temp, file.Target);
+                    published++;
+                }
+            }
+            catch (Exception publicationError)
+            {
+                var rollbackErrors = new List<Exception>();
+                // 如果当前文件的替换已经产生备份，也将它纳入回滚。
+                int last = published < files.Count && File.Exists(files[published].Backup)
+                    ? published : published - 1;
+                for (int index = last; index >= 0; index--)
+                {
+                    PendingOutput file = files[index];
+                    try
+                    {
+                        if (File.Exists(file.Backup)) File.Move(file.Backup, file.Target, overwrite: true);
+                        else File.Delete(file.Target);
+                    }
+                    catch (Exception rollbackError)
+                    {
+                        rollbackErrors.Add(rollbackError);
+                    }
+                }
+                if (rollbackErrors.Count == 0) throw;
+
+                keepBackups = true;
+                rollbackErrors.Insert(0, publicationError);
+                throw new AggregateException($"回滚失败，保留批次 {batchId} 的备份文件。", rollbackErrors);
+            }
+            finally
+            {
+                foreach (PendingOutput file in files)
+                {
+                    DeleteTemporaryFile(file.Temp);
+                    if (!keepBackups) DeleteTemporaryFile(file.Backup);
+                }
+            }
+
+            foreach (TableOutput table in tables)
+                Console.WriteLine($"[OK] {Path.GetFileName(table.BasePath)}：{table.RowCount} 行，bytes {table.Bytes.Length} B，json {table.Json.Length} 字符");
+
+            void StageOutput(string target, byte[] bytes)
+            {
+                string stage = Path.Combine(Path.GetDirectoryName(target), $".{Path.GetFileName(target)}.{batchId}");
+                var file = new PendingOutput(target, stage + ".tmp", stage + ".bak");
+                files.Add(file);
+                File.WriteAllBytes(file.Temp, bytes);
+            }
+        }
+
+        /// <summary>清理阶段文件；失败时列出需要手动清理的路径。</summary>
+        private static void DeleteTemporaryFile(string path)
+        {
+            try { File.Delete(path); }
+            catch (IOException exception) { Console.Error.WriteLine($"清理失败：{path}（{exception.Message}）"); }
+            catch (UnauthorizedAccessException exception) { Console.Error.WriteLine($"清理失败：{path}（{exception.Message}）"); }
         }
 
         #endregion
