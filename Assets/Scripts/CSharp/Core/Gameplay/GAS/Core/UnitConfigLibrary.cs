@@ -25,7 +25,7 @@ namespace Framework.Gameplay.Abilities
         /// </summary>
         /// <param name="unitId">单位 ID（如 CH0221）。</param>
         /// <param name="scope">可选资源组，传入时随组释放，为空时使用常驻缓存。</param>
-        /// <returns>单位配置；id 非法或加载失败返回 null（失败详情由 AddressableManager 报错定位）。</returns>
+        /// <returns>单位配置；id 非法或加载失败返回 null（失败详情由 AssetGroupService 报错定位）。</returns>
         public static async Task<UnitConfig> GetAsync(string unitId, ResourceScope scope = null)
         {
             if (string.IsNullOrWhiteSpace(unitId))
@@ -72,7 +72,7 @@ namespace Framework.Gameplay.Abilities
         /// <summary>加载单个配置；CharacterUnitConfig 为现有唯一子类，按子类型加载（缓存键仍为基类口径）。</summary>
         private static async Task<UnitConfig> LoadAsync(string unitId)
         {
-            var handle = await AddressableManager.Instance.AcquireAssetAsync<CharacterUnitConfig>(unitId, ResourceScope.Persistent);
+            var handle = await AssetGroupService.AcquireAssetAsync<CharacterUnitConfig>(unitId, ResourceScope.Persistent);
             return handle.Result;
         }
     }

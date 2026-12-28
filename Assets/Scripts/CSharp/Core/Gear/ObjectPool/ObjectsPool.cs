@@ -121,7 +121,7 @@ namespace Core.Gear
             AsyncOperationHandle<GameObject> handle;
             try
             {
-                load = pool.PrefabLoad ??= AddressableManager.Instance.AcquireAssetAsync<GameObject>(addressableKey, scope);
+                load = pool.PrefabLoad ??= AssetGroupService.AcquireAssetAsync<GameObject>(addressableKey, scope);
                 handle = await load;
             }
             catch (System.OperationCanceledException) when (scope.IsDisposed) { return; }
@@ -277,7 +277,7 @@ namespace Core.Gear
             // 按完整键订阅，避免同地址的另一种资源类型误清当前池。
             string resourceKey = dependencyKey.Contains("::")
                 ? dependencyKey
-                : AddressableManager.BuildResourceKey<GameObject>(dependencyKey);
+                : AssetGroupService.BuildResourceKey<GameObject>(dependencyKey);
             pool.ReleaseEvent = EventNames.ResourceReleased(resourceKey);
             pool.ReleaseListener = () =>
             {

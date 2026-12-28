@@ -20,7 +20,7 @@ Unity 客户端开发知识库：**项目文档区（01~09）+ 学习区（10）
 |---|---|---|
 | 01-项目总览 | 快捷查询地图、系统路线图、工具与环境（UnityCLI/编译验证/分工） | [[01-项目总览/快捷查询地图]] |
 | 02-流程SOP | 功能开发与交付；角色、物品、UI、状态机、配置表专项流程 | [[02-流程SOP/SOP-功能开发与交付]] |
-| 03-框架 | CoreFramework 基建：UISystem、AddressableManager、ObjectsPool、EventCenter、BinaryDataManager、DataTable、BehaviorEditor、其他基建 | [[03-框架/框架总览]] |
+| 03-框架 | CoreFramework 基建：UISystem、AssetGroupService、ObjectsPool、EventCenter、BinaryDataManager、DataTable、BehaviorEditor、其他基建 | [[03-框架/框架总览]] |
 | 04-模块 | UI 面板（总览+CultivatePanel+HomePanel）、玩家数据中心、物品背包货币、角色养成、饰品、GAS-能力与状态机 + 战斗/任务/活动/SDK/服务端骨架 | [[04-模块/UI-面板总览]] |
 | 05-玩法设计 | 玩法规则、设计挂账 | [[05-玩法设计/玩法规则]] |
 | 06-模板 | UI-MVC三件套、配置表行类、GAS能力、BHSM状态、AgentScripts、存档POCO | [[06-模板/模板-UI-MVC三件套]] |

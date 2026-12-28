@@ -53,7 +53,7 @@ namespace Core.Gear
             if (IsDisposed) return null;
             try
             {
-                var handle = await AddressableManager.Instance.AcquireAssetAsync<T>(key, this);
+                var handle = await AssetGroupService.AcquireAssetAsync<T>(key, this);
                 return IsDisposed ? null : handle.Result;
             }
             catch (OperationCanceledException) when (IsDisposed)

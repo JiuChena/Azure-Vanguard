@@ -55,7 +55,7 @@ namespace Core.Gear
             // 复制脚本字节，临时使用时随读取完成归还原始文本资源。
             using ResourceScope temporaryScope = scope == null ? new ResourceScope("LuaSource") : null;
             ResourceScope owner = scope ?? temporaryScope;
-            var handle = await AddressableManager.Instance.AcquireAssetAsync<TextAsset>(address, owner);
+            var handle = await AssetGroupService.AcquireAssetAsync<TextAsset>(address, owner);
             if (owner.IsDisposed) throw new ObjectDisposedException(owner.Name);
             TextAsset asset = handle.Result;
             if (asset == null || asset.dataSize == 0) throw new InvalidOperationException($"Lua 脚本为空：{address}");

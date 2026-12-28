@@ -494,7 +494,7 @@ public class CultivatePanel : PanelBase
         GameObject prefab;
         try
         {
-            var handle = await AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, scope);
+            var handle = await AssetGroupService.AcquireAssetWithLabelsAsync<GameObject>(unitId, ModelLabels, scope);
             if (scope.IsDisposed) return;
             prefab = handle.Result;
         }

@@ -30,7 +30,7 @@ namespace Core.Gear
         private PanelManager()
         {
             // 预加载共享 Canvas 资源，并监听每帧输入以处理 ESC 回退。
-            canvasLoadTask = AddressableManager.Instance.AcquireAssetAsync<GameObject>(
+            canvasLoadTask = AssetGroupService.AcquireAssetAsync<GameObject>(
                 CorePathDependencies.Addressable_UISystem_Canvas, ResourceScope.Persistent);
             PublicMono.Instance.AddListener(HandleEscape);
         }
@@ -72,7 +72,7 @@ namespace Core.Gear
                 await EnsureCanvasLoaded();
                 if (Cancelled()) return null;
 
-                var panelHandle = await AddressableManager.Instance
+                var panelHandle = await AssetGroupService
                     .AcquireAssetAsync<GameObject>(panelName, panelScope);
                 if (Cancelled()) return null;
 

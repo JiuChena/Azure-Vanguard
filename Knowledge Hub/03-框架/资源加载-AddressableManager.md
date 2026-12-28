@@ -4,9 +4,9 @@ created: 2026-10-14
 updated: 2026-12-19
 ---
 
-# 资源加载（AddressableManager）
+# 资源加载（AssetGroupService）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/ResourceSystem/`——`AddressableManager.cs` / `ResourceScope.cs` / `IconLibrary.cs`。Addressables 1.22.3。
+代码位置：`Assets/Scripts/CSharp/Core/Gear/ResourceSystem/`——`AssetGroupService.cs` / `ResourceScope.cs` / `IconLibrary.cs`。Addressables 1.22.3。
 
 ## 原生句柄与资源组
 | 接口 | 用法 |

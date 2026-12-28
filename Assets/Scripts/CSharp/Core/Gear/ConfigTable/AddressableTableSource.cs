@@ -20,7 +20,7 @@ namespace Core.Gear
         public async Task<byte[]> LoadTableBytesAsync(string tableName)
         {
             using var scope = new ResourceScope("ConfigTable");
-            var handle = await AddressableManager.Instance.AcquireAssetAsync<TextAsset>(AddressPrefix + tableName, scope);
+            var handle = await AssetGroupService.AcquireAssetAsync<TextAsset>(AddressPrefix + tableName, scope);
             return handle.Result.bytes;
         }
     }

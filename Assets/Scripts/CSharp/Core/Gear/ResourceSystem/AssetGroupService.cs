@@ -10,17 +10,11 @@ using Object = UnityEngine.Object;
 
 namespace Core.Gear
 {
-    /// <summary>统一申请 Addressables 句柄，并转发 Unity 操作的归零释放通知。</summary>
-    public sealed class AddressableManager
+    /// <summary>统一将 Addressables 资源申请绑定到所属资源组。</summary>
+    public static class AssetGroupService
     {
-        // 全局资源申请入口。
-        public static AddressableManager Instance { get; } = new AddressableManager();
-
         // 事件名 → 涉及的原生操作及本轮是否有成功加载的操作释放，仅用于归零通知。
-        private readonly Dictionary<string, (List<AsyncOperationHandle> Operations, bool ReleasedAsset)> releaseEvents = new();
-
-        /// <summary>由项目持有唯一的资源加载入口。</summary>
-        private AddressableManager() { }
+        private static readonly Dictionary<string, (List<AsyncOperationHandle> Operations, bool ReleasedAsset)> releaseEvents = new();
 
         #region 资源申请
 
@@ -28,7 +22,7 @@ namespace Core.Gear
         /// <param name="key">非空的 Addressables 地址。</param>
         /// <param name="scope">负责归还的资源组，不能为空或已关闭。</param>
         /// <returns>加载成功的原生句柄，调用方通过 Result 使用资源，由组负责释放。</returns>
-        public Task<AsyncOperationHandle<T>> AcquireAssetAsync<T>(string key, ResourceScope scope) where T : Object
+        public static Task<AsyncOperationHandle<T>> AcquireAssetAsync<T>(string key, ResourceScope scope) where T : Object
         {
             if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Addressable key 不能为空。", nameof(key));
             return LoadAsync<T>(key, key, scope);
@@ -39,7 +33,7 @@ namespace Core.Gear
         /// <param name="requiredLabels">要求同时匹配的标签，空列表或空值时仅按地址加载。</param>
         /// <param name="scope">负责归还的资源组，不能为空或已关闭。</param>
         /// <returns>加载成功的原生句柄。命中零个或多个位置时抛出异常。</returns>
-        public async Task<AsyncOperationHandle<T>> AcquireAssetWithLabelsAsync<T>(string key,
+        public static async Task<AsyncOperationHandle<T>> AcquireAssetWithLabelsAsync<T>(string key,
             IList<string> requiredLabels, ResourceScope scope) where T : Object
         {
             if (requiredLabels == null || requiredLabels.Count == 0) return await AcquireAssetAsync<T>(key, scope);
@@ -80,7 +74,7 @@ namespace Core.Gear
         /// <param name="source">资源地址或已解析的唯一位置。</param>
         /// <param name="scope">本次申请原先所属的资源组。</param>
         /// <returns>加载完成并已登记到原组的句柄。</returns>
-        private async Task<AsyncOperationHandle<T>> LoadAsync<T>(string key, object source, ResourceScope scope) where T : Object
+        private static async Task<AsyncOperationHandle<T>> LoadAsync<T>(string key, object source, ResourceScope scope) where T : Object
         {
             if (scope == null) throw new ArgumentNullException(nameof(scope));
             scope.ThrowIfDisposed();
@@ -122,7 +116,7 @@ namespace Core.Gear
         /// <summary>为某个释放事件登记涉及的原生操作，相等的句柄只登记一次。</summary>
         /// <param name="handle">用于观察 Unity 归零的有效操作句柄。</param>
         /// <param name="eventName">精确资源键或资源地址对应的事件名。</param>
-        private void ObserveRelease(AsyncOperationHandle handle, string eventName)
+        private static void ObserveRelease(AsyncOperationHandle handle, string eventName)
         {
             if (!releaseEvents.TryGetValue(eventName, out var entry))
             {
@@ -140,7 +134,7 @@ namespace Core.Gear
         /// <summary>等 Unity 完成销毁，再在该事件名下最后一个操作退出时广播。</summary>
         /// <param name="handle">当前引用归零的操作句柄。</param>
         /// <param name="eventName">这次操作对应的释放事件名。</param>
-        private async void PublishReleaseAsync(AsyncOperationHandle handle, string eventName)
+        private static async void PublishReleaseAsync(AsyncOperationHandle handle, string eventName)
         {
             bool loaded = handle.Status == AsyncOperationStatus.Succeeded && handle.Result is Object asset && asset != null;
             // Destroyed 发生在 Unity 从内部缓存移除当前操作之前。

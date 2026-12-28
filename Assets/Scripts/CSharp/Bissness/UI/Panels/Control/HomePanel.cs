@@ -264,7 +264,7 @@ public class HomePanel : PanelBase
         pendingVideoScope = scope;
         try
         {
-            var handle = await AddressableManager.Instance.AcquireAssetAsync<VideoClip>(unitId, scope);
+            var handle = await AssetGroupService.AcquireAssetAsync<VideoClip>(unitId, scope);
             if (scope.IsDisposed || this == null || bg == null) return;
 
             bg.PlayVideo(handle.Result);

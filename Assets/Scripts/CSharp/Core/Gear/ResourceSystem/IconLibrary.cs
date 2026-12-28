@@ -99,7 +99,7 @@ namespace Core.Gear
         {
             try
             {
-                var handle = await AddressableManager.Instance.AcquireAssetAsync<Sprite>(
+                var handle = await AssetGroupService.AcquireAssetAsync<Sprite>(
                     $"{spriteName}[{spriteName}]", ResourceScope.Persistent);
                 return handle.Result;
             }

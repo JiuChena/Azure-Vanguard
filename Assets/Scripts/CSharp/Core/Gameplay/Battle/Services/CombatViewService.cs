@@ -160,7 +160,7 @@ namespace Framework.Gameplay.Battle
             {
                 if (!viewLoads.TryGetValue(unitId, out load))
                 {
-                    load = AddressableManager.Instance.AcquireAssetWithLabelsAsync<GameObject>(unitId, UnitViewLabels, scope);
+                    load = AssetGroupService.AcquireAssetWithLabelsAsync<GameObject>(unitId, UnitViewLabels, scope);
                     viewLoads.Add(unitId, load);
                 }
 
