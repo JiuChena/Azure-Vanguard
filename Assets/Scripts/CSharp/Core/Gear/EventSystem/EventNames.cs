@@ -10,8 +10,6 @@ namespace Core.Gear
 
         // 更新控制状态（基础输入/控制链）。
         public const string UpdateControlCH = nameof(UpdateControlCH);
-        // 场景异步加载进度（0~1）。
-        public const string LoadSceneProgress = nameof(LoadSceneProgress);
         // 多源加载总进度（0~1，LoadProgressHub 加权汇聚后广播）。
         public const string PreloadProgressChanged = nameof(PreloadProgressChanged);
         // 玩家向通知请求（载荷 = 英文文案；通知面板消费，Core 层拒绝提示走此通道不依赖 UI）。

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e63fd2a1cd8f4a93b18592894f1293ce, type: 3}
+  m_Name: PoolPrewarm
+  m_EditorClassIdentifier:
+  poolPrewarms:
+    - prefab: {fileID: 1178098392462147007, guid: 93c44895dbee3e543a967e367ba97820, type: 3}
+      count: 8
+    - prefab: {fileID: 2640143679485015942, guid: 2cb57930e434a1e499f60dae5ba05779, type: 3}
+      count: 8
+    - prefab: {fileID: 1770348356664434228, guid: 67df930082e079a45ba60bb5e5419349, type: 3}
+      count: 8
+    - prefab: {fileID: 66019769645149653, guid: b6f4648c7e9c40f45ba10ee56a78b3ae, type: 3}
+      count: 16
+    - prefab: {fileID: 666179147599175925, guid: 13dad3d4eb7cb494eb7f8b95d24da2d5, type: 3}
+      count: 12
+    - prefab: {fileID: 3335555311227108449, guid: c93d537007131814f98e495dac970eb0, type: 3}
+      count: 8

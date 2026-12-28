@@ -28,6 +28,7 @@ namespace Core.Gear
         {
             get
             {
+                // 首次取用时创建环境，运行中借用现有主线程宿主处理延迟释放。
                 environment ??= new LuaEnv();
                 if (Application.isPlaying && updateHost == null)
                 {
@@ -39,6 +40,8 @@ namespace Core.Gear
             }
         }
 
+        #region 脚本与作用域
+
         /// <summary>在共享环境创建独立表，调用方负责释放。</summary>
         /// <returns>新建的 Lua 表。</returns>
         internal LuaTable NewTable() => Environment.NewTable();
@@ -49,6 +52,7 @@ namespace Core.Gear
         /// <returns>可用于执行的脚本字节。</returns>
         public async Task<byte[]> LoadSourceAsync(string address, ResourceScope scope = null)
         {
+            // 在发起加载前校验地址与资源作用域。
             if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("Lua 脚本地址为空。", nameof(address));
             if (scope?.IsDisposed == true) throw new ObjectDisposedException(scope.Name);
 
@@ -63,7 +67,7 @@ namespace Core.Gear
         }
 
         /// <summary>执行脚本并返回作为 self 的实例表。</summary>
-        /// <param name="script">返回 Lua 表的脚本文本。</param>
+        /// <param name="script">非空的脚本文本，第一项返回值必须是 Lua 表。</param>
         /// <returns>调用方负责释放的独立实例表。</returns>
         public LuaTable LoadInstance(TextAsset script)
         {
@@ -72,11 +76,36 @@ namespace Core.Gear
         }
 
         /// <summary>以独立作用域执行脚本字节，调用方负责释放返回表。</summary>
-        /// <param name="source">脚本内容。</param>
+        /// <param name="source">非空的脚本字节。</param>
         /// <param name="name">供 Lua 堆栈显示的资源名称或地址。</param>
         /// <returns>脚本返回的实例表。</returns>
         internal LuaTable LoadInstance(byte[] source, string name)
         {
+            // 只保留首项返回的实例表，释放其余返回值中的 Lua 引用。
+            object[] results = ExecuteInScope(source, name);
+            LuaTable instance = results.Length > 0 ? results[0] as LuaTable : null;
+            foreach (object result in results)
+                if (result is LuaBase reference && !ReferenceEquals(reference, instance)) reference.Dispose();
+            return instance ?? throw new InvalidOperationException("脚本必须返回一个 Lua 表。");
+        }
+
+        /// <summary>执行脚本的顶层指令，释放脚本返回的 Lua 引用。</summary>
+        /// <param name="script">要执行的脚本文本，为空时抛出参数异常。</param>
+        public void ExecuteScript(TextAsset script)
+        {
+            if (script == null) throw new ArgumentNullException(nameof(script));
+
+            foreach (object result in ExecuteInScope(script.bytes, script.name))
+                if (result is LuaBase reference) reference.Dispose();
+        }
+
+        /// <summary>在独立的全局表中执行脚本并将结果交给调用方。</summary>
+        /// <param name="source">非空的脚本字节，由 Lua 环境执行。</param>
+        /// <param name="name">Lua 堆栈显示的资源名称或地址，为空时省略名称。</param>
+        /// <returns>脚本返回的值，无返回值时为空数组，Lua 引用由调用方释放。</returns>
+        private object[] ExecuteInScope(byte[] source, string name)
+        {
+            // 让脚本可读取共享全局值，并将它看到的 _G 指向本次执行的作用域。
             LuaEnv env = Environment;
             using LuaTable scope = env.NewTable();
             using LuaTable metaTable = env.NewTable();
@@ -84,12 +113,12 @@ namespace Core.Gear
             scope.Set("_G", scope);
             scope.SetMetaTable(metaTable);
 
-            object[] results = env.DoString(source, "@" + name, scope);
-            LuaTable instance = results.Length > 0 ? results[0] as LuaTable : null;
-            foreach (object result in results)
-                if (result is LuaBase reference && !ReferenceEquals(reference, instance)) reference.Dispose();
-            return instance ?? throw new InvalidOperationException("脚本必须返回一个 Lua 表。");
+            return env.DoString(source, "@" + name, scope) ?? Array.Empty<object>();
         }
+
+        #endregion
+
+        #region 环境维护与释放
 
         /// <summary>按实时时钟处理延迟释放，暂停战斗时也运行。</summary>
         private void Tick()
@@ -120,6 +149,7 @@ namespace Core.Gear
         /// <summary>清理静态模块和更新回调，再关闭共享环境。</summary>
         private void ReleaseEnvironment()
         {
+            // 解绑主线程更新并重置计时，释放环境前通知持有 Lua 引用的模块。
             if (updateHost != null) updateHost.RemoveListener(Tick);
             updateHost = null;
             nextTickAt = 0d;
@@ -130,5 +160,7 @@ namespace Core.Gear
             environment.Dispose();
             environment = null;
         }
+
+        #endregion
     }
 }

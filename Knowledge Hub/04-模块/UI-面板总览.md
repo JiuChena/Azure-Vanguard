@@ -12,7 +12,7 @@ updated: 2026-12-13
 
 | 面板 | Control（`Panels/Control/`） | UILayer | 打开方式 | 详文 |
 |---|---|---|---|---|
-| PreloadPanel（启动加载） | PreloadPanel.cs | Top + 3 | `Preloader.Start` | 本文 §启动流程 |
+| PreloadPanel（启动加载） | PreloadPanel.cs | Top + 3 | `PreloaderService` | 本文 §启动流程 |
 | HomePanel（主城） | HomePanel.cs | Bot + 1 | 启动或从战斗返回 | [[04-模块/面板-HomePanel]] |
 | CombatSelectPanel（出战选择） | CombatSelectPanel.cs | Mid + 1 | 主城出击、结算返回 | 本文 §CombatSelectPanel |
 | CharacterListPanel（角色列表） | CharacterListPanel.cs | Mid + 2 | 主城 studentsButton | 本文 §CharacterListPanel |
@@ -52,12 +52,15 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 
 ## Preload 启动流程
 
-`Preloader.Start` → `PanelManager.OpenPanel<PreloadPanel>`（Top 层）→ **开场动画（Animator 默认状态，驱动溶解材质）播完后** → `LoadSceneManager.LoadSceneAsync(Home)` → 场景激活后打开 HomePanel。
+启动脚本和步骤位于 `Core/Preload/`，职责与目录见 [[03-框架/启动框架-Preloader]]。
 
-- 加载开始时机由 `PreloadPanel.AddDisplayFinishedListener` 控制：面板在 `OnUpdate` 检测 Animator 默认状态（离开该状态或 normalizedTime ≥ 1 即完成），无 Animator 时兜底立即放行
-- `Preloader` 把场景进度与配置预热合并为 `PreloadProgressChanged`。`PreloadPanel` 接收总进度，满进度时请求关闭。
-- 注意 `PanelManager.OpenPanel` 的 callback 是 `DisplayPanel()` 后同帧触发的，**不能**当"动画播完"用
-- 新账号初始化在 `Preloader.Start` 内等待 `PlayerDataCenter.EnsureNewAccountDefaultsAsync()` 完成，随后才启动读档界面。见 [[04-模块/玩家数据中心]]。
+`Preload` 场景的 `PreloaderService` 初始化 Addressables 和消息注册，从 `Steps` 依次取出 `PreloadStepDefinitionSO` 资产，调用各自的 `RunAsync` 并等待当前步骤完成。SO 保存该步骤的配置，运行期间直接调用现有业务接口。
+
+- `RunAsync` 只接收进度回调。步骤可以上报 0 到 1 的局部进度，或由启动服务在步骤完成后计入总进度。步骤抛出的未处理异常会记录为启动失败，流程停在出错处。
+- `Steps` 当前依次为 `PlayerDataPreload`、`PoolPrewarm`、`ConfigPrewarm`、`LuaPrewarm`。启动配置资产位于 `Assets/Configurations/Preload`。拖动资产即可调整执行顺序。新增资产可用 Unity 的 `Create/Framework/Preload` 菜单。
+- `Steps Before Panel` 默认是 2。前两项准备账号数据并补足对象池，开板后继续执行表和 Lua 预热。见 [[04-模块/玩家数据中心]]。
+- 在 `LuaPrewarm.asset` 的 `Scripts` 列表拖入 `.lua.txt`。脚本从上到下执行，顶层指令执行完即视作该项完成。空列表直接通过，单项报错记录脚本名和序号后继续执行。
+- 预热完成且面板的开场动画结束后进入 `Home`。总进度合并预热和场景进度，到达满进度时面板请求关闭，场景激活回调打开 `HomePanel`。动画完成由 `PreloadPanel.AddDisplayFinishedListener` 通知。
 
 ## GearBar（自管理复用组件，2026-09-28 重构定稿）
 

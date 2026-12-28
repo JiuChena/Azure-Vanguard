@@ -33,7 +33,7 @@ events:Unregister(key, refresh)
 ## 项目惯例与坑
 
 - **注册/退订必须成对**。面板在 `EventInit` 注册，在 `OnDestroy` 反注册。按激活期监听的组件在 `OnEnable` 注册，在 `OnDisable` 反注册。
-- 面板刷新链：数据管理器变更即广播（如 `BagUpdated` / `CharacterDataUpdated` / `TrinketUpdated` / `LoadSceneProgress`）→ 面板订阅刷新，**不走轮询**
+- 面板刷新链：数据管理器变更即广播（如 `BagUpdated` / `CharacterDataUpdated` / `TrinketUpdated`）→ 面板订阅刷新，**不走轮询**
 - 全局广播使用 `EventCenter`。实例内通知可沿用模块已有事件，单次加载任务由 `LoadingPanel.Request` 直接接收。
 - 任务条件追踪（未开工）也设计为事件驱动：EventCenter 广播 → 条件计数器
 

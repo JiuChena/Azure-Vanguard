@@ -28,7 +28,7 @@ updated: 2026-12-13
 
 - 从独立预制体取用 `ObjectsPool.Instance.Get(poolName, itemPrefab, PanelName, content, worldPositionStays: false)`。保持局部空间一致，由预制体与布局决定尺度和位置。
 - 刷新前从尾向头遍历，或使用实际借出的条目集合。先用 `RemoveListener` 拆本次业务回调，清绑定 ID 和动态图片，再调用 `ObjectsPool.Instance.Put(poolName, item, worldPositionStays: false)`。关闭时先归还，再由 `PanelBase.OnDestroy` 释放作用域。
-- 需要开局预热时，由 Item 组件实现 `IPoolPrewarm.PrewarmPoolName`，与正式取用时的池名一致。`Preloader` 从现有清单读取模板和数量，补足空闲数。首次领取时绑定所属面板依赖。
+- 需要开局预热时，由 Item 组件实现 `IPoolPrewarm.PrewarmPoolName`，与正式取用时的池名一致。模板和数量配置在 `PoolPrewarm.asset`，由 `PreloaderService` 在开板前执行。首次领取时绑定所属面板依赖。
 - `Clear(poolName)` 清理空闲队列和该池的延迟回收项，再关闭模板资源组。在途加载完成后看到原组已关闭，会归还自己的句柄。借用方负责在所属资源释放前归还活跃实例。
 - 绑定依赖的池订阅 `完整资源键_ResReleased`。Unity 确认关联操作的引用归零并销毁后，匹配的池通过现有 `Clear` 兜底清理。手动清池和自动清池都会退订本池回调。
 - 异步回包检查实例、绑定 ID 或代数和所属面板的状态。重复绑定同一 ID 时需要能区分绑定批次或作用域。回包失效直接丢弃，旧任务不能再归还新绑定的条目。

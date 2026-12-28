@@ -5352,7 +5352,7 @@ GameObject:
   - component: {fileID: 1255198539}
   - component: {fileID: 1255198540}
   m_Layer: 0
-  m_Name: Preloader
+  m_Name: PreloaderService
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5370,24 +5370,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39fa5f81665911c4b88a582365b01c35, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  defaultBaseCurrencyItemId: Currency_CreditPoint
-  poolPrewarms:
-  - prefab: {fileID: 1178098392462147007, guid: 93c44895dbee3e543a967e367ba97820,
-      type: 3}
-    count: 8
-  - prefab: {fileID: 2640143679485015942, guid: 2cb57930e434a1e499f60dae5ba05779,
-      type: 3}
-    count: 8
-  - prefab: {fileID: 1770348356664434228, guid: 67df930082e079a45ba60bb5e5419349,
-      type: 3}
-    count: 8
-  - prefab: {fileID: 66019769645149653, guid: b6f4648c7e9c40f45ba10ee56a78b3ae, type: 3}
-    count: 16
-  - prefab: {fileID: 666179147599175925, guid: 13dad3d4eb7cb494eb7f8b95d24da2d5, type: 3}
-    count: 12
-  - prefab: {fileID: 3335555311227108449, guid: c93d537007131814f98e495dac970eb0,
-      type: 3}
-    count: 8
+  steps:
+  - {fileID: 11400000, guid: ef6a95f26812472ebbf74fdabf714c7a, type: 2}
+  - {fileID: 11400000, guid: e83dc42afa8949c68bc7d76581ac31e7, type: 2}
+  - {fileID: 11400000, guid: 2cef33e67e56459db51331bfe22d5739, type: 2}
+  - {fileID: 11400000, guid: 1eb6007055b54131a295e21788481757, type: 2}
+  stepsBeforePanel: 2
 --- !u!4 &1255198537
 Transform:
   m_ObjectHideFlags: 0

@@ -4,33 +4,38 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
+/// <summary>显示启动开场动画与加载进度，并在总进度达到完成时关闭。</summary>
 public class PreloadPanel : PanelBase
 {
-    // 溶解材质引用；溶解度直接写入该材质的 _DissolveAmount
-    [SerializeField] private Material dissolveMaterial;
+    // 用于标题遮板溶解的材质，面板会写入其溶解度属性。
+    [SerializeField, Tooltip("标题遮板使用的溶解材质，需包含 _DissolveAmount 属性。")]
+    private Material dissolveMaterial;
 
-    // 溶解度（0 完整显示，1 完全消失），变更时同步到材质
+    // 动画使用的溶解度，显示期间同步到材质。
     [Range(0f, 1f)]
-    [SerializeField] private float dissolveAmount;
+    [SerializeField, Tooltip("标题遮板的溶解度，0 为完整显示，1 为完全消失。")]
+    private float dissolveAmount;
 
-    // 加载进度文本（0~100%），由 EventNames.PreloadProgressChanged 事件驱动刷新（LoadProgressHub 汇聚总进度）
-    [SerializeField] private TMP_Text processText;
+    // 显示预热与场景加载合计进度的文本。
+    [SerializeField, Tooltip("显示启动总进度的文本，范围为 0% 到 100%。")]
+    private TMP_Text processText;
 
-    // 防止进度事件重复触发关闭流程
+    // 记录是否已请求关闭，防止完成事件重复触发关闭流程。
     private bool loadFinished;
 
-    // 开场动画是否已播完（播完前不开始场景加载）
+    // 记录本次显示的开场动画是否已播放完成。
     private bool displayAnimDone;
 
-    // 开场动画状态哈希（首次进入有效状态时捕获，即 Animator 默认状态）
+    // 首个有效动画状态的哈希，用于检测是否已经切出开场状态。
     private int displayStateHash;
-    // 是否已捕获开场动画状态
+
+    // 记录是否已捕获用于判断开场完成的动画状态。
     private bool displayStateCaptured;
 
-    // 开场动画完成回调（Preloader 注册，动画播完才开始场景加载）
+    // 待通知的开场动画完成回调，执行后清空。
     private UnityAction displayFinished;
 
-    // 材质属性 ID 缓存，避免每次 SetFloat 字符串查找
+    // 缓存溶解度材质属性的标识，供逐帧更新使用。
     private static readonly int DissolveAmountId = Shader.PropertyToID("_DissolveAmount");
 
     /// <summary>
@@ -46,23 +51,26 @@ public class PreloadPanel : PanelBase
         }
     }
 
+    #region 面板初始化与更新
+
+    /// <summary>订阅启动进度汇总器广播的总进度事件。</summary>
     protected override void EventInit()
     {
-        // 监听多源加载总进度（0~1），由 LoadProgressHub 加权汇聚后广播
         EventCenter.Instance.Register<float>(EventNames.PreloadProgressChanged, OnLoadProgressChanged);
     }
 
+    /// <summary>初始化遮板材质的溶解度。</summary>
     protected override void ComponentInit()
     {
-        // 初始化时把当前溶解度写入材质
         ApplyDissolve();
     }
 
+    /// <summary>同步动画驱动的溶解度，并在开场完成后通知监听者。</summary>
     protected override void OnUpdate()
     {
         ApplyDissolve();
 
-        // 开场动画播完后触发一次回调，之后不再检测
+        // 每次显示只通知一次开场完成，通知后释放回调引用。
         if (!displayAnimDone && IsDisplayAnimFinished())
         {
             displayAnimDone = true;
@@ -71,33 +79,37 @@ public class PreloadPanel : PanelBase
         }
     }
 
+    #endregion
+
+    #region 开场动画
+
     /// <summary>
-    /// 注册开场动画播完后的回调；若动画已播完（或面板无开场动画）则立即执行。
+    /// 注册开场完成回调，已标记开场完成时立即执行。
     /// </summary>
-    /// <param name="action">动画完成后要执行的动作。</param>
+    /// <param name="action">开场完成后要执行的动作，为空时忽略。</param>
     public void AddDisplayFinishedListener(UnityAction action)
     {
         if (displayAnimDone) action?.Invoke();
         else displayFinished += action;
     }
 
+    /// <summary>重置开场动画的完成判定，开场由 Animator 默认状态自动播放。</summary>
     public override void DisplayPanel()
     {
-        // 开场动画由 Animator 默认状态自动播放，这里只重置完成标记与状态捕获
         displayAnimDone = false;
         displayStateCaptured = false;
     }
 
     /// <summary>
-    /// 开场动画是否播完：离开默认状态（自动过渡走）或默认状态 normalizedTime ≥ 1。
-    /// 无 Animator / 无控制器视为无开场动画，直接放行。
+    /// 捕获首个有效动画状态并判断开场是否结束。
     /// </summary>
+    /// <returns>无 Animator 或控制器、已切出开场状态或开场已播一遍时为真，其余情况为假。</returns>
     private bool IsDisplayAnimFinished()
     {
         if (animator == null || animator.runtimeAnimatorController == null) return true;
 
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
-        // 刚实例化的前几帧可能还没进入有效状态（length 为 0），等拿到真实状态再捕获判定
+        // 等待 Animator 进入首个有效状态，避免把初始化空状态当作开场。
         if (info.length <= 0f) return false;
 
         if (!displayStateCaptured)
@@ -110,10 +122,15 @@ public class PreloadPanel : PanelBase
         return info.shortNameHash != displayStateHash || info.normalizedTime >= 1f;
     }
 
+    #endregion
+
+    #region 面板退出
+
+    /// <summary>保持启动面板由加载进度驱动关闭，忽略回退请求。</summary>
     public override void Reback() { }
 
     /// <summary>
-    /// 销毁时反注册进度监听；事件中心为静态单例，不反注册会持有已销毁面板的回调。
+    /// 销毁时取消进度订阅，解除事件中心对面板回调的引用。
     /// </summary>
     protected override void OnDestroy()
     {
@@ -122,16 +139,16 @@ public class PreloadPanel : PanelBase
     }
 
     /// <summary>
-    /// 总进度回调（场景 + 配置预热加权汇聚）：刷新进度文本，进度满时关闭面板进入主城。
+    /// 刷新总进度文本，进度达到 100% 时请求关闭启动面板。
     /// </summary>
-    /// <param name="progress">加载进度 0~1。</param>
+    /// <param name="progress">预热与场景加载加权后的进度，范围为 0 到 1。</param>
     private void OnLoadProgressChanged(float progress)
     {
-        // 刷新进度文本为整数百分比
+        // 将汇总进度转成整数百分比显示。
         if (processText != null)
             processText.text = $"Loading: {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100)}%";
 
-        // 进度满时走 PanelManager 关闭流程（播退出动画 + 延迟销毁 + 释放资源作用域）
+        // 由面板管理器执行退出流程，场景加载完成后由启动服务打开大厅面板。
         if (progress >= 1f && !loadFinished)
         {
             loadFinished = true;
@@ -139,8 +156,10 @@ public class PreloadPanel : PanelBase
         }
     }
 
+    #endregion
+
     /// <summary>
-    /// 将当前溶解度写入溶解材质；材质缺少 _DissolveAmount 属性时由 Unity 静默忽略。
+    /// 在已绑定材质时将当前溶解度同步到该材质。
     /// </summary>
     private void ApplyDissolve()
     {

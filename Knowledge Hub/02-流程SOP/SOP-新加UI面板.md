@@ -82,7 +82,7 @@ updated: 2026-12-13
 - **UIPath**：`Bissness/UI/UIPath/UIPath.cs` 加常量
 - **入口按钮**：上游面板 `EventInit` 绑 `OpenPanel<T>(UIPath.X, layer, index, callback)`，显式声明大层级和层内索引（0–999）。
 - **根组件**：面板预制体根节点带 `Canvas`（开启 `Override Sorting`）、`CanvasScaler` 和 `GraphicRaycaster`，无交互面板可禁用 Raycaster。
-- **Prewarm**（如需常驻）：Preloader 预热清单加行
+- **Prewarm**（如需常驻）：在 `Assets/Configurations/Preload/PoolPrewarm.asset` 中添加条目。
 - 图标/美术：**一律 🖐 用户操作**，🤖 出需求表（命名/规格/组），见 [[02-流程SOP/SOP-新加角色]] 步骤 5 模式
 
 ## 步骤 7：验收与交付（🤖）

@@ -392,20 +392,24 @@ namespace Framework.Gameplay.Battle
             unitConfigScope = null;
         }
 
-        /// <summary>Loads and verifies the requested active scene.</summary>
-        /// <param name="sceneName">Build scene name.</param>
-        /// <returns>Whether the requested scene became active.</returns>
-        private static Task<bool> LoadSceneAsync(string sceneName)
+        /// <summary>等待 Unity 加载并激活目标场景。</summary>
+        /// <param name="sceneName">构建设置中的场景名。</param>
+        /// <returns>目标场景已激活时返回 true。</returns>
+        private static async Task<bool> LoadSceneAsync(string sceneName)
         {
             if (!Application.CanStreamedLevelBeLoaded(sceneName))
             {
                 Debug.LogError($"[CombatService] Scene '{sceneName}' is not available.");
-                return Task.FromResult(false);
+                return false;
             }
-            var loaded = new TaskCompletionSource<bool>();
-            LoadSceneManager.Instance.LoadSceneAsync(sceneName,
-                () => loaded.TrySetResult(SceneManager.GetActiveScene().name == sceneName));
-            return loaded.Task;
+
+            AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName);
+            if (operation == null) return false;
+
+            while (!operation.isDone)
+                await Task.Yield();
+
+            return SceneManager.GetActiveScene().name == sceneName;
         }
 
         /// <summary>Runs transition work with a deadline and converts exceptions into a failed result.</summary>
