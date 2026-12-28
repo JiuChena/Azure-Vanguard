@@ -578,7 +578,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0310fe28f4a2f7543890c9cef6dc5846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  hideDelay: 2
+  hideDelay: 0
   view: {fileID: 7510264817653809972}
   selectUnitLayers:
     serializedVersion: 2

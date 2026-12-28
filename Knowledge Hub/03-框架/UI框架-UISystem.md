@@ -36,6 +36,8 @@ updated: 2026-12-13
 
 首次在主线程访问 `PanelManager.Instance` 时预加载共享 Canvas，并通过 `PublicMono` 注册 ESC 检查。单独计算层级排序值不会创建管理器或场景对象。
 
+项目统一从 `Preload` 启动，由启动场景提供 UI 相机和相机管理器，再进入大厅或战斗流程。
+
 | API | 说明 |
 |---|---|
 | `OpenPanel<T>(UIPath.XXX, UILayer.XXX, index, callback, rebackPanel)` | 加载并打开，设置 Canvas 排序；可选返回目标传已打开的面板实例 |
