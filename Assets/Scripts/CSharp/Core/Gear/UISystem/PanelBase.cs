@@ -18,7 +18,7 @@ namespace Core.Gear
         protected float hideDelay = 2f;
 
         /// <summary>
-        /// 面板关闭延迟（秒）。PanelManager 读取它编排 Timer 延迟销毁。
+        /// 面板关闭延迟（秒）。PanelManager 使用非缩放时间推进倒计时。
         /// </summary>
         public float CloseDelay => hideDelay;
 

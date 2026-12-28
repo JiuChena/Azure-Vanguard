@@ -126,23 +126,25 @@ namespace Core.Gear
         }
         
         /// <summary>
-        /// 按面板名关闭面板：先查字典找到实例，再转交实例关闭流程。
+        /// 先执行回调，再撤销同名打开请求并关闭已注册实例。
         /// </summary>
         /// <param name="panelName">需要关闭的面板注册名。</param>
-        /// <param name="callback">关闭完成后的回调。</param>
+        /// <param name="callback">关闭流程开始时执行的回调。</param>
         public void ClosePanel(string panelName, UnityAction callback = null)
         {
+            callback?.Invoke();
             if (opening.Remove(panelName, out ResourceScope pending)) pending.Dispose();
             panelsDic.TryGetValue(panelName, out PanelBase panel);
-            ClosePanel(panel, callback);
+            ClosePanel(panel);
         }
 
         /// <summary>
-        /// 关闭指定面板实例：播退出动画，退出动画放完后由 Timer 延迟统一执行销毁与资源释放。
+        /// 关闭指定面板实例：播放退出动画，按非缩放时间延迟销毁并释放资源。
         /// 面板不在字典中（正在关闭/已关闭/非管理器打开）则忽略，避免重复关闭。
         /// </summary>
         public void ClosePanel(PanelBase panel, UnityAction callback = null)
         {
+            callback?.Invoke();
             if (IsOpen(panel))
             {
                 // 从注册表移除后再播退出动画。
@@ -157,12 +159,10 @@ namespace Core.Gear
                     panel.DestroyPanel();
                 };
 
-                // 延迟销毁以留出退出动画时间；延迟为 0 时立即销毁。
-                if (panel.CloseDelay > 0f) Timer.Instance.AddTimerEvent(panel.CloseDelay, destroyAndRelease);
+                // 关闭倒计时与 UI 动画一样使用非缩放时间。
+                if (panel.CloseDelay > 0f) Timer.Instance.AddUnscaledTimerEvent(panel.CloseDelay, destroyAndRelease);
                 else destroyAndRelease();
             }
-
-            callback?.Invoke();
         }
 
         /// <summary>检查该面板实例是否仍在注册表中，正在关闭的实例不算已打开。</summary>

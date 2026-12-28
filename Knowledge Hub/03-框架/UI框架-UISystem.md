@@ -42,7 +42,7 @@ updated: 2026-12-13
 | `await OpenPanelAsync<T>(name, layer, index, callback, rebackPanel, cancellation)` | 只等本次打开，完成注册、显示和同步回调后返回实例。重名、已取消、指定返回目标已关闭或加载失败时返回空。 |
 | `GetPanel<T>(panelName)` | 探测已开面板 |
 | `PanelBase.DisplayPanel()` | 面板打开时由管理器调用，子类可播放入场动画 |
-| `ClosePanel` | 关闭（退出动画 + CloseDelay 延迟销毁） |
+| `ClosePanel` | 播放退出动画，按非缩放时间执行 CloseDelay 延迟销毁 |
 
 ## 返回与关闭
 
@@ -50,7 +50,7 @@ updated: 2026-12-13
 - 通过 `GearBar.RegisterReback(Reback)` 绑定按钮。`CombatSelectPanel` 覆写 `Reback()`，先从关卡列表退到出击菜单。`FormationPanel` 打开 `TeamEditPanel` 时保持可见，编辑结束回到原编队和页码。
 - ESC 按 Canvas 的实际排序选择最前方可接收 ESC 的面板，不依赖层级挂点或打开历史。`Reback` 不调整 Canvas 排序。被动 HUD 通过 `ReceivesEscape` 退出 ESC 路由；加载遮罩以空操作的 `Reback()` 消费 ESC。
 - 业务流程只关闭自己拥有的面板，逐个调用 `ClosePanel`。按实例关闭仅针对该实例，按名字关闭还会撤销同名在途请求。每次打开独占一个资源作用域，关后立即重开时，旧请求不会清除新请求。
-- `ClosePanel` 不负责导航。正式关闭先移出注册表并调用 `HidePanel`，退出延时结束后销毁，业务 `OnDestroy` 最后调用基类释放资源。打开任务不等待 `Start`、入场动画或异步业务初始化。
+- `ClosePanel` 不负责导航。关闭流程先执行回调，此时已打开的面板仍在注册表中，资源组仍可用。随后按名称撤销在途请求，并在关闭已打开的实例时移出注册表、调用 `HidePanel`。销毁前等待 `CloseDelay` 指定的非缩放时长，业务 `OnDestroy` 最后调用基类释放资源。打开任务不等待 `Start`、入场动画或异步业务初始化。
 
 ## 按钮与开关反馈
 
