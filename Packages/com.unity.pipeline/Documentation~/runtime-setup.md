@@ -1,80 +1,149 @@
-# Runtime connection & setup
+---
+uid: runtime-setup
+---
+# Introduction to the runtime Pipeline
 
-How to run the Pipeline server inside a built Player so a client can drive it the same way it drives the Editor. The runtime server only exists in **development builds**, so setup is mostly about building correctly.
+Understand how the runtime server runs inside a built Player, which builds include it, and how to configure it.
 
-The package's runtime assemblies (`Unity.Pipeline`, `Unity.Pipeline.IlInterpreter`) and its bundled Roslyn DLLs carry the define constraint `UNITY_EDITOR || DEVELOPMENT_BUILD || ENABLE_RUNTIME_PIPELINE`, so Unity does not compile or package them for a non-development Player build. A release build contains no Pipeline code regardless of how `enableInBuilds` is set.
+> [!IMPORTANT]
+> The runtime Pipeline is experimental and might change in future versions. It supports only Players for desktop platforms: Windows, macOS, and Linux.
 
-To ship the Pipeline in a build that is *not* a Development Build, add `ENABLE_RUNTIME_PIPELINE` to the scripting define symbols for that build (Project Settings → Player → Scripting Define Symbols, or `BuildPlayerOptions.extraScriptingDefines`). The build then contains the same Pipeline assemblies a development build would, and `enableInBuilds` still decides whether the server actually starts. Only do this deliberately: such a build carries a local HTTP server that executes commands.
+The runtime server is the Pipeline server that runs inside a Player. This page covers the builds that include the Pipeline and the define constraints that control them, runtime server configuration, and security.
 
-## Configuring the runtime server
+For instructions to enable the runtime server in a build, refer to [Run Pipeline in a development build](run-in-development-build.md).
 
-The runtime server is configured entirely through **Project Settings → Pipeline → Runtime**. No GameObject or component needs to be added to any scene — `RuntimePipelineBootstrap` creates the runtime driver automatically at boot (Player start, or entering Play Mode in the Editor) if settings exist and `enableInBuilds` is on.
+## Builds that include the Pipeline
 
-Your settings are never written as a file under `Assets/` — they live in `ProjectSettings/Packages/com.unity.pipeline/RuntimePipelineConfig.json`, a normal, tracked part of `ProjectSettings/` (the same place Unity itself keeps most other project-wide settings). Merely viewing the Project Settings page, or reading via `get_runtime_pipeline_settings`, shows built-in defaults but never creates this file — it's written the first time you actually change a setting (through the page, or a confirmed `set_runtime_pipeline_settings`).
+The **Project Settings** > **Pipeline** > **Runtime** section includes two toggles. The following table lists the builds that each toggle applies to.
 
-**Security warning:** whenever `enableInBuilds` is on *and* Development Build is checked, the settings page shows a persistent warning — that build really will carry the HTTP server and remote code execution. With Development Build unchecked the page instead notes that the setting has no effect, since the Pipeline assemblies are excluded from that build.
+| **Toggle** | **Builds it applies to** |
+| :--- | :--- |
+| **Enable in Development & Profiled Builds** | Builds that define `UNITY_INCLUDE_INSTRUMENTATION` or `ENABLE_PROFILER`. This includes development builds and, from Unity 6.6, builds with a Debug, Checked, or Instrumented managed-code variant. |
+| **Enable in Release Builds** | All other builds. |
+
+The two toggles are independent of each other. A project that has only **Enable in Release Builds** enabled produces release builds that include the Pipeline and development builds that don't.
+
+A build whose toggle is off contains no Pipeline code. It excludes the following:
+
+- The runtime assemblies `Unity.Pipeline` and `Unity.Pipeline.IlInterpreter`.
+- The bundled Roslyn DLLs.
+- `Unity.Pipeline.Attributes`, unless another assembly in the build references it, such as one that declares commands.
+
+An IL2CPP build never includes the bundled Roslyn DLLs (`UnityPipeline.Microsoft.CodeAnalysis*`), so it can't compile or load code at runtime. It refuses `script eval` and `script.methodreload reload`. To change code in an IL2CPP Player, push it from the Editor with `script.methodreload reload_player`.
+
+Each toggle controls a scripting define symbol for every installed build target. **Enable in Development & Profiled Builds** sets `ENABLE_RUNTIME_PIPELINE_DEV`, and **Enable in Release Builds** sets `ENABLE_RUNTIME_PIPELINE`. When either toggle changes, Unity recompiles the project. The toggles are the supported way to set these symbols. There's no need to add the symbols manually.
+
+> [!IMPORTANT]
+> A desktop release build that includes the Pipeline contains the runtime server. Any local process that can read the server's descriptor file can use the server to run code in the game. Turn on **Enable in Release Builds** only for builds that need the server, such as internal QA builds. When a build includes the server, the build logs a warning.
+
+### Define constraints
+
+A define constraint tells Unity to compile an assembly only when certain scripting define symbols are set. The runtime assemblies and the bundled Roslyn DLLs carry define constraints equivalent to:
+
+```text
+UNITY_EDITOR
+  || (ENABLE_RUNTIME_PIPELINE_DEV && (UNITY_INCLUDE_INSTRUMENTATION || ENABLE_PROFILER))
+  || (ENABLE_RUNTIME_PIPELINE     && !(UNITY_INCLUDE_INSTRUMENTATION || ENABLE_PROFILER))
+```
+
+A scripting define symbol can't differ between a development build and a release build of the same target. For this reason, each toggle has its own symbol, and the constraint pairs that symbol with a symbol that Unity sets for each build:
+
+- In Unity 6.6 and later, Unity sets `UNITY_INCLUDE_INSTRUMENTATION` for the Debug, Checked, and Instrumented managed-code variants, but not for Release.
+- In earlier versions, `UNITY_INCLUDE_INSTRUMENTATION` doesn't exist. Instead, `ENABLE_PROFILER` does the same job, because it follows the **Development Build** setting.
+
+Because the constraint uses both symbols, it works in every supported Unity version without a version check.
+
+If a build doesn't meet the constraint, Unity doesn't compile the Pipeline code into it, so nothing in the Player can start the runtime server.
+
+## Runtime server configuration
+
+The runtime settings are in **Project Settings** > **Pipeline** > **Runtime**. The **Window** > **Pipeline** > **Runtime Settings** menu item also opens them.
+
+When a build includes the Pipeline, `RuntimePipelineBootstrap` creates the runtime driver automatically when the Player starts or when the Editor enters Play mode. The runtime driver doesn't need a GameObject or component in the scene.
+
+Play mode follows the **Enable in Development & Profiled Builds** toggle, because Play mode behaves like a development build.
+
+### Settings location
+
+Unity stores the runtime settings in `ProjectSettings/Packages/com.unity.pipeline/RuntimePipelineConfig.json`. Like other project-wide settings, they live under `ProjectSettings/`, not `Assets/`.
+
+Unity creates the file the first time a setting changes, either on the Runtime settings page or through a confirmed `settings.runtime_pipeline set` command. The Runtime settings page and the `settings.runtime_pipeline get` command show the default values but don't create the file. Until the file exists, builds use the default values.
+
+Unity doesn't store the build toggles in this file. The toggles set scripting define symbols in the Player settings, and those symbols control whether a build compiles the Pipeline assemblies at all.
+
+When either toggle is on, the Runtime settings page shows a persistent warning. The warning names the build types that include the runtime server, which can run code that other processes send to it.
 
 ### Settings
+The following table describes the runtime settings and their default values.
+| **Field** | **Default** | **Description** |
+| :--- | :--- | :--- |
+| `autoStart` | `true` | Starts the runtime server automatically when the Player starts. |
+| `port` | `0` | Sets the port that the server listens on. If the value is `0`, the server uses the first free port from `7900` to `7949`. |
+| `enableAuditLogging` | `true` | Logs remote requests for auditing. |
+| `maxWorkItemsPerFrame` | `10` | Sets the maximum number of dispatcher work items that the server processes each frame. |
 
-| Field | Default | Meaning |
-|-------|---------|---------|
-| `enableInBuilds` | `false` | Master switch. The server only starts when this is `true`. **Off by default for safety.** |
-| `autoStart` | `true` | Start the server automatically when the Player boots (requires `enableInBuilds`). |
-| `port` | `0` | Listen port. `0` = auto-assign from `7900`–`7949`. |
-| `requestTimeoutMs` | `30000` | Per-request timeout. |
-| `enableAuditLogging` | `true` | Log remote requests for auditing. |
-| `maxWorkItemsPerFrame` | `10` | Dispatcher work items processed per frame. |
+If you set `port` to a value outside the range from `7900` to `7999`, the build logs a warning, because the port might conflict with Editor servers, which use ports from `7800` to `7899`.
 
-If `autoStart` is off, drive the server manually via `RuntimePipelineBootstrap.Instance` — the driver `RuntimeInitializeOnLoadMethod` already created at boot — and call `StartServer()`/`StopServer()` on it. `RuntimePipelineBootstrap.Bootstrap()` is idempotent (a second call returns the existing instance rather than creating a duplicate), so it's also safe to call directly if you're not sure whether bootstrap has run yet.
+If `autoStart` is `false`, a script must start the server. For more information, refer to [Start and stop the server manually](run-in-development-build.md#start-and-stop-the-server-manually).
 
 ### Generated build-only assets
 
-Each build generates two **transient** assets under `Assets/Settings/Pipeline/Resources/`, both deleted again once the build finishes:
+Each build generates two temporary assets under `Assets/Settings/Pipeline/Resources/` and deletes them when the build succeeds:
 
-- `RuntimePipelineConfig.asset` — your current settings, baked in so the Player can find them (the authored copy stays in `ProjectSettings/`, never here).
-- `RuntimePipelineBuildInfo.asset` — the code-reload allowlist: absolute paths to `Assets/` plus every loaded package's resolved location, captured at build time because a running Player can't resolve the project layout on its own. Read by `RuntimePipelineBootstrap` at boot; absent (e.g. Play Mode without ever having built) just means no code-reload roots are allowed, not an error.
+- `RuntimePipelineConfig.asset`: a copy of the current runtime settings that the Player reads at startup. The original settings file stays in `ProjectSettings/`.
+- `RuntimePipelineBuildInfo.asset`: the method-reload allowlist. It contains absolute paths to `Assets/` and to each loaded package's location. The build records these paths because a running Player can't find the project layout on its own. `RuntimePipelineBootstrap` reads this asset at startup.
 
-Neither should ever be committed — add this to your project's `.gitignore`:
+If `RuntimePipelineBuildInfo.asset` doesn't exist, for example in Play mode before the project's first build, the Player doesn't allow any method-reload roots. This isn't an error.
 
-```
+Neither asset belongs in source control. To exclude them, a project's `.gitignore` file can include the following lines:
+
+```text
 /Assets/Settings/Pipeline/Resources/RuntimePipelineConfig.asset*
 /Assets/Settings/Pipeline/Resources/RuntimePipelineBuildInfo.asset*
 ```
 
-A build interrupted mid-way (crash, force-quit) can leave either behind; if you see them in `git status` after such an interruption, it's safe to delete them. The next build you run will also delete them itself, at the very start of preprocessing, before anything else — so a leftover from an interrupted build can never get packaged into a later Player, even one built with `enableInBuilds` off.
+A build that fails, cancels, or stops unexpectedly, such as when the Editor quits unexpectedly or is force quit, can leave either asset behind. Leftover assets are safe to delete. The next build also deletes them when it starts, before it packages anything. As a result, a leftover asset never ends up in a later Player, even one built with both toggles off.
 
-## Development-build gating
+### Method reload and code stripping
 
-The runtime server, code evaluation, and code reload are all gated behind a compile-time guard:
+Method reload replaces the body of a method in a running Player without a new build. For more information, refer to [Reloading code](method-reload.md).
 
-```csharp
-#if UNITY_EDITOR || (UNITY_STANDALONE && DEBUG)
+IL2CPP is a scripting backend that converts C# code to C++ at build time. An IL2CPP Player can't load newly compiled code, so Pipeline runs reloaded methods through an interpreter instead. The interpreter can call only the code that the build contains.
+
+To reduce build size, Unity strips code that the build appears not to use. Pipeline doesn't change the project's stripping settings. For more information, refer to [Managed code stripping](https://docs.unity3d.com/Manual/managed-code-stripping.html).
+
+When reloaded code calls a member that the build stripped, the reload response includes a warning. The reload still applies, but the call throws an exception if the code reaches it:
+
+```text
+… not in the binding and will throw if reached
 ```
 
-`DEBUG` is defined for **standalone Development Builds** only. In a non-development (release) build the compilation/eval/code-reload code is compiled out entirely, so it cannot run — even if `enableInBuilds` is `true`. To use the runtime server in a Player you therefore need **both**:
+A `link.xml` file lists code that the build keeps even if the code looks unused. The **Generate link.xml** button in **Project Settings** > **Pipeline** > **Runtime** > **Method Reload** and the `script.methodreload generate_link_xml` command both write `ProjectSettings/Packages/com.unity.pipeline/MethodReload.link.xml`. This file keeps all members of the following types:
 
-1. A **Development Build** (defines `DEBUG`), built for a **standalone** target (Windows/macOS/Linux).
-2. `enableInBuilds = true` in Project Settings → Pipeline → Runtime.
+- Every engine and package type that the game's assemblies reference.
+- The game's own types.
+- The types that the interpreter uses.
+- The `[MethodReload]` targets.
 
-## Step-by-step: enable in a dev build
+The file never preserves whole engine modules or whole user assemblies, so the build can still strip types that the game doesn't use. To keep one of those types, add it to a `link.xml` file under `Assets/`.
 
-1. Open **Project Settings → Pipeline → Runtime**.
-2. Tick **`enableInBuilds`**. Leave `autoStart` on and `port` at `0` (auto).
-3. Open **File → Build Settings** and enable **Development Build** for a **Standalone** platform.
-4. Build and run the Player.
-5. On start, the bootstrap creates a `RuntimePipelineServer`, which binds the first free port in `7900`–`7949` and writes the runtime descriptor `.unity-pipeline-runtime-port` (with `port` and `evalToken`).
-6. Connect a client using that port and token.
+The build applies the file to development builds only, and only when **Enable in Development & Profiled Builds** is enabled. The file is a snapshot of the code at the time you generate it. After larger code changes, select **Regenerate link.xml** to update the file. To remove the file and go back to the project's regular stripping, select **Delete link.xml**.
 
 ## Security
 
-The runtime server applies the same protections as the editor server (see [Connectivity](connectivity.md)):
+The runtime server has the same protections as the Editor server. For more information, refer to [Connectivity](connectivity.md).
 
-- It binds the **IPv4 loopback** (`http://127.0.0.1:<port>/`, plus the `localhost` hostname), so it is reachable only from the same machine and never exposed on a routable interface. Clients should connect to `127.0.0.1` explicitly — see [Loopback-only binding](connectivity.md#loopback-only-binding) for why `localhost` can resolve to the IPv6 loopback (`::1`), which Unity's Mono `HttpListener` cannot serve.
-- Every request must present `Authorization: Bearer <evalToken>`; the token is generated at startup and published in the runtime descriptor.
+The server has the following protections:
 
-Because the server exposes code evaluation and code reload, only enable it in development/QA builds — never in a production build without additional safeguards.
+- The server binds only to the IPv4 loopback address (`http://127.0.0.1:<port>/`), so only clients on the same machine can reach it. Other machines on the network can't connect to it. Clients must connect to `127.0.0.1`. If a request sends `Host: localhost`, the server responds with `400`. For more information, refer to [Loopback-only binding](connectivity.md#loopback-only-binding).
+- Every request must include the header `Authorization: Bearer <evalToken>`. The server generates the token at startup and publishes it in the runtime descriptor file.
 
-## See also
+> [!IMPORTANT]
+> The server can evaluate code and reload methods in the running Player. A release build that includes the server lets any local process that can read the descriptor file run code in the game.
 
-- [Connectivity](connectivity.md) — ports, descriptor file, and auth in detail.
-- [Code reload](code-reload.md) — applying live code changes to a running Player.
+## Additional resources
+
+- [Connectivity](connectivity.md)
+- [Reloading code](method-reload.md)
+- [Runtime commands](commands/runtime.md)
+- [Run Pipeline in a development build](run-in-development-build.md)

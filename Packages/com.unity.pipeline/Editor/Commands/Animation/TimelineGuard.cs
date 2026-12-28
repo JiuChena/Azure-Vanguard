@@ -6,16 +6,7 @@ using Unity.Scripting.LifecycleManagement;
 namespace Unity.Pipeline.Editor.Commands.Animation
 {
     /// <summary>
-    /// Presence guard for the optional <c>com.unity.timeline</c> package (CLI-214, Group C).
-    ///
-    /// The Editor assembly deliberately does NOT reference <c>Unity.Timeline</c> (an asmdef reference
-    /// would break compilation in any project that doesn't have the package installed). Instead, the
-    /// Timeline commands reach the package via reflection, and this guard reports whether the package's
-    /// core type is loadable — the optional-package guard pattern for commands backed by a package that
-    /// may not be present.
-    ///
-    /// The guard caches its result for the lifetime of the domain; a package add/remove triggers a
-    /// domain reload, which resets the cache.
+    /// Reports whether the optional com.unity.timeline package is loaded; cached for the domain's lifetime.
     /// </summary>
 #if UNITY_6000_5_OR_NEWER
     [NoAutoStaticsCleanup]
@@ -49,10 +40,9 @@ namespace Unity.Pipeline.Editor.Commands.Animation
         public static Type ResolveTimelineAssetType() => Type.GetType(TimelineAssetTypeName, throwOnError: false);
 
         /// <summary>
-        /// The structured "package not installed" error (HTTP 200, no exception) that every Timeline
-        /// command returns when <see cref="IsInstalled"/> is false.
+        /// The error every Timeline command logs, exiting <c>ExitCode.Failed</c>, when
+        /// <see cref="IsInstalled"/> is false.
         /// </summary>
-        public static ErrorResult NotInstalledError() =>
-            ErrorResult.PackageStyle("package_not_found", $"{PackageId} is not installed");
+        public const string NotInstalledMessage = PackageId + " is not installed. Add it with the Package Manager to use the Timeline commands.";
     }
 }

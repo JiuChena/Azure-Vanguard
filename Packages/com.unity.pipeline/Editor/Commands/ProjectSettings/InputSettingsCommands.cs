@@ -6,50 +6,42 @@ using UnityEngine;
 namespace Unity.Pipeline.Editor.Commands.ProjectSettings
 {
     /// <summary>
-    /// Get/set the legacy Input Manager (CLI-202). The InputManager has no scripting API, so this
-    /// reads/writes <c>ProjectSettings/InputManager.asset</c> via serialized properties:
-    /// <c>get</c> lists the configured axis names; <c>set</c> tunes a named axis's
-    /// sensitivity/gravity/dead values.
-    ///
-    /// "Input (legacy / Input System where feasible)" per the ticket: the legacy InputManager is
-    /// always present, so it is the portable target. Projects on the new Input System package store
-    /// their config in a separate input-actions asset, which would be a follow-up.
+    /// The legacy InputManager has no scripting API, so its serialized properties are edited directly.
     /// </summary>
     static class InputSettingsCommands
     {
-        const string Group = "input";
+        const string Domain = "input";
+        const string Group = "settings." + Domain;
         const string AssetPath = "ProjectSettings/InputManager.asset";
 
-        [CliCommand("get_input_settings", "Read the legacy Input Manager axes (names and count).", MainThreadRequired = true, Tags = new[] { "settings/input" })]
-        public static ProjectSettingsResponse Get() => ProjectSettingsCommand.Get(Group, Read);
+        [CliGroupCommand(Group, "Read the legacy Input Manager axes (names and count).", MainThreadRequired = true, Tags = new[] { "settings/input" }, Effect = CommandEffect.ReadOnly)]
+        internal static ExitCode Get(CommandContext cmd) => ProjectSettingsCommand.Get(cmd, Domain, Read);
 
-        [CliCommand("set_input_settings", "Tune a legacy Input Manager axis (sensitivity/gravity/dead) by name. Requires confirm=true; use dry_run to preview. Not undoable via Ctrl+Z.", MainThreadRequired = true, Tags = new[] { "settings/input" })]
-        public static ProjectSettingsResponse Set(
+        [CliGroupCommand(Group, "Tune a legacy Input Manager axis (sensitivity/gravity/dead) by name. Requires confirm=true; use dry-run to preview. Not undoable via Ctrl+Z. Not saved to disk until the project is saved.", MainThreadRequired = true, Tags = new[] { "settings/input" }, Effect = CommandEffect.Destructive)]
+        internal static ExitCode Set(CommandContext cmd,
             [CliArg("settings", "Axis change. 'axis' selects the axis by name; omitted numeric fields are left unchanged.")] InputAxisInput settings = null,
             [CliArg("confirm", "Apply the change. Without it the call is refused.")] bool confirm = false,
-            [CliArg("dry_run", "Preview the change without applying it.")] bool dryRun = false)
+            [CliArg("dry-run", "Preview the change without applying it.")] bool dryRun = false)
         {
             if (settings == null)
-                return ProjectSettingsResponse.Fail(Group, "No 'settings' object provided.");
+                return ProjectSettingsCommand.Fail(cmd, ExitCode.InvalidUsage, "No 'settings' object provided.");
             if (string.IsNullOrEmpty(settings.Axis))
-                return ProjectSettingsResponse.Fail(Group, "'axis' is required.");
+                return ProjectSettingsCommand.Fail(cmd, ExitCode.InvalidUsage, "'axis' is required.");
 
             var so = ProjectSettingsAsset.Load(AssetPath);
             var axes = so.FindProperty("m_Axes");
             var index = FindAxisIndex(axes, settings.Axis);
             if (index < 0)
-                return ProjectSettingsResponse.Fail(Group, $"No axis named '{settings.Axis}'.");
+                return ProjectSettingsCommand.Fail(cmd, ExitCode.NotFound, $"No axis named '{settings.Axis}'.");
 
             var axis = axes.GetArrayElementAtIndex(index);
             var changes = new List<string>();
-            AddFloatChange(axis, "sensitivity", settings.Sensitivity, changes);
-            AddFloatChange(axis, "gravity", settings.Gravity, changes);
-            AddFloatChange(axis, "dead", settings.Dead, changes);
+            AddFloatChange(axis, settings.Axis, "sensitivity", settings.Sensitivity, changes);
+            AddFloatChange(axis, settings.Axis, "gravity", settings.Gravity, changes);
+            AddFloatChange(axis, settings.Axis, "dead", settings.Dead, changes);
 
             if (changes.Count == 0)
-                return NoChanges();
-
-            var planText = $"Set input axis '{settings.Axis}': " + string.Join("; ", changes);
+                return ProjectSettingsCommand.NoChanges(cmd, Domain, Read);
 
             void Apply()
             {
@@ -64,17 +56,9 @@ namespace Unity.Pipeline.Editor.Commands.ProjectSettings
                 SetFloat(ax, "gravity", settings.Gravity);
                 SetFloat(ax, "dead", settings.Dead);
                 obj.ApplyModifiedProperties();
-                AssetDatabase.SaveAssets();
             }
 
-            return ProjectSettingsCommand.Apply(Group, confirm, dryRun, settings, () => planText, Apply, Read);
-        }
-
-        static ProjectSettingsResponse NoChanges()
-        {
-            var response = ProjectSettingsCommand.Get(Group, Read);
-            response.Message = "No changes specified; nothing to apply.";
-            return response;
+            return ProjectSettingsCommand.Apply(cmd, Domain, confirm, dryRun, settings, "Set input settings", changes, Apply, Read);
         }
 
         static int FindAxisIndex(SerializedProperty axes, string name)
@@ -90,7 +74,7 @@ namespace Unity.Pipeline.Editor.Commands.ProjectSettings
             return -1;
         }
 
-        static void AddFloatChange(SerializedProperty axis, string prop, float? newValue, List<string> changes)
+        static void AddFloatChange(SerializedProperty axis, string axisName, string prop, float? newValue, List<string> changes)
         {
             if (!newValue.HasValue)
                 return;
@@ -98,7 +82,7 @@ namespace Unity.Pipeline.Editor.Commands.ProjectSettings
             if (p == null)
                 return;
             if (!Mathf.Approximately(p.floatValue, newValue.Value))
-                changes.Add($"{prop} {p.floatValue} -> {newValue.Value}");
+                changes.Add($"'{axisName}' {prop} {p.floatValue} -> {newValue.Value}");
         }
 
         static void SetFloat(SerializedProperty axis, string prop, float? value)
@@ -126,7 +110,7 @@ namespace Unity.Pipeline.Editor.Commands.ProjectSettings
 
             return new Dictionary<string, object>
             {
-                ["axisCount"] = names.Count,
+                ["axis-count"] = names.Count,
                 ["axes"] = names
             };
         }

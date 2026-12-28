@@ -1,9 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using Unity.Pipeline.Console;
 using Unity.Pipeline.Models;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityEngine;
+#if UNITY_6000_5_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace Unity.Pipeline.Editor.Console
 {
@@ -15,12 +20,14 @@ namespace Unity.Pipeline.Editor.Console
     /// themselves; sampling it here and handing over an immutable snapshot is what lets them report
     /// it at all.
     ///
-    /// The same pass does two more jobs that need the same main-thread tick:
+    /// The same pass does three more jobs that need the same main-thread tick:
     ///  - Backfills the buffer from the console's own store once per session, so sticky compile
     ///    errors logged before capture started are visible (see <see cref="EditorConsoleEntries"/>).
     ///  - Watches for the console gaining entries while the buffer's cursor stands still, which is
     ///    the only observable symptom of the log-callback subscription having been dropped, and
     ///    re-arms capture when it sees it.
+    ///  - After each compile, drops the compiler messages the console no longer shows, so the
+    ///    buffer stops reporting errors a later compile fixed.
     ///
     /// Sampling runs on <see cref="EditorApplication.update"/> rather than
     /// <see cref="ConsoleWindowUtility.consoleLogsChanged"/>, because that event is raised from
@@ -28,6 +35,9 @@ namespace Unity.Pipeline.Editor.Console
     /// case this targets. The event is subscribed only to shorten the wait when a window is open.
     /// </summary>
     [InitializeOnLoad]
+#if UNITY_6000_5_OR_NEWER
+    [NoAutoStaticsCleanup]
+#endif
     static class EditorConsoleGroundTruth
     {
         const string SeededKey = "pipeline.console.seeded";
@@ -41,6 +51,25 @@ namespace Unity.Pipeline.Editor.Console
         static bool s_GapPending;
         static long s_GapSeq;
         static bool s_Seeded;
+        static bool s_PrunePending;
+
+#if !UNITY_2023_1_OR_NEWER
+        // Unity 2022.3 通过内部 LogEntries 提供相同计数，缓存委托以免每次采样反射。
+        delegate void GetLegacyConsoleCounts(out int errors, out int warnings, out int logs);
+        static readonly GetLegacyConsoleCounts k_GetLegacyConsoleCounts = FindLegacyConsoleCounts();
+
+        static GetLegacyConsoleCounts FindLegacyConsoleCounts()
+        {
+            var entries = Type.GetType("UnityEditor.LogEntries,UnityEditor");
+            return entries == null ? null : (GetLegacyConsoleCounts)Delegate.CreateDelegate(
+                typeof(GetLegacyConsoleCounts), entries, "GetCountsByType",
+                ignoreCase: false, throwOnBindFailure: false);
+        }
+#endif
+
+        // How Unity logs compiler and IL post-processor diagnostics: "Assets/File.cs(12,5): error CS1002: ; expected",
+        // or "<post-processor>: (0,0): warning <message>".
+        static readonly Regex k_CompilerMessage = new Regex(@"^[^\n]*\(\d+,\d+\): (?:error|warning) ");
 
         static EditorConsoleGroundTruth()
         {
@@ -56,6 +85,13 @@ namespace Unity.Pipeline.Editor.Console
 
             AssemblyReloadEvents.afterAssemblyReload -= OnAfterAssemblyReload;
             AssemblyReloadEvents.afterAssemblyReload += OnAfterAssemblyReload;
+
+            CompilationPipeline.compilationFinished -= OnCompilationFinished;
+            CompilationPipeline.compilationFinished += OnCompilationFinished;
+
+            // A compile that succeeded reloads the domain, which may have dropped the flag its
+            // compilationFinished set.
+            s_PrunePending = true;
         }
 
         static void Sample()
@@ -69,12 +105,19 @@ namespace Unity.Pipeline.Editor.Console
             if (!s_Seeded)
                 TrySeed();
 
+            if (s_PrunePending && !EditorApplication.isCompiling)
+            {
+                s_PrunePending = false;
+                PruneCompilerMessages();
+            }
+
 #if UNITY_2023_1_OR_NEWER
             ConsoleWindowUtility.GetConsoleLogCounts(out var errors, out var warnings, out var logs);
 #else
             var errors = 0;
             var warnings = 0;
             var logs = 0;
+            k_GetLegacyConsoleCounts?.Invoke(out errors, out warnings, out logs);
 #endif
             var total = errors + warnings + logs;
             var seq = ConsoleLogCapture.Buffer.LastSeq;
@@ -129,6 +172,8 @@ namespace Unity.Pipeline.Editor.Console
         // Only shortens the wait for the next sample; never a correctness dependency, since it is
         // not raised while the Console window is closed.
         static void OnConsoleLogsChanged() => s_NextSampleTime = 0;
+
+        static void OnCompilationFinished(object context) => s_PrunePending = true;
 
         static void OnAfterAssemblyReload()
         {
@@ -198,6 +243,49 @@ namespace Unity.Pipeline.Editor.Console
             return true;
         }
 
+        /// <summary>
+        /// Remove the compiler messages the console no longer shows. Unity removes an assembly's
+        /// compile errors and warnings from the console when it compiles that assembly again, while the
+        /// buffer only appends. Occurrences are matched newest first, so a message the last compile
+        /// logged again keeps its newest copy.
+        /// </summary>
+        static void PruneCompilerMessages()
+        {
+            // All of the console, not the recent rows: compile errors are sticky and can sit above them.
+            // Every row too, since a skipped row would look like a message the console no longer shows.
+            var standing = new List<EditorConsoleEntries.Entry>();
+            if (!EditorConsoleEntries.TryReadRecent(int.MaxValue, standing, everyRow: true))
+                return;
+
+            var remaining = new Dictionary<string, int>();
+            foreach (var entry in standing)
+            {
+                if (!k_CompilerMessage.IsMatch(entry.Message))
+                    continue;
+                var key = Key(entry.Type.ToString(), entry.Message);
+                remaining.TryGetValue(key, out var count);
+                remaining[key] = count + 1;
+            }
+
+            var stale = new HashSet<long>();
+            var held = ConsoleLogCapture.Buffer.Query(-1, 0, ConsoleLogBuffer.SeverityWarn).Entries;
+            for (var i = held.Length - 1; i >= 0; i--)
+            {
+                var entry = held[i];
+                if (!k_CompilerMessage.IsMatch(entry.Message))
+                    continue;
+
+                var key = Key(entry.LogType, entry.Message);
+                if (remaining.TryGetValue(key, out var count) && count > 0)
+                    remaining[key] = count - 1;
+                else
+                    stale.Add(entry.Seq);
+            }
+
+            if (stale.Count > 0)
+                ConsoleLogCapture.Buffer.RemoveAll(e => stale.Contains(e.Seq));
+        }
+
         static string Key(string logType, string message) => logType + "|" + message;
 
         /// <summary>Sample immediately, ignoring the throttle. For tests.</summary>
@@ -206,6 +294,13 @@ namespace Unity.Pipeline.Editor.Console
             s_NextSampleTime = 0;
             s_NextReseedTime = 0;
             Sample();
+        }
+
+        /// <summary>Handle a finished compile and sample, ignoring the throttle. For tests.</summary>
+        internal static void CompilationFinishedForTests()
+        {
+            OnCompilationFinished(null);
+            SampleForTests();
         }
 
         /// <summary>Forget the baselines and the seeded flag, so the next sample starts over. For tests.</summary>

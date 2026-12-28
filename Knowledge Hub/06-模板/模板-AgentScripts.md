@@ -40,7 +40,7 @@ public static class SetupXxx
 
 跑法：
 ```bash
-"C:/Users/jiiuc/AppData/Local/Unity/bin/unity.exe" command run_script \
+"C:/Users/jiiuc/AppData/Local/Unity/bin/unity.exe" command script run \
   --project-path "D:/Unity3D/Unity Programs/Azure Vanguard" \
   --file AgentScripts/SetupXxx.cs --entry SetupXxx.Run --timeout 90
 ```

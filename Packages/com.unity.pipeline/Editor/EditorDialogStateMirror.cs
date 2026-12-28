@@ -1,13 +1,13 @@
 #if UNITY_6000_7_OR_NEWER
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using UnityEditor;
 
 namespace Unity.Pipeline.Editor
 {
     /// <summary>
     /// Mirrors UnityEditor.EditorDialogEvents into the live pipeline server's DialogStateTracker,
-    /// so GET /api/dialog, dialogsDuringExecution, and the dialog busy-gate all observe modal
+    /// so GET /api/dialog, /api/status and the dialog busy-gate all observe modal
     /// dialogs with no per-command instrumentation (see the trunk-side design doc). Ambient
     /// dialogs are a live-editor-wide concept, not per-test-server — targets the live server
     /// explicitly, the same way EditorProgressMirror does, so a test server's DialogStateTracker
@@ -17,6 +17,12 @@ namespace Unity.Pipeline.Editor
     internal static class EditorDialogStateMirror
     {
         static EditorDialogStateMirror()
+        {
+            Subscribe();
+        }
+
+        /// <summary>Subscribes to <see cref="EditorDialogEvents"/>, replacing any earlier subscription.</summary>
+        internal static void Subscribe()
         {
             EditorDialogEvents.dialogWillShow -= OnDialogWillShow;
             EditorDialogEvents.dialogWillShow += OnDialogWillShow;
@@ -36,7 +42,17 @@ namespace Unity.Pipeline.Editor
             server.SnapshotStatusForDialogGate();
 
             server.Dialogs.OnShown(info.Id, info.Source.ToString(), info.Title, info.Message,
-                info.ButtonLabels?.ToArray(), info.Level?.ToString(), info.OpenedAtUtc);
+                CopyLabels(info.ButtonLabels), info.Level?.ToString(), info.OpenedAtUtc);
+        }
+
+        static string[] CopyLabels(IReadOnlyList<string> labels)
+        {
+            if (labels == null)
+                return null;
+            var copy = new string[labels.Count];
+            for (var i = 0; i < copy.Length; i++)
+                copy[i] = labels[i];
+            return copy;
         }
 
         static void OnDialogDismissed(DialogEventInfo info)

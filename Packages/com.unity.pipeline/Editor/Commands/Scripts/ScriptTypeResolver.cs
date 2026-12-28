@@ -1,19 +1,11 @@
 using System;
-using System.Linq;
 using System.Reflection;
+using Unity.Pipeline.Commands;
 using UnityEditor;
 using UnityEngine;
 
 namespace Unity.Pipeline.Editor.Commands.Scripts
 {
-    /// <summary>
-    /// Resolves an agent-supplied type name (or a <see cref="MonoScript"/> reference) to a compiled
-    /// <see cref="Type"/>, searching the currently-loaded assemblies.
-    ///
-    /// This is the heart of the compile-aware behaviour for CLI-195: a script that was just created
-    /// has no compiled type until a domain reload runs, so resolution here will fail until the agent
-    /// recompiles. Callers translate that failure into a clear, recoverable error rather than a crash.
-    /// </summary>
     static class ScriptTypeResolver
     {
         /// <summary>
@@ -41,8 +33,8 @@ namespace Unity.Pipeline.Editor.Commands.Scripts
             {
                 error =
                     $"Type '{name}' was not found in any loaded assembly. " +
-                    "If you just created this script it is not compiled yet: run 'recompile', poll " +
-                    "'recompile_status' until it reports completed/up_to_date, then retry attach_script. " +
+                    $"If you just created this script it is not compiled yet: run '{CommandNames.ScriptRecompile}', poll " +
+                    $"'{CommandNames.ScriptRecompileStatus}' until it reports completed/up_to_date, then retry {CommandNames.ScriptAttach}. " +
                     "If it should already exist, check the class name (and namespace) and that the file compiled without errors.";
                 return false;
             }
@@ -83,8 +75,8 @@ namespace Unity.Pipeline.Editor.Commands.Scripts
             if (scriptClass == null)
             {
                 error =
-                    $"Script '{script.name}' has no compiled class. It is likely not compiled yet: run 'recompile', " +
-                    "poll 'recompile_status', then retry.";
+                    $"Script '{script.name}' has no compiled class. It is likely not compiled yet: run '{CommandNames.ScriptRecompile}', " +
+                    $"poll '{CommandNames.ScriptRecompileStatus}', then retry.";
                 return false;
             }
 
@@ -125,10 +117,10 @@ namespace Unity.Pipeline.Editor.Commands.Scripts
                 }
                 catch (ReflectionTypeLoadException ex)
                 {
-                    types = ex.Types.Where(t => t != null).ToArray();
+                    types = ex.Types;
                 }
 
-                var hit = types.FirstOrDefault(t => t != null && t.Name == name);
+                var hit = Array.Find(types, t => t != null && t.Name == name);
                 if (hit != null)
                     return hit;
             }
@@ -146,7 +138,7 @@ namespace Unity.Pipeline.Editor.Commands.Scripts
             if (assembly.IsDynamic)
                 return true;
 
-            var name = assembly.GetName().Name;
+            var name = PipelineUtils.GetAssemblyName(assembly);
             if (string.IsNullOrEmpty(name))
                 return false;
 

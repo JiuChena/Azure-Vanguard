@@ -6,13 +6,6 @@ using UnityEngine;
 
 namespace Unity.Pipeline.Editor
 {
-    /// <summary>
-    /// Project Settings UI for the runtime Pipeline configuration (Project Settings > Pipeline >
-    /// Runtime). This is the only editing surface for RuntimePipelineConfig — the config is never
-    /// a saved asset, so there's nothing to click on in the Project window. This is the primary,
-    /// discoverable UI for what used to require manually adding a RuntimePipelineManager
-    /// component to a scene.
-    /// </summary>
     static class RuntimePipelineSettingsProvider
     {
         /// <summary>
@@ -22,6 +15,9 @@ namespace Unity.Pipeline.Editor
         /// disk. The caller owns the returned instance and must DestroyImmediate it when done, same
         /// as RuntimePipelineConfig.Load().
         /// </summary>
+        /// <summary>Settings window path of this page, shared with the Window > Pipeline menu.</summary>
+        internal const string SettingsPath = "Project/Pipeline/Runtime";
+
         public static RuntimePipelineConfig LoadOrCreateConfig() =>
             RuntimePipelineConfig.Load() ?? ScriptableObject.CreateInstance<RuntimePipelineConfig>();
 
@@ -40,14 +36,11 @@ namespace Unity.Pipeline.Editor
                     UnityEngine.Object.DestroyImmediate(config);
                 config = LoadOrCreateConfig();
                 editor = UnityEditor.Editor.CreateEditor(config, typeof(RuntimePipelineConfigEditor));
-                // DateTime.MinValue (no settings file yet) is a stable value here, not a moving
-                // target: GetSettingsFileWriteTimeUtc() keeps returning MinValue on every repaint
-                // until an actual edit below calls config.Save(), so LoadOrCreateConfig() no longer
-                // persisting a default does not cause a reload loop.
+                // MinValue stays stable until the first Save(), so a missing settings file causes no reload loop.
                 loadedWriteTimeUtc = RuntimePipelineConfig.GetSettingsFileWriteTimeUtc();
             }
 
-            return new SettingsProvider("Project/Pipeline/Runtime", SettingsScope.Project)
+            return new SettingsProvider(SettingsPath, SettingsScope.Project)
             {
                 label = "Runtime",
                 activateHandler = (_, __) => Reload(),
@@ -69,8 +62,8 @@ namespace Unity.Pipeline.Editor
                     //    Object == overload treats a destroyed native object as null even though the
                     //    C# reference is not.
                     //  - the file's write-time moved since we last loaded/saved it: something else
-                    //    wrote to it directly — a build's "Disable Pipeline" security-dialog choice,
-                    //    or a set_runtime_pipeline_settings CLI call — so our in-memory copy is stale.
+                    //    wrote to it directly — a `settings.runtime_pipeline set` call or a hand
+                    //    edit — so our in-memory copy is stale.
                     if (config == null || RuntimePipelineConfig.GetSettingsFileWriteTimeUtc() != loadedWriteTimeUtc)
                         Reload();
 
@@ -82,7 +75,7 @@ namespace Unity.Pipeline.Editor
                         loadedWriteTimeUtc = RuntimePipelineConfig.GetSettingsFileWriteTimeUtc();
                     }
                 },
-                keywords = new HashSet<string>(new[] { "Pipeline", "Runtime", "Code Reload", "Server", "CLI" })
+                keywords = new HashSet<string>(new[] { "Pipeline", "Runtime", "Method Reload", "Server", "CLI" })
             };
         }
     }

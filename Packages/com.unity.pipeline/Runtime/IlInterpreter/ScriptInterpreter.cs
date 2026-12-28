@@ -10,10 +10,16 @@ using UnityPipeline.System.Reflection.Metadata;
 using UnityPipeline.System.Reflection.Metadata.Ecma335;
 using UnityPipeline.System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
+#if UNITY_6000_5_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace IlInterpreter.Interpreter
 {
 
+#if UNITY_6000_5_OR_NEWER
+[NoAutoStaticsCleanup]
+#endif
 sealed partial class ScriptInterpreter : IDisposable
 {
     public const int DefaultStepLimit = 1_000_000;
@@ -27,6 +33,9 @@ sealed partial class ScriptInterpreter : IDisposable
     readonly IFrameAllocator _allocator;
     Vm?                      _vm;        // lazily created on first Invoke
     ParsedAssembly?          _parsed;
+    // The loaded assembly's parse state, for test/fuzz tooling that inspects script storage
+    // directly (see IlInterpreter.Fuzz's StaticSnapshot). Null before Load.
+    internal ParsedAssembly? Parsed => _parsed;
     ScriptObject?            _instance; // the live "Script" instance (null for static-only scripts)
 
     // Per-size thread-local buffers for host-call arguments (sizes 0-8).
@@ -49,12 +58,12 @@ sealed partial class ScriptInterpreter : IDisposable
         _allocator = allocator ?? MarshalFrameAllocator.Instance;
     }
 
-    // Parse the script IL; disposes any previously loaded assembly first (code reload).
+    // Parse the script IL; disposes any previously loaded assembly first (method reload).
     // Throws ScriptValidationException if any method can't be lowered — failing at Load,
     // where the user can act on it, rather than at Invoke time.
     // lenient=true keeps loading when individual methods can't be lowered (each becomes a skipped
     // stub queryable via TryGetLoweringSkip) instead of throwing for the whole assembly — see
-    // IrLowerer.LowerAll. Code reload passes true so one bad method doesn't drop a whole file's reload.
+    // IrLowerer.LowerAll. Method reload passes true so one bad method doesn't drop a whole file's reload.
     public void Load(IScript script, bool lenient = false)
     {
         _parsed?.PdbProvider?.Dispose();
@@ -77,6 +86,18 @@ sealed partial class ScriptInterpreter : IDisposable
             throw new ScriptValidationException(sb.ToString());
         }
         IrLowerer.BuildIrBlob(_parsed);
+        // Wire ScriptObject.ToString dispatch: a script ToString override must run wherever .NET
+        // formats the box (string.Concat/Format included), and only the loaded interpreter can
+        // execute it. Parse is static, so the instance hook lands here.
+        // The invoker belongs to THIS parse: a host that kept a script object across a reload and
+        // formats it later must not run the old ParsedMethod against the new IR blob (its offsets
+        // would execute unrelated code). Stale objects get the default (type name) instead.
+        var generation = _parsed;
+        foreach (var d in _parsed.TypesByName.Values)
+            d.ScriptToStringInvoker = (so, m) =>
+                ReferenceEquals(_parsed, generation)
+                    ? (_vm ??= new Vm(this)).Invoke((ParsedMethod)m, new object?[] { so })?.ToString() ?? ""
+                    : so.Type.Name;
         _instance = MakeInstance(_parsed);
         // Run script static constructors eagerly (CLR runs them lazily; eager keeps the VM free of
         // per-access init checks). The load-bearing case is the compiler-generated `<>c..cctor`
@@ -116,9 +137,25 @@ sealed partial class ScriptInterpreter : IDisposable
     }
 
     // True if the loaded script defines a method with this (simple) name. Lets callers
-    // probe for an optional entry point (e.g. a code-reload override) without catching the
+    // probe for an optional entry point (e.g. a method-reload override) without catching the
     // "method not found" exception that Invoke throws.
     public bool HasMethod(string name) => _parsed != null && _parsed.ByName.ContainsKey(name);
+
+    // The method's declared return type, resolved through the binding; false when the method is
+    // unknown or its return type does not resolve to a host type (e.g. a script-defined type).
+    public bool TryGetReturnType(string methodName, out Type returnType)
+    {
+        returnType = null!;
+        if (_parsed == null || _binding == null || !_parsed.ByName.TryGetValue(methodName, out var m))
+            return false;
+        var reader = _parsed.Reader;
+        var sig = reader.GetBlobBytes(reader.GetMethodDefinition(MetadataTokens.MethodDefinitionHandle(m.Token)).Signature);
+        int idx = SigReturnTypeIndex(sig);
+        var t = idx < 0 ? null : DecodeSigType(reader, sig, ref idx, _binding);
+        if (t == null) return false;
+        returnType = t;
+        return true;
+    }
 
     // Host member refs of the loaded script that resolved to throwing stubs (or missing host
     // fields) — the script runs, but reaching one of these sites throws ScriptRuntimeException.
@@ -128,7 +165,7 @@ sealed partial class ScriptInterpreter : IDisposable
 
     // A method that exists but was skipped at load — Lowered==null with a reason — because it
     // couldn't be lowered under lenient loading (see Load). Its call sites throw the reason if
-    // reached, so the code-reload executor skips registering just that override instead of the file.
+    // reached, so the method-reload executor skips registering just that override instead of the file.
     public bool TryGetLoweringSkip(string methodName, out string reason)
     {
         if (_parsed != null && _parsed.ByName.TryGetValue(methodName, out var m)
@@ -250,6 +287,14 @@ sealed partial class ScriptInterpreter : IDisposable
         return d;
     }
 
+    // Build the internal value for a delegate whose type names a script type (see ScriptDelegate).
+    // Unlike GetOrCreateDelegate there is no CLR Delegate and no per-receiver caching: the value is a
+    // plain reference stored in an O slot, and invoke_script_delegate re-enters the VM on it.
+    // The site's DelegateType is null here (that is what routed the executor to this path), so the
+    // diagnostics name the delegate generically.
+    internal ScriptDelegate CreateScriptDelegate(DelegateSite site, object? receiver)
+        => new ScriptDelegate(ResolveScriptDelegateTarget(site, receiver, "delegate"), receiver, _parsed!);
+
     Delegate CreateDelegateCore(DelegateSite site, object? receiver)
     {
         if (site.HostMethod is { } hm)
@@ -261,7 +306,27 @@ sealed partial class ScriptInterpreter : IDisposable
                     $"Cannot create a {site.DelegateType.Name} over instance method '{hm.Name}' with a null receiver");
             return Delegate.CreateDelegate(site.DelegateType, receiver, hm);
         }
-        return ScriptDelegateAdapter.Create(this, site.DelegateType, site.ScriptMethod!, receiver);
+        var target = ResolveScriptDelegateTarget(site, receiver, site.DelegateType.Name);
+        return ScriptDelegateAdapter.Create(this, site.DelegateType, target, receiver);
+    }
+
+    // The script method a delegate over `site` runs for `receiver`. Shared by the CLR-adapter path
+    // and the script-typed ScriptDelegate path so both agree on the creation-time semantics:
+    // CLR throws at delegate CREATION over an instance method with a null receiver, and an
+    // ldvirtftn group resolves the receiver's override once, at creation.
+    static ParsedMethod ResolveScriptDelegateTarget(DelegateSite site, object? receiver, string delegateName)
+    {
+        var target = site.ScriptMethod!;
+        if (!target.IsStatic && receiver == null)
+            throw new ScriptRuntimeException(
+                $"NullReferenceException: cannot create a {delegateName} over instance method '{target.Name}' with a null receiver");
+        if (site.VirtualResolve && receiver is ScriptObject rso
+            && Vm.ResolveScriptVirtual(rso.Type, target) is { } ovr)
+            target = ovr;
+        if (target.Lowered == null)
+            throw new ScriptRuntimeException(
+                $"Cannot create a {delegateName} over '{target.Name}': no runnable implementation");
+        return target;
     }
 
     public object? Execute(IScript script, string methodName = "Run")
@@ -280,11 +345,23 @@ sealed partial class ScriptInterpreter : IDisposable
         public int     LocalCount;
         public byte[]  IlBytes = null!;
         public bool    IsStatic;
+        // Declared virtual (incl. overrides). A `callvirt` on such a method lowers to
+        // call_script_virt, which re-resolves the target from the receiver's runtime type via
+        // ScriptTypeDescriptor.VirtualsBySig; plain `call` (base.M()) stays statically bound.
+        public bool    IsVirtual;
+        // Dispatch identity for VirtualsBySig: name + the full method signature blob, so
+        // overloads (`F(int)` / `F(string)`) get distinct slots. An override and the virtual it
+        // overrides share the key because their signatures are byte-identical within one assembly.
+        public string  VirtKey = "";
+        // Bodyless signature stub for an interface member: only a callvirt dispatch anchor —
+        // never lowered (no IL), never invocable directly; the executor requires the receiver
+        // walk to produce a real implementation.
+        public bool    IsAbstractStub;
         public bool    IsVoid;
-        // True when the declared return type is bool (which stores as I4). The method-return boxing
-        // uses this to hand back a boxed bool rather than a boxed int, so a host caller casting the
-        // Invoke result to bool doesn't fault.
-        public bool    ReturnIsBool;
+        // Declared return type when it shares an I4/I8 slot with int/long (bool, char, sub-int,
+        // unsigned, host enum); null otherwise. The method-return boxing boxes as this type, since
+        // host callers unbox type-exactly (the woven prologue's unbox.any, a Func<char> adapter).
+        public Type?   ReturnBoxType;
         // Return and parameter types for IR slot classification (set during Parse)
         public SType ReturnSType;
         public SType[] ArgSTypes = null!; // length = explicit param count (no `this` slot)
@@ -396,10 +473,7 @@ sealed partial class ScriptInterpreter : IDisposable
         // Sparse per-tokIdx flat layout for newarr_vt element types (parallel to Tokens).
         public HostBinding.StructLayout?[]? LayoutByTokIdx;
 
-        // Sparse per-tokIdx element Type for primitive arrays that need a typed runtime backing
-        // (bool[]/char[]/byte[]/sbyte[]/short[]/ushort[]). Int32/Single use the dedicated
-        // newarr_i4/newarr_r4 ops; every other primitive was previously object?[]-backed, which
-        // lost the element type (element ToString/boxing-identity wrong). Null when no such array.
+        // Element Type for primitive arrays other than int/float, so element boxing keeps its type. Null when none.
         public Type?[]? PrimArrayElemTypeByTokIdx;
 
         // Sparse per-tokIdx delegate-creation site (parallel to Tokens, keyed by the delegate
@@ -415,12 +489,15 @@ sealed partial class ScriptInterpreter : IDisposable
         public Type DelegateType = null!;
         public MethodInfo? HostMethod;      // exactly one of HostMethod / ScriptMethod is set
         public ParsedMethod? ScriptMethod;
+        // ldvirtftn site over a virtual script method: CreateDelegateCore re-resolves the target
+        // from the receiver's runtime type (once, at creation — CLR ldvirtftn semantics).
+        public bool VirtualResolve;
         // Receiverless creations (static target) share one delegate per site, so repeated
         // event `+=`/`-=` over the same method group observe delegate equality.
         public Delegate? CachedStatic;
     }
 
-    sealed class HostEntry
+    internal sealed class HostEntry
     {
         public HostBinding.Entry Binding = null!; // the registered entry (handles int→bool coercion); always set at construction
         public bool IsVoid;      // true when return type is void — don't push result
@@ -450,9 +527,22 @@ sealed partial class ScriptInterpreter : IDisposable
         // I4-mapped receivers whose boxed identity changes the result (byte/short/... render the same
         // digits as int). None for every other receiver.
         public ReceiverBoxKind ReceiverBox;
+        // Per explicit parameter, from the call site's METADATA signature: 4 = uint, 8 = ulong, 0 =
+        // anything else; null when no parameter is unsigned. uint/ulong ride the signed I4/I8 slots,
+        // so RdArg boxes them as int/long — a string-keyed shim switching on the runtime type then
+        // sees `uint.MaxValue` as `-1` (Math.Max(uint.MaxValue, 0u) returned 0). The call site
+        // re-boxes by the declared type before invoking (see call_host in VmEngine).
+        public byte[]? UnsignedParams;
     }
 
-    enum ReceiverBoxKind : byte { None, Char, Bool }
+    // OR'ed into a MemberRef token to address the NON-virtual binding of a member that also has a
+    // virtual one. `base.ToString()` compiles to a plain `call Object::ToString`; the shared shim does
+    // `recv.ToString()`, which is virtual and re-enters the script override forever. The plain-call
+    // lowering uses this token and Parse registers the non-virtual entry beside the virtual one.
+    // Bit 30 is outside every metadata table id.
+    internal const int NonVirtualCallBit = 0x40000000;
+
+    internal enum ReceiverBoxKind : byte { None, Char, Bool }
 
 
     // Driver members of a script enumerator type (iterator state machine): what the host
@@ -468,7 +558,7 @@ sealed partial class ScriptInterpreter : IDisposable
         }
     }
 
-    sealed class ParsedAssembly
+    internal sealed class ParsedAssembly
     {
         // Every non-nullable field is set by Parse's object initializer before the instance escapes.
         public Dictionary<int, ParsedMethod>              ByToken = null!;
@@ -480,6 +570,9 @@ sealed partial class ScriptInterpreter : IDisposable
         public Dictionary<int, string>                    TokenNames = null!;  // MemberRef token → "Type.Method/N" for diagnostics
         public Dictionary<int, (ScriptTypeDescriptor, int)> FieldSlots = null!;     // FieldDef token → (type, slot)
         public Dictionary<int, SType>                        FieldSTypes = null!;  // FieldDef token → numeric type (for IR lowering)
+        // FieldDef token → I8/R8 for wide script fields. Storage stays boxed, but loads unbox into a wide slot,
+        // or two O operands take the truncating i4 path.
+        public Dictionary<int, SType>                        FieldWide = null!;
         public HashSet<int>                               FieldIsScriptStruct = null!; // FieldDef tokens whose type is a script-defined struct (O storage, needs clone on value-load)
         public Dictionary<int, int>                       FieldToTypeDef = null!;   // FieldDef token → declaring TypeDef token
         public Dictionary<int, ScriptTypeDescriptor>      CtorToType = null!;      // .ctor MethodDef token → type
@@ -522,6 +615,102 @@ sealed partial class ScriptInterpreter : IDisposable
 
     // CLR full name for a TypeRef — namespace-qualified, nested types joined with '+' — matching
     // what Assembly.GetType expects. A nested TypeRef's ResolutionScope is its declaring TypeRef.
+    // Virtual SLOT identity. Name + signature is not enough: `new virtual F()` (MethodAttributes.NewSlot)
+    // hides Base.F in a fresh slot, so `Base b = new Derived(); b.F()` must still run Base.F. Rule:
+    // a NewSlot method that hides a same-named, same-signature virtual somewhere up the SCRIPT base
+    // chain gets its own key (`name/sig@typedef`); an override (no NewSlot) inherits the key of the
+    // nearest such base method; everything else keeps the plain `name/sig` key — interface stubs,
+    // their implicit implementations, and slots owned outside the assembly (ToString) all meet on it.
+    static void AssignVirtualSlotKeys(MetadataReader reader, Dictionary<int, ParsedMethod> byToken)
+    {
+        var owner = new Dictionary<int, (TypeDefinitionHandle Type, MethodDefinition Def)>();
+        foreach (var th in reader.TypeDefinitions)
+            foreach (var mh in reader.GetTypeDefinition(th).GetMethods())
+                owner[MetadataTokens.GetToken(mh)] = (th, reader.GetMethodDefinition(mh));
+        var memo = new Dictionary<int, string>();
+
+        string KeyFor(int tok)
+        {
+            if (memo.TryGetValue(tok, out var k)) return k;
+            var (th, md) = owner[tok];
+            var name = reader.GetString(md.Name);
+            var sig = reader.GetBlobBytes(md.Signature);
+            string plain = ScriptTypeDescriptor.VirtualKey(name, sig);
+            k = plain;
+            int hidden = FindBaseVirtual(th, name, sig);
+            if (hidden != 0)
+                k = (md.Attributes & MethodAttributes.NewSlot) != 0
+                    ? $"{plain}@{MetadataTokens.GetToken(th):X8}"   // hides it: a new slot
+                    : KeyFor(hidden);                               // overrides it: the same slot
+            memo[tok] = k;
+            return k;
+        }
+
+        // The nearest virtual with this name and signature on a base TypeDef of this assembly; 0 if
+        // the chain leaves the assembly first (host base such as Object/MonoBehaviour).
+        int FindBaseVirtual(TypeDefinitionHandle th, string name, byte[] sig)
+        {
+            var bt = reader.GetTypeDefinition(th).BaseType;
+            while (!bt.IsNil && bt.Kind == HandleKind.TypeDefinition)
+            {
+                var bth = (TypeDefinitionHandle)bt;
+                var btd = reader.GetTypeDefinition(bth);
+                foreach (var mh in btd.GetMethods())
+                {
+                    var bmd = reader.GetMethodDefinition(mh);
+                    if ((bmd.Attributes & MethodAttributes.Virtual) == 0 || (bmd.Attributes & MethodAttributes.Static) != 0) continue;
+                    if (reader.GetString(bmd.Name) != name) continue;
+                    if (reader.GetBlobBytes(bmd.Signature).AsSpan().SequenceEqual(sig)) return MetadataTokens.GetToken(mh);
+                }
+                bt = btd.BaseType;
+            }
+            return 0;
+        }
+
+        foreach (var (tok, pm) in byToken)
+            if (pm.IsVirtual && !pm.IsStatic && owner.ContainsKey(tok))
+                pm.VirtKey = KeyFor(tok);
+    }
+
+    // Register a type's interface implementations in its dispatch map under the INTERFACE method's
+    // key: explicit ones from the MethodImpl table (`IThing.M` bodies), and implicit ones whose own
+    // key was suffixed because the method also hides a base virtual. Interfaces from other
+    // assemblies (MemberRef declarations) are host-dispatched and skipped.
+    static void RegisterInterfaceImplementations(MetadataReader reader, TypeDefinition typeDef,
+        ScriptTypeDescriptor desc, Dictionary<int, ParsedMethod> byToken)
+    {
+        foreach (var mih in typeDef.GetMethodImplementations())
+        {
+            var mi = reader.GetMethodImplementation(mih);
+            if (mi.MethodDeclaration.Kind != HandleKind.MethodDefinition || mi.MethodBody.Kind != HandleKind.MethodDefinition) continue;
+            if (byToken.TryGetValue(MetadataTokens.GetToken(mi.MethodDeclaration), out var decl)
+                && byToken.TryGetValue(MetadataTokens.GetToken(mi.MethodBody), out var body))
+                (desc.VirtualsBySig ??= new Dictionary<string, object>())[decl.VirtKey] = body;
+        }
+        foreach (var ih in typeDef.GetInterfaceImplementations())
+        {
+            var iface = reader.GetInterfaceImplementation(ih).Interface;
+            if (iface.Kind != HandleKind.TypeDefinition) continue;
+            foreach (var imh in reader.GetTypeDefinition((TypeDefinitionHandle)iface).GetMethods())
+            {
+                if (!byToken.TryGetValue(MetadataTokens.GetToken(imh), out var stub)) continue;
+                var imd = reader.GetMethodDefinition(imh);
+                var name = reader.GetString(imd.Name); var sig = reader.GetBlobBytes(imd.Signature);
+                foreach (var mh in typeDef.GetMethods())
+                {
+                    var md = reader.GetMethodDefinition(mh);
+                    if ((md.Attributes & MethodAttributes.Virtual) == 0 || reader.GetString(md.Name) != name) continue;
+                    if (!reader.GetBlobBytes(md.Signature).AsSpan().SequenceEqual(sig)) continue;
+                    if (byToken.TryGetValue(MetadataTokens.GetToken(mh), out var impl) && impl.VirtKey != stub.VirtKey)
+                    {
+                        var map = desc.VirtualsBySig ??= new Dictionary<string, object>();
+                        if (!map.ContainsKey(stub.VirtKey)) map[stub.VirtKey] = impl;   // an explicit impl wins
+                    }
+                }
+            }
+        }
+    }
+
     static string TypeRefFullName(MetadataReader reader, TypeReferenceHandle handle)
     {
         var tr   = reader.GetTypeReference(handle);
@@ -558,7 +747,28 @@ sealed partial class ScriptInterpreter : IDisposable
             var name  = reader.GetString(def.Name);
             var token = MetadataTokens.GetToken(handle);
 
-            if (def.RelativeVirtualAddress == 0) continue;
+            if (def.RelativeVirtualAddress == 0)
+            {
+                // Bodyless abstract virtual (an interface member): a signature stub lets callvirt sites lower to
+                // call_script_virt. Not registered in ByName and not lowered.
+                if ((def.Attributes & MethodAttributes.Abstract) != 0
+                    && (def.Attributes & MethodAttributes.Virtual) != 0
+                    && (def.Attributes & MethodAttributes.Static) == 0)
+                {
+                    var stubSig = reader.GetBlobBytes(def.Signature);
+                    var (stubVoid, stubRet) = SigReturn(stubSig);
+                    var stubArgs = SigParamSTypes(stubSig);
+                    byToken[token] = new ParsedMethod
+                    {
+                        Name = name, Token = token, ArgCount = 1 + stubArgs.Length,
+                        IlBytes = Array.Empty<byte>(), IsStatic = false, IsVirtual = true,
+                        IsAbstractStub = true, IsVoid = stubVoid, ReturnBoxType = SigReturnBoxType(reader, stubSig, binding),
+                        VirtKey = ScriptTypeDescriptor.VirtualKey(name, stubSig),
+                        ReturnSType = stubRet, ArgSTypes = stubArgs,
+                    };
+                }
+                continue;
+            }
 
             var body       = pe.GetMethodBody(def.RelativeVirtualAddress);
             var ilBytes    = body.GetILBytes() ?? Array.Empty<byte>();
@@ -567,8 +777,9 @@ sealed partial class ScriptInterpreter : IDisposable
             var localScSt  = ReadLocalIsScriptStruct(reader, body.LocalSignature, localCount, out var localScTds);
             var localSTps  = ReadLocalSTypes(reader, body.LocalSignature, localCount);
             var isStatic   = (def.Attributes & MethodAttributes.Static) != 0;
+            var isVirtual  = (def.Attributes & MethodAttributes.Virtual) != 0;
             var sigBytes   = reader.GetBlobBytes(def.Signature);
-            var (isVoid, retSType, retIsBool) = SigReturn(sigBytes);
+            var (isVoid, retSType) = SigReturn(sigBytes);
             var argSTypes  = SigParamSTypes(sigBytes);
             // Use signature param count, not Param-table count: Roslyn omits Param table entries
             // for synthetic parameters in compiler-generated methods (closures, state machines).
@@ -608,14 +819,19 @@ sealed partial class ScriptInterpreter : IDisposable
             var (retScTd, argScTds) = ReadSigScriptStructTokens(sigBytes);
             int declTypeDef = 0;
             try { declTypeDef = MetadataTokens.GetToken(def.GetDeclaringType()); } catch (Exception) { }
-            var m = new ParsedMethod { Name = name, Token = token, DeclaringTypeDef = declTypeDef, ArgCount = argCount, LocalCount = localCount, IlBytes = ilBytes, IsStatic = isStatic, IsVoid = isVoid, ReturnIsBool = retIsBool, ReturnSType = retSType, ArgSTypes = argSTypes, LocalStructLayouts = localStrs, LocalSTypes = localSTps, LocalIsScriptStruct = localScSt, LocalScriptStructTypeDefs = localScTds, ArgScriptStructTypeDefs = argScTds, ReturnScriptStructTypeDef = retScTd, FinallyRegions = finRegions, FaultHandlerStarts = faultHandlerStarts, HasUnsupportedEhClauses = unsupportedEh };
+            var m = new ParsedMethod { Name = name, Token = token, DeclaringTypeDef = declTypeDef, ArgCount = argCount, LocalCount = localCount, IlBytes = ilBytes, IsStatic = isStatic, IsVirtual = isVirtual, VirtKey = ScriptTypeDescriptor.VirtualKey(name, sigBytes), IsVoid = isVoid, ReturnBoxType = SigReturnBoxType(reader, sigBytes, binding), ReturnSType = retSType, ArgSTypes = argSTypes, LocalStructLayouts = localStrs, LocalSTypes = localSTps, LocalIsScriptStruct = localScSt, LocalScriptStructTypeDefs = localScTds, ArgScriptStructTypeDefs = argScTds, ReturnScriptStructTypeDef = retScTd, FinallyRegions = finRegions, FaultHandlerStarts = faultHandlerStarts, HasUnsupportedEhClauses = unsupportedEh };
             byToken[token] = m;
             byName[name]   = m;
         }
 
+        // Virtual slot identity for the dispatch maps (see AssignVirtualSlotKeys): needs every
+        // ParsedMethod to exist, so it runs between the method pass and the type pass.
+        AssignVirtualSlotKeys(reader, byToken);
+
         // --- Script-defined types: field slots, .ctor → type mapping, and name → type ---
         var fieldSlots       = new Dictionary<int, (ScriptTypeDescriptor, int)>();
         var fieldSTypes      = new Dictionary<int, SType>();
+        var fieldWide        = new Dictionary<int, SType>(); // long/ulong/double fields (see ParsedAssembly.FieldWide)
         var fieldIsScStruct  = new HashSet<int>();
         var fieldToTypeDef   = new Dictionary<int, int>(); // FieldDef token → declaring TypeDef token
         var ctorToType       = new Dictionary<int, ScriptTypeDescriptor>();
@@ -627,6 +843,9 @@ sealed partial class ScriptInterpreter : IDisposable
         var enumeratorTypes  = new Dictionary<ScriptTypeDescriptor, EnumeratorMembers>();
         // (descriptor, per-field nested-struct TypeDef token) pending resolution once all types exist.
         var pendingStructFields = new List<(ScriptTypeDescriptor desc, int[] typeDefs)>();
+        // Script base-class links, resolved after all descriptors exist (declaration order is
+        // arbitrary). Feeds virtual dispatch (BaseDesc chain walk in call_script_virt).
+        var pendingBaseLinks = new List<(ScriptTypeDescriptor desc, int baseTypeDefTok)>();
 
         // This type's own INSTANCE fields, declaration order. Statics are excluded: an enum's
         // members are static literals typed as the enum itself, which made the descriptor
@@ -641,9 +860,7 @@ sealed partial class ScriptInterpreter : IDisposable
             return result;
         }
 
-        // Base-first field layout ([root base]..[own]), walking in-assembly BaseTypes. ownStart =
-        // first own field. Invariant this fix relies on: a base field lands at the identical
-        // slot/offset in every descriptor that inherits it.
+        // Base-first field layout; ownStart is the first own field. A base field keeps its slot/offset in every subtype.
         List<FieldDefinitionHandle> BuildBaseFirstFields(TypeDefinition td, out int ownStart, int depth = 0)
         {
             // Guard against a cyclic base chain (A : B, B : A) in hostile metadata — an unbounded
@@ -654,7 +871,9 @@ sealed partial class ScriptInterpreter : IDisposable
                     "base-type chain is too deep or cyclic — malformed metadata");
             List<FieldDefinitionHandle> fields;
             var bt = td.BaseType;
-            if (bt.Kind == HandleKind.TypeDefinition)
+            // NIL base (interfaces) still reads Kind == TypeDefinition — dereferencing it threw
+            // BadImageFormatException (same hole as the isStructType check above).
+            if (!bt.IsNil && bt.Kind == HandleKind.TypeDefinition)
             {
                 var baseTd   = reader.GetTypeDefinition((TypeDefinitionHandle)bt);
                 var baseName = reader.GetString(baseTd.Name);
@@ -683,12 +902,18 @@ sealed partial class ScriptInterpreter : IDisposable
             {
                 var bt = typeDef.BaseType;
                 string baseName = "";
-                if (bt.Kind == HandleKind.TypeReference)
+                // An interface's base handle is nil; reading through it throws BadImageFormatException.
+                if (bt.IsNil) { }
+                else if (bt.Kind == HandleKind.TypeReference)
                     baseName = reader.GetString(reader.GetTypeReference((TypeReferenceHandle)bt).Name);
                 else if (bt.Kind == HandleKind.TypeDefinition)
                     baseName = reader.GetString(reader.GetTypeDefinition((TypeDefinitionHandle)bt).Name);
                 isStructType = baseName == "ValueType"; // "Enum" (also a value type) intentionally excluded
             }
+            // A TypeDefinition base = a SCRIPT base class: link descriptors after the loop so
+            // virtual dispatch can walk the chain (see pendingBaseLinks).
+            int scriptBaseTok = !typeDef.BaseType.IsNil && typeDef.BaseType.Kind == HandleKind.TypeDefinition
+                ? MetadataTokens.GetToken((TypeDefinitionHandle)typeDef.BaseType) : 0;
 
             // Assign field slots in declaration order, BASE-FIRST: inherited fields occupy the front
             // (same indices/offsets as in their own descriptor), then this type's own fields. See
@@ -696,6 +921,7 @@ sealed partial class ScriptInterpreter : IDisposable
             var typeFields = BuildBaseFirstFields(typeDef, out int ownFieldStart).ToArray();
             var fieldSlotMap  = new Dictionary<int, int>(typeFields.Length);
             var fldTypes      = new SType[typeFields.Length];
+            byte[]? fldWideKinds = null; // 1 = I8, 2 = R8 (see ScriptTypeDescriptor.FieldWideKinds)
             var fldOffsets    = new int[typeFields.Length];
             HostBinding.StructLayout?[]? fldVtLayouts = null; // allocated on demand
             bool[]? fldIsScStruct = null;                     // allocated on demand (nested value-type fields)
@@ -722,15 +948,19 @@ sealed partial class ScriptInterpreter : IDisposable
                 if (fSig.Length >= 2)
                 {
                     byte tb = fSig[1];
-                    // 0x03 = ELEMENT_TYPE_CHAR: char is I4-typed in the VM; omitting it typed a
-                    // hoisted char field O (a ref slot), the mirror of the SigReturn char fix
-                    // (found by fuzzing: a foreach-over-string char hoisted across a yield).
-                    // nint/nuint (0x18/0x19) are NOT here: an I4 slot would truncate 64-bit
-                    // handles (AndroidJNI-style IntPtrs); they ride O slots as boxed IntPtr.
+                    // char (0x03) is I4 in the VM. nint/nuint stay O: an I4 slot would truncate 64-bit handles.
                     if (tb is 0x02 or 0x03 or 0x04 or 0x05 or 0x06 or 0x07 or 0x08 or 0x09)
                         fst = SType.I4;
                     else if (tb == 0x0C)
                         fst = SType.R4;
+                    else if (tb is 0x0A or 0x0B or 0x0D)
+                    {
+                        // long/ulong/double: fst stays O (boxed ref-slot storage), but record the
+                        // true width so loads unbox into a wide slot (see ParsedAssembly.FieldWide)
+                        // and Create pre-boxes a typed zero (see FieldWideKinds).
+                        if (isOwnField) fieldWide[fieldToken] = tb == 0x0D ? SType.R8 : SType.I8;
+                        (fldWideKinds ??= new byte[typeFields.Length])[i] = tb == 0x0D ? (byte)2 : (byte)1;
+                    }
                     else if (tb == 0x11 && fSig.Length >= 3)
                     {
                         // VALUETYPE: try to decode the TypeRef name and look up a struct layout
@@ -814,6 +1044,7 @@ sealed partial class ScriptInterpreter : IDisposable
                 VtFieldLayouts = fldVtLayouts,
                 FieldIsScriptStruct = fldIsScStruct,
                 IsScriptStructValue = isStructType,
+                FieldWideKinds = fldWideKinds,
             };
 
             // Patch back the type reference into fieldSlots — OWN fields only (see isOwnField above).
@@ -823,6 +1054,7 @@ sealed partial class ScriptInterpreter : IDisposable
 
             typesByName[typeName] = desc;
             if (fldScStructTypeDef != null) pendingStructFields.Add((desc, fldScStructTypeDef));
+            if (scriptBaseTok != 0) pendingBaseLinks.Add((desc, scriptBaseTok));
 
             // Map TypeDef token → type descriptor (used by initobj lowering).
             int typeDefTok = MetadataTokens.GetToken(typeHandle);
@@ -838,14 +1070,29 @@ sealed partial class ScriptInterpreter : IDisposable
             {
                 var mDef   = reader.GetMethodDefinition(methodHandle);
                 var mName  = reader.GetString(mDef.Name);
-                if (mName != ".ctor") continue;
+                // Virtual instance methods (incl. overrides) join the type's dispatch map, keyed
+                // by name + signature (VirtKey) — call_script_virt walks the BaseDesc chain from
+                // the RECEIVER's descriptor so `((Base)derived).M()` runs the override.
+                if (mName != ".ctor")
+                {
+                    int vTok = MetadataTokens.GetToken(methodHandle);
+                    if ((mDef.Attributes & MethodAttributes.Virtual) != 0
+                        && (mDef.Attributes & MethodAttributes.Static) == 0
+                        && byToken.TryGetValue(vTok, out var vM))
+                        (desc.VirtualsBySig ??= new Dictionary<string, object>())[vM.VirtKey] = vM;
+                    continue;
+                }
                 int ctorTok = MetadataTokens.GetToken(methodHandle);
                 ctorToType[ctorTok] = desc;
-                // Record the first ctor as the default; prefer the 0-arg ctor (ArgCount==1 = just `this`)
-                if (!typeDefToCtorTok.TryGetValue(typeDefTok, out _) ||
-                    (byToken.TryGetValue(ctorTok, out var ctorM) && ctorM.ArgCount == 1))
+                // Only a genuine 0-arg ctor is the default; otherwise initobj_script zero-inits, as `new S()` means.
+                if (byToken.TryGetValue(ctorTok, out var ctorM) && ctorM.ArgCount == 1)
                     typeDefToCtorTok[typeDefTok] = ctorTok;
             }
+
+            // Interface dispatch: explicit implementations (MethodImpl rows: the body is named
+            // `IThing.M`, the stub `M`) and implicit ones whose own slot key differs from the
+            // interface method's (a class method that also hides a base virtual).
+            RegisterInterfaceImplementations(reader, typeDef, desc, byToken);
 
             // --- Enumerator (iterator state-machine) detection ---
             // A script type implementing System.Collections.IEnumerator — in practice a Roslyn
@@ -896,6 +1143,21 @@ sealed partial class ScriptInterpreter : IDisposable
             }
         }
 
+        // Link script base classes now that every descriptor exists (see pendingBaseLinks).
+        foreach (var (bDesc, bTok) in pendingBaseLinks)
+            if (typeDefToType.TryGetValue(bTok, out var bBase))
+                bDesc.BaseDesc = bBase;
+        // Guarantee the BaseDesc graph is ACYCLIC at load, so every runtime chain walk
+        // (virtual dispatch, subtype casts, ScriptObject.ToString) can loop without guards.
+        // Hostile metadata can encode A : B : A — that must fail the Load, not hang the VM.
+        foreach (var (bDesc, _) in pendingBaseLinks)
+        {
+            int steps = 0;
+            for (var d = bDesc.BaseDesc; d != null; d = d.BaseDesc)
+                if (++steps > 512)
+                    throw new ScriptValidationException($"cyclic base-class chain through '{bDesc.Name}'");
+        }
+
         // Resolve each script-struct field's nested TypeDef token to a descriptor now that every type
         // is built (declaration order isn't guaranteed to be dependency order). Enables Create() to
         // recursively allocate nested value-type fields.
@@ -908,12 +1170,7 @@ sealed partial class ScriptInterpreter : IDisposable
             desc.FieldStructDescriptors = arr;
         }
 
-        // --- Flat script-struct resolution (zero-GC structs) ---
-        // Recursively classify blittable script structs (no reference-frame fields, transitively),
-        // inline nested blittable struct FIELDS into the parent's PrimBytes (they were RefSlot
-        // ScriptObjects), and synthesize a FlatLayout so blittable structs live in Vt frame slots.
-        // Runs after FieldStructDescriptors resolution (needs nested descs) and before methods'
-        // flat metadata below.
+        // Must run after FieldStructDescriptors resolution and before the methods' flat metadata below.
         {
             var flatVisited = new HashSet<ScriptTypeDescriptor>();
             foreach (var d in typesByName.Values)
@@ -1050,11 +1307,8 @@ sealed partial class ScriptInterpreter : IDisposable
                     hostCtors[token] = new HostEntry { Binding = nullableCtor, IsVoid = true };
                     continue;
                 }
-                // In-script `new List<T>()` / Dictionary / HashSet / Queue / Stack: the shimmed
-                // collections dispatch every member on the receiver's runtime type, so construction
-                // was the only missing piece. Resolve the TypeSpec to its closed type and bind the
-                // ctor whose params decode concretely — the 0-arg and int-capacity overloads; a
-                // VAR-typed param (e.g. IEnumerable<T>) fails the decode and stays loud-unsupported.
+                // Shimmed collections dispatch members on the runtime type, so only the ctor needs binding. A VAR-typed
+                // param (e.g. IEnumerable<T>) fails the decode and stays unsupported.
                 if (memberRef.Parent.Kind == HandleKind.TypeSpecification && binding != null
                     && (typeName2 is "List`1" or "Dictionary`2" or "HashSet`1" or "Queue`1" or "Stack`1"
                         || typeName2.StartsWith("ValueTuple`", StringComparison.Ordinal)))
@@ -1119,7 +1373,7 @@ sealed partial class ScriptInterpreter : IDisposable
             }
 
             int memberParamCount = DecompressInt(sigBytes, 1);
-            var (sigIsVoid, sigRetSType, _) = SigReturn(sigBytes);
+            var (sigIsVoid, sigRetSType) = SigReturn(sigBytes);
 
             tokenNames[token] = $"{typeName2}.{memberName}/{memberParamCount}";
 
@@ -1170,6 +1424,24 @@ sealed partial class ScriptInterpreter : IDisposable
                 {
                     hostCalls[token] = new HostEntry
                     { Binding = objIntrinsic, IsVoid = false, SigRetSType = sigRetSType };
+                    // `base.ToString()` inside a script override is a plain `call` on this token. The
+                    // virtual intrinsic above would land in ScriptObject.ToString and re-enter the
+                    // override forever; the statically bound answer is Object's default, the type name.
+                    // The plain-call lowering addresses this entry via NonVirtualCallBit.
+                    if (memberName == "ToString" && objHasThis && memberParamCount == 0)
+                    {
+                        hostCalls[token | NonVirtualCallBit] = new HostEntry
+                        {
+                            Binding = new HostBinding.Entry
+                            {
+                                Delegate = (recv, _) => recv is ScriptObject so ? so.Type.Name : recv != null ? recv.ToString()
+                                    : throw new ScriptRuntimeException("NullReferenceException: called Object.ToString on a null object"),
+                                ParamCount = 0, HasThis = true,
+                            },
+                            IsVoid = false, SigRetSType = sigRetSType,
+                        };
+                        tokenNames[token | NonVirtualCallBit] = "Object.ToString/0 (base call)";
+                    }
                     continue;
                 }
             }
@@ -1197,11 +1469,8 @@ sealed partial class ScriptInterpreter : IDisposable
                 var nullableEntry = MakeNullableIntrinsic(memberName, memberParamCount, nullableArg, binding);
                 if (nullableEntry != null)
                 {
-                    // Type the result slot from the RESOLVED type arg (not the open sig, which says
-                    // bool for HasValue but generic T for Value/GetValueOrDefault -> O). get_HasValue
-                    // -> I4 (bool); Value/GetValueOrDefault -> the type arg's SType. Without this the
-                    // slot defaulted to O (boxed) and numeric ops on the result used object compares
-                    // (found by fuzzing: `q != null` boxes, and `0 != q.GetValueOrDefault()` too).
+                    // Type the result from the resolved type arg: the open sig says T, which would box it and make
+                    // numeric ops compare objects.
                     hostCalls[token] = new HostEntry
                     {
                         Binding = nullableEntry,
@@ -1320,7 +1589,8 @@ sealed partial class ScriptInterpreter : IDisposable
                         (TypeSpecificationHandle)memberRef.Parent, sigBytes, binding);
                     if (d != SType.O) invRetSt = d;
                 }
-                hostCalls[token] = new HostEntry { Binding = entry2!, IsVoid = sigIsVoid, SigRetSType = invRetSt, ReceiverBox = ReceiverBoxFor(typeName2) };
+                hostCalls[token] = new HostEntry { Binding = entry2!, IsVoid = sigIsVoid, SigRetSType = invRetSt, ReceiverBox = ReceiverBoxFor(typeName2),
+                                                   UnsignedParams = UnsignedParamKinds(sigBytes) };
             }
             else
             {
@@ -1426,11 +1696,7 @@ sealed partial class ScriptInterpreter : IDisposable
                 HasThis    = hasThis,
                 Params     = ps,
             };
-            // ResolvedMethod = the CLOSED generic method (e.g. Echo<int>): its ReturnType is the
-            // concrete instantiation (int), so the call-site lowering types the result slot I4/R4
-            // instead of defaulting to O. Without it a generic call returning int/float/bool boxed
-            // its result, and a numeric use (e.g. `Echo<int>(x) != Echo<int>(x)`) reference-compared
-            // two boxes (found by fuzzing the MethodSpec path).
+            // The closed method's ReturnType types the result slot; the open one would box numeric results.
             hostCalls[token] = new HostEntry
             {
                 Binding = msEntry,
@@ -1515,7 +1781,7 @@ sealed partial class ScriptInterpreter : IDisposable
         {
             var pdbReader = pdbProvider.GetMetadataReader();
             // Document handle → short file name, resolved once per document. With #line directives
-            // in the compiled source (the code-reload transform emits them), documents are the USER's
+            // in the compiled source (the method-reload transform emits them), documents are the USER's
             // files, so the name makes error locations self-locating: " at line 394 (TankAI.cs)".
             var docNames = new Dictionary<DocumentHandle, string>();
             foreach (var handle in reader.MethodDefinitions)
@@ -1559,6 +1825,7 @@ sealed partial class ScriptInterpreter : IDisposable
             TokenNames  = tokenNames,
             FieldSlots     = fieldSlots,
             FieldSTypes    = fieldSTypes,
+            FieldWide      = fieldWide,
             FieldIsScriptStruct = fieldIsScStruct,
             FieldToTypeDef = fieldToTypeDef,
             CtorToType       = ctorToType,
@@ -1619,11 +1886,7 @@ sealed partial class ScriptInterpreter : IDisposable
         }
     }
 
-    // Result SType for a Nullable<T> intrinsic. get_HasValue returns bool (I4); get_Value and
-    // GetValueOrDefault return T, whose SType comes from the RESOLVED type arg — the open signature
-    // says T (which SigReturn can only classify as O), so without this the result lands in a boxed
-    // O slot and a numeric comparison like `0 != n.GetValueOrDefault()` lowers to an OBJECT compare
-    // (reference-unequal) instead of an int compare (found by fuzzing).
+    // The open signature says T, which would box the result and turn numeric compares into object compares.
     static SType NullableIntrinsicResultSType(string memberName, string typeArgName)
     {
         if (memberName == "get_HasValue") return SType.I4; // bool
@@ -1632,10 +1895,15 @@ sealed partial class ScriptInterpreter : IDisposable
             case "Boolean": case "Char": case "SByte": case "Byte":
             case "Int16": case "UInt16": case "Int32": case "UInt32":
                 return SType.I4;
-            case "Single": case "Double":
+            case "Single":
                 return SType.R4;
+            // Wide type args ride wide (two-cell) slots.
+            case "Double":
+                return SType.R8;
+            case "Int64": case "UInt64":
+                return SType.I8;
             default:
-                return SType.O; // long/ulong/enums/ref types stay boxed
+                return SType.O; // enums/ref types stay boxed
         }
     }
 
@@ -1908,10 +2176,7 @@ sealed partial class ScriptInterpreter : IDisposable
             if (t == 0x11 || t == 0x12)
             {
                 DecompressIntAdv(blob, ref idx); // TypeDefOrRef token (also the alignment skip)
-                // CLASS (0x12) is a reference -> O. VALUETYPE (0x11) is left to inference: a host
-                // struct is Vt / a script struct is O (classified elsewhere), and an ENUM is NOT
-                // safely I4 here — an enum local zero-inited via `initobj En` takes the script-object
-                // path, so freezing it I4 regressed real fuzzed programs (oracle [False] vs interp []).
+                // VALUETYPE is left to inference: an enum zero-inited via initobj takes the script-object path, so it is not safely I4.
                 st = t == 0x12 ? SType.O : (SType?)null;
             }
             else
@@ -2036,12 +2301,61 @@ sealed partial class ScriptInterpreter : IDisposable
         _ => ReceiverBoxKind.None,
     };
 
-    // Returns (isVoid, retSType, isBool): retSType is O when isVoid is true. isBool is true only for
-    // ELEMENT_TYPE_BOOLEAN — bool collapses to I4 for storage, but the method-return boxing must
-    // still hand back a boxed bool (not int), so callers casting the result to bool don't fault.
-    static (bool isVoid, SType retSType, bool isBool) SigReturn(byte[] sig)
+    // Returns (isVoid, retSType): retSType is O when isVoid is true.
+    static (bool isVoid, SType retSType) SigReturn(byte[] sig)
     {
-        if (sig.Length < 3) return (false, SType.O, false);
+        int idx = SigReturnTypeIndex(sig);
+        if (idx < 0) return (false, SType.O);
+        byte tb = sig[idx];
+        if (tb == 0x01) return (true, SType.O); // ELEMENT_TYPE_VOID
+        SType st = tb switch
+        {
+            // char is I4 in the VM; nint/nuint stay O as boxed IntPtr.
+            0x02 or 0x03 or 0x04 or 0x05 or 0x06 or 0x07 or 0x08 or 0x09 => SType.I4,
+            0x0C => SType.R4,
+            0x0A or 0x0B => SType.I8, // long/ulong — wide slot
+            0x0D => SType.R8,         // double — wide slot
+            _ => SType.O,
+        };
+        return (false, st);
+    }
+
+    // See ParsedMethod.ReturnBoxType. A script-defined enum has no host type and stays int.
+    static Type? SigReturnBoxType(MetadataReader reader, byte[] sig, HostBinding? binding)
+    {
+        int idx = SigReturnTypeIndex(sig);
+        if (idx < 0) return null;
+        switch (sig[idx])
+        {
+            case 0x02: return typeof(bool);
+            case 0x03: return typeof(char);
+            case 0x04: return typeof(sbyte);
+            case 0x05: return typeof(byte);
+            case 0x06: return typeof(short);
+            case 0x07: return typeof(ushort);
+            case 0x09: return typeof(uint);
+            case 0x0B: return typeof(ulong);
+            case 0x11 when binding != null:
+            {
+                idx++;
+                int coded = DecompressIntAdv(sig, ref idx);
+                if ((coded & 0x03) != 1) return null;
+                try
+                {
+                    return ResolveSigTypeRef(reader, MetadataTokens.TypeReferenceHandle(coded >> 2), binding)
+                        is { IsEnum: true } t ? t : null;
+                }
+                catch { return null; }
+            }
+            default: return null;
+        }
+    }
+
+    // Index of the return type's element tag, past the calling convention, counts and custom
+    // modifiers; -1 when the blob is too short.
+    static int SigReturnTypeIndex(byte[] sig)
+    {
+        if (sig.Length < 3) return -1;
         int idx = 1; // skip calling convention byte
         DecompressIntAdv(sig, ref idx); // skip paramCount
         // skip custom modifiers (CMOD_REQD=0x1F, CMOD_OPT=0x20) each followed by a compressed type ref
@@ -2050,25 +2364,33 @@ sealed partial class ScriptInterpreter : IDisposable
             idx++; // skip modifier tag
             DecompressIntAdv(sig, ref idx); // skip encoded type reference
         }
-        if (idx >= sig.Length) return (false, SType.O, false);
-        byte tb = sig[idx];
-        if (tb == 0x01) return (true, SType.O, false); // ELEMENT_TYPE_VOID
-        SType st = tb switch
-        {
-            // 0x03 = ELEMENT_TYPE_CHAR: char is I4-typed in the VM; omitting it left a char return
-            // (e.g. String.get_Chars) boxed in an O slot, read back as 0. (found by fuzzing.)
-            // nint/nuint (0x18/0x19) stay O: boxed IntPtr, no 64-bit truncation.
-            0x02 or 0x03 or 0x04 or 0x05 or 0x06 or 0x07 or 0x08 or 0x09 => SType.I4,
-            0x0C => SType.R4,
-            0x0A or 0x0B => SType.I8, // long/ulong — wide slot
-            0x0D => SType.R8,         // double — wide slot
-            _ => SType.O,
-        };
-        return (false, st, tb == 0x02); // 0x02 = ELEMENT_TYPE_BOOLEAN
+        return idx < sig.Length ? idx : -1;
     }
 
     // Parse explicit parameter types from a method signature blob.
     // Returns SType[] of length = explicit param count (not counting implicit `this`).
+    // Per explicit parameter: 4 for uint (0x09), 8 for ulong (0x0B), 0 otherwise; null when none is
+    // unsigned. See HostEntry.UnsignedParams.
+    static byte[]? UnsignedParamKinds(byte[] sig)
+    {
+        if (sig.Length < 2) return null;
+        int idx = 1;
+        int paramCount = DecompressIntAdv(sig, ref idx);
+        if (paramCount == 0) return null;
+        while (idx < sig.Length && (sig[idx] == 0x1F || sig[idx] == 0x20)) { idx++; DecompressIntAdv(sig, ref idx); }
+        if (idx < sig.Length) SkipSigType(sig, ref idx);
+        byte[]? kinds = null;
+        for (int p = 0; p < paramCount && idx < sig.Length; p++)
+        {
+            while (idx < sig.Length && (sig[idx] == 0x1F || sig[idx] == 0x20)) { idx++; DecompressIntAdv(sig, ref idx); }
+            if (idx >= sig.Length) break;
+            byte tb = sig[idx];
+            if (tb == 0x09 || tb == 0x0B) (kinds ??= new byte[paramCount])[p] = tb == 0x09 ? (byte)4 : (byte)8;
+            if (!SkipSigType(sig, ref idx)) break;
+        }
+        return kinds;
+    }
+
     static SType[] SigParamSTypes(byte[] sig)
     {
         if (sig.Length < 2) return Array.Empty<SType>();
@@ -2089,7 +2411,7 @@ sealed partial class ScriptInterpreter : IDisposable
             while (idx < sig.Length && (sig[idx] == 0x1F || sig[idx] == 0x20))
             { idx++; DecompressIntAdv(sig, ref idx); }
             if (idx >= sig.Length) break;
-            byte tb = sig[idx++];
+            byte tb = sig[idx];
             result[p] = tb switch
             {
                 // 0x03 = ELEMENT_TYPE_CHAR — I4-typed in the VM (see SigReturn).
@@ -2100,11 +2422,11 @@ sealed partial class ScriptInterpreter : IDisposable
                 0x0D => SType.R8,         // double — wide slot
                 _ => SType.O,
             };
-            // VALUETYPE (0x11) and CLASS (0x12) are followed by a compressed type token — skip it.
-            if (tb == 0x11 || tb == 0x12) DecompressIntAdv(sig, ref idx);
-            // Array/generic params carry a nested type — skip it so the next param's tag is read
-            // from the right position (e.g. `(int[] a, MyStruct s)` would otherwise desync).
-            else if (tb == 0x1D || tb == 0x15) SkipSigType(sig, ref idx);
+            // Advance over the WHOLE type (coded token, byref/array inner type, generic
+            // instantiation with all its arguments, VAR index) so the next parameter's tag is read
+            // from the right byte. Skipping only part of a compound type mistyped every later
+            // parameter: `(Action<Node,S> f, Node n, S s)` read `n` as I4 and lost `s`'s struct-ness.
+            if (!SkipSigType(sig, ref idx)) break;
         }
         return result;
     }
@@ -2121,15 +2443,11 @@ sealed partial class ScriptInterpreter : IDisposable
         { idx++; DecompressIntAdv(sig, ref idx); }
         if (idx >= sig.Length) return (0, null);
 
-        int retTok = 0;
-        byte retTb = sig[idx++];
-        if (retTb == 0x11 || retTb == 0x12)
-        {
-            int coded = DecompressIntAdv(sig, ref idx);
-            if (retTb == 0x11 && (coded & 0x03) == 0)
-                retTok = MetadataTokens.GetToken(MetadataTokens.TypeDefinitionHandle(coded >> 2));
-        }
-        else if (retTb == 0x1D) SkipSigType(sig, ref idx); // SZARRAY return
+        // Peek the tag, capture a VALUETYPE TypeDef, then advance over the WHOLE type with
+        // SkipSigType — a partial skip of a compound type (generic instantiation, byref) misreads
+        // every later parameter (see SigParamSTypes).
+        int retTok = ScriptStructTypeDefAt(sig, idx);
+        if (!SkipSigType(sig, ref idx)) return (retTok, null);
 
         int[]? paramToks = null;
         for (int pi = 0; pi < paramCount && idx < sig.Length; pi++)
@@ -2137,18 +2455,21 @@ sealed partial class ScriptInterpreter : IDisposable
             while (idx < sig.Length && (sig[idx] == 0x1F || sig[idx] == 0x20))
             { idx++; DecompressIntAdv(sig, ref idx); }
             if (idx >= sig.Length) break;
-            byte tb = sig[idx++];
-            if (tb == 0x11 || tb == 0x12)
-            {
-                int coded = DecompressIntAdv(sig, ref idx);
-                if (tb == 0x11 && (coded & 0x03) == 0)
-                    (paramToks ??= new int[paramCount])[pi] =
-                        MetadataTokens.GetToken(MetadataTokens.TypeDefinitionHandle(coded >> 2));
-            }
-            else if (tb == 0x1D) SkipSigType(sig, ref idx); // SZARRAY param
-            else if (tb == 0x15) SkipSigType(sig, ref idx); // GENERICINST — conservative skip
+            int tok = ScriptStructTypeDefAt(sig, idx);
+            if (tok != 0) (paramToks ??= new int[paramCount])[pi] = tok;
+            if (!SkipSigType(sig, ref idx)) break;
         }
         return (retTok, paramToks);
+    }
+
+    // The TypeDef token when the sig type at `idx` is VALUETYPE over a type of this assembly (a
+    // script-defined struct); 0 for anything else. Does not advance.
+    static int ScriptStructTypeDefAt(byte[] sig, int idx)
+    {
+        if (idx >= sig.Length || sig[idx] != 0x11) return 0;
+        int i = idx + 1;
+        int coded = DecompressIntAdv(sig, ref i);
+        return (coded & 0x03) == 0 ? MetadataTokens.GetToken(MetadataTokens.TypeDefinitionHandle(coded >> 2)) : 0;
     }
 
     static int DecompressInt(byte[] b, int i)
@@ -2207,6 +2528,11 @@ sealed partial class ScriptInterpreter : IDisposable
                         return SType.I4;
                     case 0x0C:
                         return SType.R4;
+                    // Wide type args need wide slots; typed O, consumers would apply 32-bit ops to the boxed long.
+                    case 0x0A: case 0x0B:
+                        return SType.I8;
+                    case 0x0D:
+                        return SType.R8;
                     case 0x11: // VALUETYPE coded index — enum type args ride I4
                     {
                         int c = b + 1;
@@ -2457,8 +2783,148 @@ sealed partial class ScriptInterpreter : IDisposable
                 var inner = DecodeSigType(reader, blob, ref idx, binding);
                 return inner?.MakeArrayType();
             }
+            case 0x14: // ARRAY: element type, then rank, sizes and lower bounds
+            {
+                var inner = DecodeSigType(reader, blob, ref idx, binding);
+                if (inner == null) return null;
+                int rank = DecompressIntAdv(blob, ref idx);
+                for (int n = 0; n < 2; n++)
+                {
+                    int count = DecompressIntAdv(blob, ref idx);
+                    for (int i = 0; i < count; i++) DecompressIntAdv(blob, ref idx);
+                }
+                return inner.MakeArrayType(rank);
+            }
             default: return null; // unsupported tag — fall through
         }
+    }
+
+    // Classify a `callvirt X::Invoke(...)` whose token didn't resolve to a host or script method as a
+    // SCRIPT-TYPED DELEGATE invoke — the delegate type mentions a script type, so it has no runtime
+    // System.Type and its value is a ScriptDelegate (see the invoke_script_delegate op). Returns the
+    // Invoke arity + return classification the lowerer needs to type the result slot. False (leaving the
+    // call to fall through to notSupported) unless: the member is named "Invoke", its parent is a generic
+    // instantiation that does NOT fully resolve to a host Type (i.e. it names a script type), and that
+    // instantiation's open generic definition is a delegate family (System.Action`N / System.Func`N / a
+    // custom host generic delegate). retSType mirrors the host call_host dst typing: I4/R4 for a numeric
+    // Func result, O otherwise; sdVoid true for Action.
+    static bool TryClassifyScriptDelegateInvoke(
+        ParsedAssembly asm, int tok, out int argc, out bool isVoid, out SType retSType)
+    {
+        argc = 0; isVoid = true; retSType = SType.O;
+        if (asm.HostSurface == null) return false;
+        try
+        {
+            var h = MetadataTokens.EntityHandle(tok);
+            if (h.Kind != HandleKind.MemberReference) return false;
+            var mr = asm.Reader.GetMemberReference((MemberReferenceHandle)h);
+            if (asm.Reader.GetString(mr.Name) != "Invoke") return false;
+            if (mr.Parent.Kind != HandleKind.TypeSpecification) return false;
+            var spec = (TypeSpecificationHandle)mr.Parent;
+            // Fully host-resolvable delegate types are handled by the normal host path — this
+            // classifier is only for a delegate type with no runtime Type (it names a script type).
+            if (ResolveClosedSpecType(asm.Reader, spec, asm.HostSurface) != null) return false;
+            // ...and positively names a script type: a host delegate the binding merely failed to
+            // resolve (nested host type, type outside the binding) keeps its host shim path.
+            if (!TypeSpecNamesScriptType(asm.Reader, spec)) return false;
+            if (!TypeSpecOpenDefIsDelegate(asm.Reader, spec)) return false;
+
+            var sig = asm.Reader.GetBlobBytes(mr.Signature);
+            argc = DecompressInt(sig, 1); // paramCount, after the calling-convention byte
+            (isVoid, retSType) = SigReturn(sig);
+            // A Func<...,TResult>::Invoke returns the generic VAR `!n`; resolve it against the
+            // TypeSpec's type args (SigReturn maps the raw VAR tag to O). Void (Action) stays void.
+            // UPGRADE only, like the call_host path: a concrete return (Predicate<T> → bool,
+            // Comparison<T> → int) is already typed by SigReturn, and GenericVarReturnSType answers O
+            // for any non-VAR return — overwriting bool with O made `if (p(n))` a null test on a box.
+            if (!isVoid && retSType == SType.O)
+            {
+                var d = GenericVarReturnSType(asm.Reader, spec, sig, asm.HostSurface);
+                if (d != SType.O) retSType = d;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
+
+    // True when a closed generic instantiation (TypeSpec) names a type DEFINED IN THE SCRIPT anywhere
+    // in its type arguments — `Action<Node>`, `Func<List<Node>, int>`. This is the positive test for
+    // "script-typed delegate": "the host could not resolve it" is not the same thing (a host nested
+    // type or a type outside the binding also fails to resolve, and must keep its host path).
+    static bool TypeSpecNamesScriptType(MetadataReader reader, TypeSpecificationHandle spec)
+    {
+        try
+        {
+            var blob = reader.GetBlobBytes(reader.GetTypeSpecification(spec).Signature);
+            int idx = 0;
+            return SigTypeNamesScriptType(blob, ref idx);
+        }
+        catch { return false; }
+    }
+
+    // The ctor MemberRef of a `newobj D::.ctor(object, IntPtr)` delegate construction: true when D is
+    // a generic instantiation naming a script type (see TypeSpecNamesScriptType).
+    static bool CtorParentNamesScriptType(ParsedAssembly asm, int ctorTok)
+    {
+        try
+        {
+            var h = MetadataTokens.EntityHandle(ctorTok);
+            if (h.Kind != HandleKind.MemberReference) return false;
+            var mr = asm.Reader.GetMemberReference((MemberReferenceHandle)h);
+            return mr.Parent.Kind == HandleKind.TypeSpecification
+                && TypeSpecNamesScriptType(asm.Reader, (TypeSpecificationHandle)mr.Parent);
+        }
+        catch { return false; }
+    }
+
+    // Walk one sig type (II.23.2.12) — the same grammar DecodeSigType decodes — answering whether a
+    // TypeDef (table tag 0: a type of this assembly, i.e. a script type) appears anywhere in it.
+    // Returns false and stops at any tag it does not know, so an unknown shape is never classified.
+    static bool SigTypeNamesScriptType(byte[] blob, ref int idx)
+    {
+        if (idx >= blob.Length) return false;
+        byte tag = blob[idx++];
+        switch (tag)
+        {
+            case 0x01: case 0x02: case 0x03: case 0x04: case 0x05: case 0x06: case 0x07:
+            case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C: case 0x0D: case 0x0E:
+            case 0x18: case 0x19: case 0x1C:
+                return false;                                    // primitives / string / object
+            case 0x13: case 0x1E: DecompressIntAdv(blob, ref idx); return false; // VAR / MVAR
+            case 0x11: case 0x12:                                // VALUETYPE / CLASS coded TypeDefOrRef
+                return (DecompressIntAdv(blob, ref idx) & 0x03) == 0;
+            case 0x10: case 0x1D: case 0x45:                     // BYREF / SZARRAY / PINNED — recurse
+                return SigTypeNamesScriptType(blob, ref idx);
+            case 0x15:                                           // GENERICINST
+            {
+                if (idx >= blob.Length) return false;
+                idx++;                                           // CLASS or VALUETYPE of the open def
+                bool any = (DecompressIntAdv(blob, ref idx) & 0x03) == 0; // a script generic def
+                int argc = DecompressIntAdv(blob, ref idx);
+                for (int i = 0; i < argc; i++)
+                    if (SigTypeNamesScriptType(blob, ref idx)) any = true;
+                return any;
+            }
+            default: return false;
+        }
+    }
+
+    // True when a TypeSpec generic instantiation's OPEN generic definition is a delegate type — even
+    // when the closed instantiation itself is unresolvable (a script type arg). Resolves only the open
+    // definition (System.Action`1, System.Func`2, a custom host delegate), which is always a host type.
+    static bool TypeSpecOpenDefIsDelegate(MetadataReader reader, TypeSpecificationHandle spec)
+    {
+        var blob = reader.GetBlobBytes(reader.GetTypeSpecification(spec).Signature);
+        if (blob.Length < 3 || blob[0] != 0x15) return false; // GENERICINST
+        int coded = DecompressInt(blob, 2);                   // [1] is the CLASS/VALUETYPE tag
+        if ((coded & 0x03) != 1) return false;                // open def must be a TypeRef (host type)
+        var tr = reader.GetTypeReference(MetadataTokens.TypeReferenceHandle(coded >> 2));
+        var name = reader.GetString(tr.Name);
+        var full = tr.Namespace.IsNil ? name : reader.GetString(tr.Namespace) + "." + name;
+        var open = FindTypeByFullName(full);
+        // Every delegate type derives directly from MulticastDelegate (reliable for open generic defs,
+        // where typeof(Delegate).IsAssignableFrom can be finicky).
+        return open != null && (open.BaseType == typeof(MulticastDelegate) || open.IsSubclassOf(typeof(Delegate)));
     }
 
     // Resolve the runtime Type a ctor MemberRef constructs — used by delegate-creation lowering,
@@ -2516,20 +2982,19 @@ sealed partial class ScriptInterpreter : IDisposable
     // definitions living outside corelib (InputFeatureUsage`1) — without a Type for them, every
     // same-arity overload set that differs only by such a parameter resolves ambiguous and lands
     // in UnboundHostMembers.
+    // By full name first: the binding's short-name lookup returns the first registered match, so a
+    // nested Space would otherwise resolve to UnityEngine.Space.
     static Type? ResolveSigTypeRef(MetadataReader reader, TypeReferenceHandle handle, HostBinding binding)
     {
-        var tr = reader.GetTypeReference(handle);
-        var name = reader.GetString(tr.Name);
-        if (binding.TryGetTypeByName(name, out var t) && t != null) return t;
-        return FindTypeByFullName(tr.Namespace.IsNil
-            ? name : reader.GetString(tr.Namespace) + "." + name);
+        var fullName = TypeRefFullName(reader, handle);
+        if (binding.TryGetTypeByFullName(fullName, out var t) && t != null) return t;
+        t = FindTypeByFullName(fullName);
+        if (t != null) return t;
+        return binding.TryGetTypeByName(reader.GetString(reader.GetTypeReference(handle).Name), out t) ? t : null;
     }
 
-    // Full-name type lookup across corelib and every loaded assembly, for signature matching only.
-    // Deliberately NOT the auto-bind resolver: no policy applies (registering nothing, we only need
-    // Type identity to pick the right overload), and results — including misses — are cached for
-    // the process (a type loaded later than its first sig miss stays unresolved; overload matching
-    // then degrades to the name+arity fallback exactly as before this lookup existed).
+    // Signature-matching lookup only, not the auto-bind resolver. Misses are cached for the process, so a
+    // late-loaded type falls back to name+arity matching.
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Type?> _sigTypeByFullName = new();
 
     static Type? FindTypeByFullName(string fullName) =>
@@ -2723,7 +3188,7 @@ sealed partial class ScriptInterpreter : IDisposable
     // Walks one ParsedMethod's IL, simulates the eval stack symbolically to determine
     // operand types, allocates frame slots, and emits uint[] IR. All methods in the
     // assembly are lowered at Load time and cached on ParsedMethod.Lowered.
-    static class IrLowerer
+    internal static class IrLowerer
     {
         // Returns a list of (methodName, reason) for any method that failed to lower.
         // Empty list means full success. Load throws when this is non-empty.
@@ -2733,11 +3198,31 @@ sealed partial class ScriptInterpreter : IDisposable
         // reload uses this so one unsupported method (e.g. SetupUI referencing a member missing on
         // the running build) doesn't poison every other reloaded method in the same file. Strict
         // (default) stays all-or-nothing for the fuzzer/tests, where a failure is a bug to surface.
+        // Environment kill switches for the optimizer, read once per Load (LowerAll refreshes
+        // them) rather than once per method. Not `static readonly`: the fuzz self-diff and
+        // LoweringConfigSelfDiffTests flip them between Loads in one process.
+#if UNITY_6000_5_OR_NEWER
+        [NoAutoStaticsCleanup]
+#endif
+        static class Knobs
+        {
+            public static bool NoOpt;
+            public static string SkipPass = "";
+
+            public static void Refresh()
+            {
+                NoOpt    = Environment.GetEnvironmentVariable("ILINTERPRETER_NOOPT") != null;
+                SkipPass = Environment.GetEnvironmentVariable("ILINTERPRETER_SKIP_PASS") ?? "";
+            }
+        }
+
         public static List<(string Name, string Reason)> LowerAll(ParsedAssembly asm, bool lenient = false)
         {
+            Knobs.Refresh();
             var failures = new List<(string, string)>();
             foreach (var m in asm.ByToken.Values)
             {
+                if (m.IsAbstractStub) continue; // interface stub: no IL; dispatch anchor only
                 try { m.Lowered = LowerMethod(m, asm); }
                 catch (NotSupportedException ex)
                 {
@@ -2771,7 +3256,9 @@ sealed partial class ScriptInterpreter : IDisposable
                     if (callees == null) continue;
                     foreach (var callee in callees)
                     {
-                        if (callee == null || callee.Lowered != null) continue;
+                        // Interface stubs legitimately have no IL — the executor resolves the
+                        // real implementation from the receiver at dispatch time.
+                        if (callee == null || callee.Lowered != null || callee.IsAbstractStub) continue;
                         var reason = $"calls '{callee.Name}', which could not be lowered: {callee.LoweringSkipReason}";
                         m.Lowered = null!;
                         if (m.IsColdEnumeratorMember || lenient) m.LoweringSkipReason = reason;
@@ -2784,12 +3271,8 @@ sealed partial class ScriptInterpreter : IDisposable
             return failures;
         }
 
-        // Concatenates every lowered method's IR into ParsedAssembly.IrBlob with branch targets
-        // rewritten blob-absolute, so the Vm can execute script-to-script calls iteratively (frame
-        // push + ip jump) under one `fixed` instead of recursing into Run(). Each method's region
-        // gets a trailing ret_void sentinel: it preserves both the old "fell off the end" return
-        // (void methods) and the lowerer's past-end fall-through branch targets, and stops
-        // execution from running into the next method's code.
+        // One blob, so script-to-script calls jump within one `fixed` instead of recursing into Run(). A trailing
+        // ret_void per method stops execution running into the next method.
         public static void BuildIrBlob(ParsedAssembly asm)
         {
             int total = 0;
@@ -3025,6 +3508,22 @@ sealed partial class ScriptInterpreter : IDisposable
             for (int i = 0; i < method.ArgCount;   i++) argTypes[i]   = slotTypes[argFrameSlot[i]];
             for (int i = 0; i < method.LocalCount; i++) localTypes[i] = slotTypes[localFrameSlot[i]];
 
+            // Parameters holding a BOXED script struct (an O ScriptObject: the struct has a
+            // string/long/double field, so it has no flat layout). PushArg clones these on load for
+            // struct copy semantics. Index space is the lowerer's (slot 0 = `this` on instance
+            // methods, never cloned: struct `this` is byref); ArgScriptStructTypeDefs is per
+            // signature parameter. Flat struct params are Vt, byref params are not recorded.
+            var argIsBoxedSc = new bool[method.ArgCount];
+            if (method.ArgScriptStructTypeDefs is { } argScTdsL)
+            {
+                int thisOff = method.IsStatic ? 0 : 1;
+                for (int i = thisOff; i < method.ArgCount; i++)
+                {
+                    int sigIdx = i - thisOff;
+                    argIsBoxedSc[i] = sigIdx < argScTdsL.Length && argScTdsL[sigIdx] != 0 && argTypes[i] == SType.O;
+                }
+            }
+
             // A script-defined struct local is always an O ScriptObject. PreClassifyLocals infers a
             // local's type from the first value stored into it, and a generic `ldelem <T>` (from
             // `s = arr[i]`) can be mis-inferred as I4 — which would then suppress clone-on-load and
@@ -3095,16 +3594,10 @@ sealed partial class ScriptInterpreter : IDisposable
             // C# always emits immediately after (`ldnull|recv[; dup]; ld(virt)ftn M; newobj D`).
             // Anything else between them is unsupported IL for this lowerer.
             int pendingFtnTok = 0;
+            bool pendingFtnVirt = false; // ldvirtftn (vs ldftn): resolve the override at delegate creation
 
-            // Byref locals carry an ADDRESS. Roslyn spills a managed pointer (&x.f from ldflda,
-            // &a[i] from ldelema, &local from ldloca) into a local when control flow sits between
-            // the address and its use — e.g. `x.f op= (cond switch {...})` or `a[i].Mut((cond)
-            // switch {...})`, where the switch-expr's branches force the spill. That address is a
-            // lowering-time PHANTOM (per-slot addr* metadata, no runtime value), so a plain
-            // stloc/ldloc dropped it and the later stind/call saw a non-address operand. Carry the
-            // phantom through the local by stashing its metadata ON THE LOCAL'S FRAME SLOT (the
-            // addr* arrays are per-slot and stable) and restoring a fresh phantom on load.
-            // (found by fuzzing: switch-expr in a compound-assign RHS / struct-array Mut arg.)
+            // Roslyn spills a byref (a lowering-time phantom) into a local around branches. A plain stloc/ldloc would
+            // drop it, so its metadata is stashed on the local's frame slot and restored on load.
             bool TryStoreLocalPhantom(int localIdx)
             {
                 int src = evalStack[sp - 1].Item1;
@@ -3137,12 +3630,8 @@ sealed partial class ScriptInterpreter : IDisposable
             int ip = 0;
             while (ip < il.Length)
             {
-                // The addr phantom tables are indexed by frame slot and evalStack by stack depth;
-                // both start at a size that covers ordinary methods, but generated/pathological
-                // code can allocate thousands of temp slots (found by fuzzing: IndexOutOfRange on
-                // addrTagBySlot). Grow here, once per instruction — no single instruction
-                // allocates anywhere near 256 slots, and the locals are re-read by every helper
-                // call below, so Array.Resize's new arrays propagate.
+                // Generated code can allocate thousands of temp slots, so grow the per-slot tables here. Every helper
+                // re-reads the locals, so Array.Resize propagates.
                 if (frameSize + 256 > addrTagBySlot.Length)
                 {
                     int oldCap = addrTagBySlot.Length;
@@ -3226,9 +3715,22 @@ sealed partial class ScriptInterpreter : IDisposable
                             evalStack[sp++] = (phDup, SType.O);
                             break;
                         }
+                        // `dup` of a flat struct copies every byte; a 4-byte mov would leave later fields stale.
+                        if (t == SType.Vt && slotStructs[src] is { } dupLay)
+                        {
+                            int vdst = AllocStructSlot(ref frameSize, slotTypes, slotStructs, dupLay);
+                            evalStack[sp++] = (vdst, SType.Vt);
+                            Emit3(ir, irToIl, Op.mov_vt, vdst, src, instrStart);
+                            break;
+                        }
                         int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, t, null);
                         evalStack[sp++] = (dst, t);
-                        Emit3(ir, irToIl, Op.mov, dst, src, instrStart);
+                        // A boxed script-struct rides an O slot, so a plain mov would alias the two
+                        // copies — release codegen's `ldloc; dup; stloc` then let a write through one
+                        // corrupt the other. clone_sc clones only script-structs and passes
+                        // references through, so it is correct for every O value (strings/arrays/
+                        // class instances keep their identity).
+                        Emit3(ir, irToIl, t == SType.O ? Op.clone_sc : Op.mov, dst, src, instrStart);
                         break;
                     }
 
@@ -3337,12 +3839,12 @@ sealed partial class ScriptInterpreter : IDisposable
                     }
 
                     // --- Args ---
-                    case ILOpCode.Ldarg_0: PushArg(evalStack, ref sp, 0, argTypes, argFrameSlot); break;
-                    case ILOpCode.Ldarg_1: PushArg(evalStack, ref sp, 1, argTypes, argFrameSlot); break;
-                    case ILOpCode.Ldarg_2: PushArg(evalStack, ref sp, 2, argTypes, argFrameSlot); break;
-                    case ILOpCode.Ldarg_3: PushArg(evalStack, ref sp, 3, argTypes, argFrameSlot); break;
-                    case ILOpCode.Ldarg_s: PushArg(evalStack, ref sp, il[ip++], argTypes, argFrameSlot); break;
-                    case ILOpCode.Ldarg:   PushArg(evalStack, ref sp, ReadU16(il, ref ip), argTypes, argFrameSlot); break;
+                    case ILOpCode.Ldarg_0: PushArg(ir, irToIl, evalStack, ref sp, ref frameSize, slotTypes, slotStructs, argIsBoxedSc, instrStart, 0, argTypes, argFrameSlot); break;
+                    case ILOpCode.Ldarg_1: PushArg(ir, irToIl, evalStack, ref sp, ref frameSize, slotTypes, slotStructs, argIsBoxedSc, instrStart, 1, argTypes, argFrameSlot); break;
+                    case ILOpCode.Ldarg_2: PushArg(ir, irToIl, evalStack, ref sp, ref frameSize, slotTypes, slotStructs, argIsBoxedSc, instrStart, 2, argTypes, argFrameSlot); break;
+                    case ILOpCode.Ldarg_3: PushArg(ir, irToIl, evalStack, ref sp, ref frameSize, slotTypes, slotStructs, argIsBoxedSc, instrStart, 3, argTypes, argFrameSlot); break;
+                    case ILOpCode.Ldarg_s: PushArg(ir, irToIl, evalStack, ref sp, ref frameSize, slotTypes, slotStructs, argIsBoxedSc, instrStart, il[ip++], argTypes, argFrameSlot); break;
+                    case ILOpCode.Ldarg:   PushArg(ir, irToIl, evalStack, ref sp, ref frameSize, slotTypes, slotStructs, argIsBoxedSc, instrStart, ReadU16(il, ref ip), argTypes, argFrameSlot); break;
                     case ILOpCode.Starg_s: StoreArg(ir, irToIl, evalStack, ref sp, il[ip++], argTypes, argFrameSlot, slotTypes, slotStructs, ref frameSize, instrStart); break;
                     case ILOpCode.Starg:   StoreArg(ir, irToIl, evalStack, ref sp, ReadU16(il, ref ip), argTypes, argFrameSlot, slotTypes, slotStructs, ref frameSize, instrStart); break;
 
@@ -3473,11 +3975,7 @@ sealed partial class ScriptInterpreter : IDisposable
                     case ILOpCode.Box:
                     {
                         int tok = BitConverter.ToInt32(il, ip); ip += 4;
-                        // Materialize a REAL, correctly-typed boxed object for primitive value types.
-                        // Leaving box a no-op kept the value in its I4/R4 slot: the target `object`
-                        // local was then classified I4 (so `object a=5; object b=5; a==b` compared by
-                        // value, not reference) and bool/char boxed as int (Debug.Log(true) -> "1").
-                        // Reference types are already O (box is identity); flat structs box on store.
+                        // Box primitives for real: a no-op box would make `object` locals compare by value and box bool as int.
                         int tc = BoxPrimTypeCode(asm, tok);
                         if (tc >= 0)
                         {
@@ -3555,8 +4053,10 @@ sealed partial class ScriptInterpreter : IDisposable
                         if (st == SType.I4) break; // already int
                         int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.I4, null);
                         evalStack[sp - 1] = (dst, SType.I4);
+                        // An O source is a boxed numeric: a coercing mov truncates it, where conv_r4_i4 would read raw float bits.
                         var cvOp = st == SType.I8 ? Op.conv_i4_i8
                                  : st == SType.R8 ? Op.conv_i4_r8
+                                 : st == SType.O ? Op.mov
                                  : Op.conv_r4_i4;
                         Emit3(ir, irToIl, cvOp, dst, src, instrStart);
                         break;
@@ -3572,6 +4072,10 @@ sealed partial class ScriptInterpreter : IDisposable
                         Op cvOp;
                         if (st == SType.R4) { if (zext) goto notSupported; cvOp = Op.conv_i8_r4; }
                         else if (st == SType.R8) { if (zext) goto notSupported; cvOp = Op.conv_i8_r8; }
+                        // O source is a boxed numeric (generic call result): a coercing mov reads
+                        // it via RdI8/CoerceBoxedI8, which keeps the full 64 bits — conv_i8_i4 would
+                        // truncate a boxed long through int first (see Conv_i4).
+                        else if (st == SType.O) cvOp = Op.mov;
                         else cvOp = zext ? Op.conv_i8_u4 : Op.conv_i8_i4;
                         int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.I8, null);
                         evalStack[sp - 1] = (dst, SType.I8);
@@ -3636,20 +4140,20 @@ sealed partial class ScriptInterpreter : IDisposable
                         evalStack[sp - 1] = (dst, SType.R4);
                         var cvOp = st == SType.I8 ? Op.conv_r4_i8
                                  : st == SType.R8 ? Op.conv_r4_r8
+                                 : st == SType.O ? Op.mov // boxed numeric → R4 via CoerceBoxedR4 (see Conv_i4)
                                  : Op.conv_i4_r4;
                         Emit3(ir, irToIl, cvOp, dst, src, instrStart);
                         break;
                     }
                     case ILOpCode.Conv_r8:
                     {
-                        // Honest double now that R8 slots exist (this retires the double-as-float
-                        // divergence the analyzer guarded with MS002).
                         var (src, st) = evalStack[sp - 1];
                         if (st == SType.R8) break;
                         int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.R8, null);
                         evalStack[sp - 1] = (dst, SType.R8);
                         var cvOp = st == SType.I8 ? Op.conv_r8_i8
                                  : st == SType.R4 ? Op.conv_r8_r4
+                                 : st == SType.O ? Op.mov // boxed numeric → R8 via RdR8/CoerceBoxedR8 (see Conv_i4)
                                  : Op.conv_r8_i4;
                         Emit3(ir, irToIl, cvOp, dst, src, instrStart);
                         break;
@@ -3971,8 +4475,58 @@ sealed partial class ScriptInterpreter : IDisposable
                     case ILOpCode.Callvirt:
                     {
                         int tok = BitConverter.ToInt32(il, ip); ip += 4;
+                        // A plain `call` on a member that also has a virtual binding (`base.ToString()`)
+                        // must bind statically: use the non-virtual entry Parse registered beside it.
+                        if (op == ILOpCode.Call && asm.HostCalls.ContainsKey(tok | NonVirtualCallBit))
+                            tok |= NonVirtualCallBit;
                         int tokIdx = tokens.Count; tokens.Add(tok);
                         int ctok = constrainedTok; constrainedTok = 0; // consume the prefix, if any
+                        // `callvirt` dispatches on the receiver's runtime type; a plain `call` binds
+                        // statically. C# emits `call` (not callvirt) for `base.M()`, so a base call to a
+                        // virtual method must stay statically bound — hence the opcode is load-bearing.
+                        bool isCallvirt = op == ILOpCode.Callvirt;
+
+                        // `f(args)` where f's TYPE names a script type (e.g. Action<Node>) compiles to
+                        // `callvirt <ScriptTypedDelegate>::Invoke(args)`. Its Invoke is a TypeSpec MemberRef
+                        // that the binding ALSO resolves to a host DynamicInvoke shim (Action`1::Invoke keyed
+                        // by short name), so it would otherwise take the CLR call_host path and fault trying
+                        // to cast the ScriptDelegate to System.Delegate. Intercept BEFORE resolution — but
+                        // only when the delegate type mentions a script type (TryClassify... returns false
+                        // for a host-typed Action<int>, which keeps its working CLR delegate + shim path).
+                        if (isCallvirt && !asm.ByToken.ContainsKey(tok)
+                            && TryClassifyScriptDelegateInvoke(asm, tok, out int sdArgc, out bool sdVoid, out SType sdRet))
+                        {
+                            // The receiver (the delegate value) sits below the explicit args; re-enter the
+                            // VM on the delegate's target. Executor boxes each arg by slot type (call_host's
+                            // slow-path marshalling). A null receiver at runtime is a real null-deref (C#
+                            // short-circuits `?.Invoke` before this op), reported by the executor.
+                            int spBase = sp - sdArgc - 1;
+                            int recvSlot = evalStack[spBase].slot;
+                            if (recvSlot < 0 || addrTagBySlot[recvSlot] != -2)
+                                goto notSupported; // delegate value must be a plain O reference
+                            // Explicit args must be plain values (no ldloca/ldflda byref phantoms — ref/out
+                            // delegate params are unsupported, matching the CLR adapter path).
+                            for (int k = 0; k < sdArgc; k++)
+                            {
+                                int aSlot = evalStack[spBase + 1 + k].slot;
+                                if (aSlot >= 0 && addrTagBySlot[aSlot] != -2) goto notSupported;
+                            }
+                            int dst = sdVoid ? -1
+                                : (sdRet is SType.I4 or SType.R4 or SType.I8 or SType.R8)
+                                    ? AllocSlot(ref frameSize, slotTypes, slotStructs, sdRet, null)
+                                    : AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
+                            ir.Add((uint)Op.invoke_script_delegate); irToIl.Add(instrStart);
+                            ir.Add((uint)(sdVoid ? -1 : dst)); irToIl.Add(instrStart);
+                            ir.Add((uint)tokIdx); irToIl.Add(instrStart);
+                            ir.Add((uint)recvSlot); irToIl.Add(instrStart);
+                            ir.Add((uint)sdArgc); irToIl.Add(instrStart);
+                            for (int k = 0; k < sdArgc; k++)
+                            { ir.Add((uint)evalStack[spBase + 1 + k].slot); irToIl.Add(instrStart); }
+                            sp = spBase;
+                            if (!sdVoid) evalStack[sp++] = (dst, sdRet);
+                            ensuredScriptSlots.Clear();
+                            break;
+                        }
 
                         if (asm.ByToken.TryGetValue(tok, out var callee))
                         {
@@ -4137,7 +4691,10 @@ sealed partial class ScriptInterpreter : IDisposable
                                         goto notSupported;
                                 }
                                 // [call_script, dst, tok_idx, argc, arg0, arg1, ...]
-                                ir.Add((uint)Op.call_script); irToIl.Add(instrStart);
+                                // callvirt on a virtual script method dispatches on the RECEIVER's
+                                // runtime type; plain `call` (base.M()) stays statically bound.
+                                bool virtDispatch = op == ILOpCode.Callvirt && callee.IsVirtual && !callee.IsStatic;
+                                ir.Add((uint)(virtDispatch ? Op.call_script_virt : Op.call_script)); irToIl.Add(instrStart);
                                 ir.Add((uint)(isVoid ? -1 : dst)); irToIl.Add(instrStart);
                                 ir.Add((uint)tokIdx); irToIl.Add(instrStart);
                                 ir.Add((uint)argc); irToIl.Add(instrStart);
@@ -4245,12 +4802,7 @@ sealed partial class ScriptInterpreter : IDisposable
                                 }
                                 else if (addrTag == -3)
                                 {
-                                    // Array-element receiver (`a[i].ToString()`): mirror the script-call
-                                    // resolution — materialize the element. Flat struct elements load
-                                    // into a Vt temp; scalar/ref elements box through ldelem_o (its
-                                    // executor dispatches on the array's runtime type). Previously this
-                                    // tag was unhandled here and the executor read a never-written O
-                                    // phantom slot: null receiver (found by fuzzing).
+                                    // Materialize the array element first, or the executor reads a never-written phantom slot (null receiver).
                                     int arrS2 = addrFldObjBySlot[recvSlotRaw];
                                     int idxS2 = addrFldTokBySlot[recvSlotRaw];
                                     addrTagBySlot[recvSlotRaw] = -2;
@@ -4278,12 +4830,8 @@ sealed partial class ScriptInterpreter : IDisposable
                                     int fldTok  = tokens[fldToki];
                                     asm.FieldSTypes.TryGetValue(fldTok, out var fldSt);
                                     bool isScField = asm.FieldSlots.TryGetValue(fldTok, out var fldFs);
-                                    // A Vt field (a flat HOST struct stored inline in PrimBytes —
-                                    // e.g. Roslyn SPILLS a struct receiver into an iterator
-                                    // state-machine field around a switch expression's branches)
-                                    // needs a layout-carrying struct slot and a byte-range copy;
-                                    // the ldfld_sc_o fallback read RefSlots at a PrimBytes offset
-                                    // and threw IndexOutOfRange (found by fuzzing).
+                                    // A flat host struct field needs a layout-carrying slot and a byte copy; ldfld_sc_o would read RefSlots
+                                    // at a PrimBytes offset.
                                     var fldVtLay = isScField && fldSt == SType.Vt
                                         ? fldFs.Item1.VtFieldLayouts?[fldFs.Item2] : null;
                                     recvSlot = fldVtLay != null
@@ -4291,10 +4839,7 @@ sealed partial class ScriptInterpreter : IDisposable
                                         : AllocSlot(ref frameSize, slotTypes, slotStructs, fldSt, null);
                                     if (isScField)
                                     {
-                                        // Prefer the COMPOSED offset when the phantom accumulated one
-                                        // (`o.sf.f1`: sf's base + f1's offset) — recomputing from the
-                                        // token alone gives f1's offset within sf, dropping sf's base
-                                        // and reading the wrong PrimBytes (found by fuzzing).
+                                        // Prefer the composed offset (`o.sf.f1`); the token alone drops sf's base.
                                         int composed = addrFldOffBySlot[recvSlotRaw];
                                         int fldOff = composed >= 0 ? composed : fldFs.Item1.FieldOffsets[fldFs.Item2];
                                         var fldOp2 = fldVtLay != null ? Op.ldfld_sc_vt
@@ -4335,19 +4880,8 @@ sealed partial class ScriptInterpreter : IDisposable
                                 recvSlot = boxedEnumRecv;
                             }
 
-                            // Receiver inside a FLAT struct slot with no Vt-aware entry (no
-                            // ReceiverStruct, no AccessorOffset — typically an inherited virtual
-                            // like Object.ToString reached via `constrained.`). RdObj on a Vt slot
-                            // yields null, so the value must be materialized first. Two shapes:
-                            //  • constrained to the slot's OWN struct type (`"impact" + quaternion`
-                            //    → constrained callvirt Object.ToString when the struct overrides
-                            //    it): the receiver is the WHOLE struct — box it (box_vt) and
-                            //    dispatch virtually on the box. Without the constrained-type check
-                            //    the field extraction below misread the struct's first field as
-                            //    the receiver (Quaternion printed as its x component).
-                            //  • constrained to a PRIMITIVE field (`v.f0.ToString()`, or a struct
-                            //    array element's field): extract the primitive at its byte offset
-                            //    into a typed slot (found by fuzzing: ToString returned "").
+                            // A Vt receiver with no Vt-aware entry must be materialized: box the whole struct when constrained to
+                            // its own type, else extract the primitive field at its offset.
                             if (hostEntry.ReceiverStruct == null && hostEntry.Binding.AccessorOffset < 0
                                 && recvSlot >= 0 && recvSlot < slotTypes.Count
                                 && slotTypes[recvSlot] == SType.Vt && slotStructs[recvSlot] is { } lay0)
@@ -4569,6 +5103,7 @@ sealed partial class ScriptInterpreter : IDisposable
                     case ILOpCode.Ldvirtftn:
                     {
                         pendingFtnTok = BitConverter.ToInt32(il, ip); ip += 4;
+                        pendingFtnVirt = true;
                         // Pops the dup'd receiver copy, pushes the fn pointer placeholder — the
                         // original receiver stays beneath for the delegate newobj.
                         evalStack[sp - 1] = (-1, SType.I4);
@@ -4584,23 +5119,42 @@ sealed partial class ScriptInterpreter : IDisposable
                         {
                             // Delegate construction: `recv|null; ftn; newobj D::.ctor(object, IntPtr)`.
                             int ftnTok = pendingFtnTok; pendingFtnTok = 0;
+                            bool ftnVirt = pendingFtnVirt; pendingFtnVirt = false;
                             var delegateType = ResolveCtorParentType(asm, tok);
-                            if (delegateType == null || !typeof(Delegate).IsAssignableFrom(delegateType))
+                            // A delegate TYPE that names a script type (e.g. Action<Node>) has NO runtime
+                            // System.Type — ResolveCtorParentType returns null because MakeGenericType needs
+                            // a real Type for the script-class arg. We can't build a CLR delegate over it (a
+                            // CLR Invoke(Node) can't carry a ScriptObject), so lower to an internal
+                            // ScriptDelegate over the interpreted target and invoke it by VM re-entry. A
+                            // host-resolvable delegate type keeps the CLR ScriptDelegateAdapter path below.
+                            // Positive test: the type ARGUMENTS must name a script type. A host delegate the
+                            // binding merely failed to resolve (nested host type, type outside the binding)
+                            // is not script-typed and keeps the unresolvable-type rejection below.
+                            bool scriptTyped = delegateType == null && CtorParentNamesScriptType(asm, tok);
+                            if (!scriptTyped && !typeof(Delegate).IsAssignableFrom(delegateType))
                                 throw new NotSupportedException(
                                     $"IR lowering: delegate construction in '{method.Name}' at IL+0x{instrStart:X4}" +
                                     $" over an unresolvable delegate type (token 0x{tok:X8})");
-                            var site = new DelegateSite { DelegateType = delegateType };
+                            var site = new DelegateSite { DelegateType = delegateType! };
                             if (asm.ByToken.TryGetValue(ftnTok, out var scriptTarget))
+                            {
                                 site.ScriptMethod = scriptTarget;
-                            else if (asm.HostCalls.TryGetValue(ftnTok, out var hostTarget)
+                                // ldvirtftn resolves the override once, from the receiver; plain ldftn (`base.M`) stays static.
+                                site.VirtualResolve = ftnVirt && scriptTarget.IsVirtual && !scriptTarget.IsStatic;
+                            }
+                            else if (!scriptTyped && asm.HostCalls.TryGetValue(ftnTok, out var hostTarget)
                                      && (hostTarget.ResolvedMethod ?? hostTarget.Binding.Method as MethodInfo) is { } mi)
                                 site.HostMethod = mi;
                             else
                             {
                                 asm.TokenNames.TryGetValue(ftnTok, out var ftnName);
-                                throw new NotSupportedException(
-                                    $"IR lowering: method group '{ftnName ?? $"token 0x{ftnTok:X8}"}' in " +
-                                    $"'{method.Name}' at IL+0x{instrStart:X4} did not resolve to a host or script method");
+                                throw new NotSupportedException(scriptTyped
+                                    ? $"IR lowering: a delegate whose type names a script type in '{method.Name}' " +
+                                      $"at IL+0x{instrStart:X4} targets '{ftnName ?? $"token 0x{ftnTok:X8}"}', which is " +
+                                      "not an interpreted method — script-typed delegates are supported only over " +
+                                      "script methods and lambdas"
+                                    : $"IR lowering: method group '{ftnName ?? $"token 0x{ftnTok:X8}"}' in " +
+                                      $"'{method.Name}' at IL+0x{instrStart:X4} did not resolve to a host or script method");
                             }
                             (delegateSiteByTokIdx ??= new Dictionary<int, DelegateSite>())[tokIdx] = site;
 
@@ -4608,6 +5162,8 @@ sealed partial class ScriptInterpreter : IDisposable
                             if (recvSlot < 0 || addrTagBySlot[recvSlot] != -2)
                                 goto notSupported; // phantom/placeholder receiver — not a plain O value
                             int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
+                            // Always new_delegate; the executor picks the ScriptDelegate path when the
+                            // site's DelegateType is null (scriptTyped) — no separate op needed.
                             ir.Add((uint)Op.new_delegate); irToIl.Add(instrStart);
                             ir.Add((uint)dst); irToIl.Add(instrStart);
                             ir.Add((uint)tokIdx); irToIl.Add(instrStart);
@@ -4899,6 +5455,17 @@ sealed partial class ScriptInterpreter : IDisposable
                             var ldfldOp = fst == SType.I4 ? Op.ldfld_i4 : fst == SType.R4 ? Op.ldfld_r4 : Op.ldfld_o;
                             Emit4(ir, irToIl, ldfldOp, dst2, actualObj, tokIdx, instrStart);
                         }
+                        // Wide (long/double) script field: the load above fetched the BOXED value
+                        // into an O slot. Unbox into a correctly-typed wide slot — mov with a wide
+                        // dst reads the src via RdI8/RdR8, which coerce boxed values — so downstream
+                        // arithmetic takes the i8/r8 path instead of the truncating i4 one.
+                        if (fst == SType.O && asm.FieldWide.TryGetValue(tok, out var wfst))
+                        {
+                            var (boxSlot, _) = evalStack[sp - 1];
+                            int wdst = AllocSlot(ref frameSize, slotTypes, slotStructs, wfst, null);
+                            Emit3(ir, irToIl, Op.mov, wdst, boxSlot, instrStart);
+                            evalStack[sp - 1] = (wdst, wfst);
+                        }
                         // Value-load of a script-struct field: clone so the pushed value is an
                         // independent copy (struct copy semantics). Field mutation uses ldflda, which
                         // takes a different path and is unaffected.
@@ -5005,7 +5572,15 @@ sealed partial class ScriptInterpreter : IDisposable
                                 // instance or heap-struct local): offset-mode phantom rooted at the
                                 // OBJECT slot, so consumers read/write PrimBytes in place —
                                 // materializing would copy and lose mutations (h.pos.x = 3).
-                                int baseObj = inTag >= 0 ? inTag : obj;
+                                int baseObj;
+                                if (inTag == -3)
+                                {
+                                    // The ldelema placeholder is not an object; ldelem_o yields the live element, so field access hits it in place.
+                                    int arrS = addrFldObjBySlot[obj], idxS = addrFldTokBySlot[obj];
+                                    baseObj = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
+                                    Emit4(ir, irToIl, Op.ldelem_o, baseObj, arrS, idxS, instrStart);
+                                }
+                                else baseObj = inTag >= 0 ? inTag : obj;
                                 addrTagBySlot[dst]    = -1;
                                 addrFldObjBySlot[dst] = baseObj;
                                 addrFldOffBySlot[dst] = fOff;
@@ -5017,7 +5592,33 @@ sealed partial class ScriptInterpreter : IDisposable
 
                         // Classic path: address of a field on a (heap) object — resolve ldloca
                         // bases to the actual slot; consumers materialize via the token.
-                        int actualObj = inTag >= 0 ? inTag : obj;
+                        int actualObj;
+                        if (inTag == -3)
+                        {
+                            // A boxed array element is a reference into the array, so materialize it and writes through it stick.
+                            int arrSlotA = addrFldObjBySlot[obj];
+                            int idxSlotA = addrFldTokBySlot[obj];
+                            actualObj = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
+                            Emit4(ir, irToIl, Op.ldelem_o, actualObj, arrSlotA, idxSlotA, instrStart);
+                        }
+                        else if (inTag == -1 && addrFldOffBySlot[obj] < 0)
+                        {
+                            // Field address chained on an unmaterialized token-mode FIELD phantom
+                            // whose outer field is boxed (O storage — a script struct with ref
+                            // fields): materialize the outer field; the loaded ScriptObject is the
+                            // same reference the outer field's ref slot holds, so writes stick.
+                            int outObjA  = addrFldObjBySlot[obj];
+                            int outTokiA = addrFldTokBySlot[obj];
+                            int outTokA  = tokens[outTokiA];
+                            actualObj = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
+                            if (asm.FieldSlots.TryGetValue(outTokA, out var outFsA))
+                                Emit4(ir, irToIl, Op.ldfld_sc_o, actualObj, outObjA,
+                                    outFsA.Item1.FieldOffsets[outFsA.Item2], instrStart);
+                            else
+                                Emit4(ir, irToIl, Op.ldfld_o, actualObj, outObjA, outTokiA, instrStart);
+                        }
+                        else
+                            actualObj = inTag >= 0 ? inTag : obj;
                         addrTagBySlot[dst]    = -1; // field address
                         addrFldObjBySlot[dst] = actualObj;
                         addrFldTokBySlot[dst] = tokIdx;
@@ -5320,10 +5921,7 @@ sealed partial class ScriptInterpreter : IDisposable
                     {
                         int tok = BitConverter.ToInt32(il, ip); ip += 4;
                         int tokIdx = tokens.Count; tokens.Add(tok);
-                        // Host STRUCT field (the Vector3.one shape): unbox the Get() result into
-                        // a flat Vt slot. The O-slot form handed a BOXED struct to flat consumers
-                        // (inlined operators, Vt args, component reads), which read the numeric
-                        // frame and saw zeros (found by fuzzing: HVec.One + v summed only v).
+                        // Unbox a host struct field into a flat Vt slot; flat consumers read zeros from a boxed struct.
                         if (asm.HostFields.TryGetValue(tok, out var sfe) && sfe.FieldTypeName != null
                             && asm.HostSurface != null
                             && asm.HostSurface.TryGetStructLayout(sfe.FieldTypeName, out var sLay) && sLay != null)
@@ -5348,6 +5946,14 @@ sealed partial class ScriptInterpreter : IDisposable
                         int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
                         evalStack[sp++] = (dst, SType.O);
                         Emit3(ir, irToIl, Op.ldsfld_o, dst, tokIdx, instrStart);
+                        // Unbox wide statics so arithmetic avoids the truncating i4 path. Statics are not in FieldWide, so
+                        // classify from the signature.
+                        if (ScriptStaticWideSType(asm, tok) is { } wsst)
+                        {
+                            int wdst = AllocSlot(ref frameSize, slotTypes, slotStructs, wsst, null);
+                            Emit3(ir, irToIl, Op.mov, wdst, dst, instrStart);
+                            evalStack[sp - 1] = (wdst, wsst);
+                        }
                         break;
                     }
                     case ILOpCode.Ldsflda:
@@ -5374,6 +5980,13 @@ sealed partial class ScriptInterpreter : IDisposable
                         int adst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
                         evalStack[sp++] = (adst, SType.O);
                         Emit3(ir, irToIl, Op.ldsfld_o, adst, tokIdx, instrStart);
+                        // Unbox like Ldsfld: a never-written static is null, which would print "" where C# prints 0.
+                        if (ScriptStaticWideSType(asm, tok) is { } wast)
+                        {
+                            int wadst = AllocSlot(ref frameSize, slotTypes, slotStructs, wast, null);
+                            Emit3(ir, irToIl, Op.mov, wadst, adst, instrStart);
+                            evalStack[sp - 1] = (wadst, wast);
+                        }
                         break;
                     }
                     case ILOpCode.Stsfld:
@@ -5381,8 +5994,7 @@ sealed partial class ScriptInterpreter : IDisposable
                         int tok = BitConverter.ToInt32(il, ip); ip += 4;
                         int tokIdx = tokens.Count; tokens.Add(tok);
                         var (src, srcT) = evalStack[--sp];
-                        // Primitive script static: emit an unboxed typed store (mirrors Ldsfld). The old
-                        // unconditional stsfld_o boxed every primitive static write.
+                        // Store primitives unboxed rather than boxing through stsfld_o.
                         if (srcT != SType.Vt && ScriptStaticPrimitiveSType(asm, tok) is { } sst)
                         {
                             Emit3(ir, irToIl, sst == SType.I4 ? Op.stsfld_i4 : Op.stsfld_r4, tokIdx, src, instrStart);
@@ -5422,10 +6034,7 @@ sealed partial class ScriptInterpreter : IDisposable
                                 var elemName2 = asm.Reader.GetString(elemRef2.Name);
                                 if (elemName2 == "Int32") arrOp = Op.newarr_i4;
                                 else if (elemName2 == "Single") arrOp = Op.newarr_r4;
-                                // Other primitives keep Op.newarr but get a real typed runtime
-                                // array (bool[]/char[]/…) via the side table, so element reads box
-                                // with the correct type (element ToString/identity were wrong when
-                                // object?[]-backed: bool boxed as int, defaults null).
+                                // A typed runtime array keeps element boxing right (an object?[] boxes bool as int, defaults null).
                                 else if (PrimArrayElemType(elemName2) is { } pt)
                                     (primArrayElemTypeByTokIdx ??= new Dictionary<int, Type>())[elemTokIdx] = pt;
                             }
@@ -5439,9 +6048,7 @@ sealed partial class ScriptInterpreter : IDisposable
                             (primArrayElemTypeByTokIdx ??= new Dictionary<int, Type>())[elemTokIdx] = enumElem2;
                         if (arrOp == Op.newarr && FlatElemLayout(asm, elemTok) is { } elemFlat2)
                         {
-                            // Flat elements — script structs AND flat host structs (new Vector3[n]).
-                            // Also fixes uninitialized-element access: object?[] held nulls where C#
-                            // guarantees zeroed structs; the byte backing is zeroed by construction.
+                            // A zeroed byte backing gives uninitialized elements C#'s zeroed structs, not nulls.
                             arrOp = Op.newarr_vt;
                             (layoutByTokIdx ??= new Dictionary<int, HostBinding.StructLayout>())[elemTokIdx] = elemFlat2;
                         }
@@ -5586,6 +6193,8 @@ sealed partial class ScriptInterpreter : IDisposable
                         addrFldTokBySlot[dst] = idxSlot; // reuse slot — points to index slot, not a token
                         if (FlatElemLayout(asm, lmaTok) is { } lmaFlat)
                             addrElemLayoutBySlot[dst] = lmaFlat; // flat elem: consumers ldelem_vt/stelem_vt
+                        // Check bounds at ldelema: the phantom defers to the consumer, so an unconsumed address would skip it.
+                        Emit3(ir, irToIl, Op.arr_bounds_check, arrSlot, idxSlot, instrStart);
                         evalStack[sp++] = (dst, SType.O);
                         break;
                     }
@@ -5642,16 +6251,12 @@ sealed partial class ScriptInterpreter : IDisposable
                                     ir.Add((uint)targetSlot); irToIl.Add(instrStart);
                                     ir.Add((uint)typeDefTokIdx); irToIl.Add(instrStart);
                                 }
-                                // Slot is now initialized: subsequent stfld in this block won't need ensure_script.
+                                // Slot is initialized: subsequent stfld in this block won't need ensure_script.
                                 ensuredScriptSlots.Add(targetSlot);
                             }
                             else if (PrimitiveSTypeForTypeToken(asm, typeDefTok) is { } pst)
                             {
-                                // `initobj System.Int32` on a local PreClassifyLocals never saw a
-                                // store to (Roslyn rewrites `stloc <const 0>` into `ldloca; initobj`
-                                // when the constant is default(T)) — the slot defaulted to O. Retype
-                                // it numeric and zero it; otherwise the value read null (found by
-                                // fuzzing: `(byte)(p*0)` folds to 0, so `(...).ToString()` saw null).
+                                // Roslyn turns `stloc <const 0>` into `ldloca; initobj`, leaving an unseen local typed O; retype and zero it.
                                 slotTypes[targetSlot] = pst;
                                 Emit3(ir, irToIl, pst == SType.R4 ? Op.ldc_r4 : Op.ldc_i4, targetSlot, 0, instrStart);
                             }
@@ -5720,6 +6325,10 @@ sealed partial class ScriptInterpreter : IDisposable
                             int zeroSlot = AllocSlot(ref frameSize, slotTypes, slotStructs, fst2, null);
                             if (fst2 == SType.I4 || fst2 == SType.R4)
                                 Emit3(ir, irToIl, Op.ldc_i4, zeroSlot, 0, instrStart);
+                            // initobj on a script-struct field means a fresh zeroed instance, not null.
+                            else if (asm.TypeDefToType.TryGetValue(typeDefTok, out var initFldType)
+                                     && initFldType.IsScriptStructValue)
+                                EmitFreshScriptStruct(ir, irToIl, tokens, asm, typeDefTok, zeroSlot, instrStart);
                             else
                                 Emit2(ir, irToIl, Op.ldnull, zeroSlot, instrStart);
                             if (asm.FieldSlots.TryGetValue(tok2, out var sfScFsI))
@@ -5742,11 +6351,17 @@ sealed partial class ScriptInterpreter : IDisposable
                         }
                         else if (tag == -3)
                         {
-                            // array-element initobj: stelem of null/0.
+                            // array-element initobj: stelem of null/0 — except a SCRIPT-STRUCT
+                            // element (`sa[i] = default` on a boxed struct), which must become a
+                            // fresh zeroed instance, not null (same rule as the field branch above).
                             int arrSlot = addrFldObjBySlot[addrSlot];
                             int idxSlot = addrFldTokBySlot[addrSlot];
                             int zeroSlot = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
-                            Emit2(ir, irToIl, Op.ldnull, zeroSlot, instrStart);
+                            if (asm.TypeDefToType.TryGetValue(typeDefTok, out var initElemType)
+                                && initElemType.IsScriptStructValue)
+                                EmitFreshScriptStruct(ir, irToIl, tokens, asm, typeDefTok, zeroSlot, instrStart);
+                            else
+                                Emit2(ir, irToIl, Op.ldnull, zeroSlot, instrStart);
                             ir.Add((uint)Op.stelem_o); irToIl.Add(instrStart);
                             ir.Add((uint)arrSlot); irToIl.Add(instrStart);
                             ir.Add((uint)idxSlot); irToIl.Add(instrStart);
@@ -5764,15 +6379,22 @@ sealed partial class ScriptInterpreter : IDisposable
                     case ILOpCode.Ldind_i1: case ILOpCode.Ldind_u1: case ILOpCode.Ldind_i2:
                     case ILOpCode.Ldind_u2: case ILOpCode.Ldind_i4: case ILOpCode.Ldind_u4:
                     case ILOpCode.Ldind_i:  case ILOpCode.Ldind_r4: case ILOpCode.Ldind_r8:
-                    case ILOpCode.Ldind_ref:
+                    case ILOpCode.Ldind_i8: case ILOpCode.Ldind_ref:
                     {
                         var (addrSlot, _) = evalStack[--sp];
                         int tag = addrTagBySlot[addrSlot];
-                        SType ldindT = (op == ILOpCode.Ldind_r4 || op == ILOpCode.Ldind_r8) ? SType.R4
-                                     : (op == ILOpCode.Ldind_ref) ? SType.O : SType.I4;
+                        // r8/i8 dereferences produce wide slots; R4 would read doubles as floats.
+                        SType ldindT = op == ILOpCode.Ldind_r4 ? SType.R4
+                                     : op == ILOpCode.Ldind_r8 ? SType.R8
+                                     : op == ILOpCode.Ldind_i8 ? SType.I8
+                                     : op == ILOpCode.Ldind_ref ? SType.O : SType.I4;
+                        bool wideInd = ldindT is SType.I8 or SType.R8;
                         if (tag == -1 && addrFldOffBySlot[addrSlot] >= 0)
                         {
                             // Composed inline address on a heap ScriptObject: direct PrimBytes access.
+                            // Flat storage holds only 4-byte-or-narrower cells — a wide dereference
+                            // here has no 8-byte cell to read; keep it loud rather than truncate.
+                            if (wideInd) goto notSupported;
                             int objSlot = addrFldObjBySlot[addrSlot];
                             int cOff = addrFldOffBySlot[addrSlot];
                             var pst = ldindT == SType.R4 ? SType.R4 : SType.I4;
@@ -5800,11 +6422,22 @@ sealed partial class ScriptInterpreter : IDisposable
                                 var ldfldOp2 = fst2 == SType.I4 ? Op.ldfld_i4 : fst2 == SType.R4 ? Op.ldfld_r4 : Op.ldfld_o;
                                 Emit4(ir, irToIl, ldfldOp2, dst2, objSlot, tokIdx2, instrStart);
                             }
+                            // Wide script field through an address (compound assign lowers to
+                            // ldflda + ldind.i8/r8): unbox the boxed ref-slot value into a wide
+                            // slot, same as the plain Ldfld path.
+                            if (fst2 == SType.O && asm.FieldWide.TryGetValue(tok2, out var wfst2))
+                            {
+                                int wdst2 = AllocSlot(ref frameSize, slotTypes, slotStructs, wfst2, null);
+                                Emit3(ir, irToIl, Op.mov, wdst2, dst2, instrStart);
+                                evalStack[sp - 1] = (wdst2, wfst2);
+                            }
                         }
                         else if (tag == -3 && addrElemLayoutBySlot[addrSlot] != null)
                         {
                             // Flat array element field read via address: materialize the element
-                            // and read the field at the composed offset.
+                            // and read the field at the composed offset. Flat layouts hold no wide
+                            // cells (see the composed-address branch above) — keep wide loud.
+                            if (wideInd) goto notSupported;
                             int arrSlot = addrFldObjBySlot[addrSlot];
                             int idxSlot = addrFldTokBySlot[addrSlot];
                             int elemTmp = AllocStructSlot(ref frameSize, slotTypes, slotStructs, addrElemLayoutBySlot[addrSlot]!);
@@ -5833,6 +6466,8 @@ sealed partial class ScriptInterpreter : IDisposable
                                 // Address inside a flat struct's bytes: read the field at the
                                 // composed byte offset — a plain mov reads word 0 regardless of
                                 // the addressed field and silently misreads offsets > 0.
+                                // Flat layouts hold no wide cells — keep wide dereferences loud.
+                                if (wideInd) goto notSupported;
                                 int vOff2 = addrByteOffBySlot[addrSlot];
                                 var pst = ldindT == SType.R4 ? SType.R4 : SType.I4;
                                 int dst2 = AllocSlot(ref frameSize, slotTypes, slotStructs, pst, null);
@@ -5862,17 +6497,23 @@ sealed partial class ScriptInterpreter : IDisposable
                     //   • an array-element address (addrTagBySlot[s] == -3): emit stelem
                     case ILOpCode.Stind_ref: case ILOpCode.Stind_i1: case ILOpCode.Stind_i2:
                     case ILOpCode.Stind_i4:  case ILOpCode.Stind_r4: case ILOpCode.Stind_r8:
+                    case ILOpCode.Stind_i8:
                     {
                         var (val, _) = evalStack[--sp];
                         var (addrSlot, _) = evalStack[--sp];
                         int tag = addrTagBySlot[addrSlot];
+                        // Wide stores can't land in flat (PrimBytes/Vt) storage — those cells are
+                        // 4 bytes; a stfld_sc_i4/r4 there would silently truncate. Keep them loud
+                        // on the flat branches; the boxed and array branches handle them typed.
+                        bool wideSt = op == ILOpCode.Stind_i8 || op == ILOpCode.Stind_r8;
 
                         if (tag == -1 && addrFldOffBySlot[addrSlot] >= 0)
                         {
                             // Composed inline address on a heap ScriptObject: write PrimBytes direct.
+                            if (wideSt) goto notSupported;
                             int objSlot = addrFldObjBySlot[addrSlot];
                             int cOff = addrFldOffBySlot[addrSlot];
-                            bool isR4s = op == ILOpCode.Stind_r4 || op == ILOpCode.Stind_r8;
+                            bool isR4s = op == ILOpCode.Stind_r4;
                             Emit4(ir, irToIl, isR4s ? Op.stfld_sc_r4 : Op.stfld_sc_i4, objSlot, cOff, val, instrStart);
                         }
                         else if (tag == -1)
@@ -5904,11 +6545,12 @@ sealed partial class ScriptInterpreter : IDisposable
                         {
                             // Flat array element field write via address: read-modify-write the
                             // whole element (materialize, patch the field, memcpy back).
+                            if (wideSt) goto notSupported;
                             int arrSlot = addrFldObjBySlot[addrSlot];
                             int idxSlot = addrFldTokBySlot[addrSlot];
                             int elemTmp = AllocStructSlot(ref frameSize, slotTypes, slotStructs, addrElemLayoutBySlot[addrSlot]!);
                             Emit4(ir, irToIl, Op.ldelem_vt, elemTmp, arrSlot, idxSlot, instrStart);
-                            bool isR4st = op == ILOpCode.Stind_r4 || op == ILOpCode.Stind_r8;
+                            bool isR4st = op == ILOpCode.Stind_r4;
                             Emit4(ir, irToIl, isR4st ? Op.stfld_vt_r4 : Op.stfld_vt_i4,
                                 elemTmp, addrByteOffBySlot[addrSlot], val, instrStart);
                             Emit4(ir, irToIl, Op.stelem_vt, arrSlot, idxSlot, elemTmp, instrStart);
@@ -5929,7 +6571,8 @@ sealed partial class ScriptInterpreter : IDisposable
                                 // Write the field at the composed byte offset within the flat
                                 // struct's bytes (a plain mov would clobber word 0 AND retarget
                                 // nothing at offsets > 0).
-                                bool isR4s2 = op == ILOpCode.Stind_r4 || op == ILOpCode.Stind_r8;
+                                if (wideSt) goto notSupported;
+                                bool isR4s2 = op == ILOpCode.Stind_r4;
                                 Emit4(ir, irToIl, isR4s2 ? Op.stfld_vt_r4 : Op.stfld_vt_i4, tag, addrByteOffBySlot[addrSlot], val, instrStart);
                             }
                             else
@@ -6114,9 +6757,7 @@ sealed partial class ScriptInterpreter : IDisposable
                 else if (ilTarget == il.Length)
                     irArray[pIdx] = (uint)irArray.Length; // legit branch to method end -> ret sentinel
                 else
-                    // Out of range, or mid-instruction (not an IL boundary). Rejecting instead of the
-                    // old silent "jump past end = return" rewrite, which turned corrupt/hostile control
-                    // flow into silently-wrong control flow with no diagnostic.
+                    // Rejected, not rewritten to a return, so corrupt control flow gets a diagnostic.
                     throw new NotSupportedException(
                         $"branch target IL+0x{ilTarget:X4} in '{method.Name}' is out of range or not at an instruction boundary");
             }
@@ -6131,8 +6772,8 @@ sealed partial class ScriptInterpreter : IDisposable
             bool hasWideSlots = false;
             for (int wi = 0; wi < slotTypesArr.Length; wi++)
                 if (slotTypesArr[wi] is SType.I8 or SType.R8) { hasWideSlots = true; break; }
-            if (!hasWideSlots && Environment.GetEnvironmentVariable("ILINTERPRETER_NOOPT") == null) {
-            var skip = Environment.GetEnvironmentVariable("ILINTERPRETER_SKIP_PASS") ?? "";
+            if (!hasWideSlots && !Knobs.NoOpt) {
+            var skip = Knobs.SkipPass;
             if (!skip.Contains("frl")) ForwardRedundantLoads(ref irArray, ref irToIlArr, slotTypesArr, tokensArr);
             if (!skip.Contains("fci")) FoldConstantImmediates(ref irArray, ref irToIlArr, slotTypesArr);
             if (!skip.Contains("cdm")) CoalesceDestMovs(ref irArray, ref irToIlArr, slotTypesArr);
@@ -6253,7 +6894,7 @@ sealed partial class ScriptInterpreter : IDisposable
         // Slot type for a SCRIPT static field (FieldDef) whose signature is an I4/R4-mapped
         // primitive; null for host fields, reference/struct/wide types (those stay boxed O).
         // Enums included: a script enum static's underlying value rides the I4 slot.
-        static SType? ScriptStaticPrimitiveSType(ParsedAssembly asm, int tok)
+        internal static SType? ScriptStaticPrimitiveSType(ParsedAssembly asm, int tok)
         {
             var h = MetadataTokens.EntityHandle(tok);
             if (h.Kind != HandleKind.FieldDefinition) return null;
@@ -6282,6 +6923,52 @@ sealed partial class ScriptInterpreter : IDisposable
                 }
             }
             catch { return null; }
+        }
+
+        // I8/R8 when a script static field is long/ulong/double — the wide sibling of
+        // ScriptStaticPrimitiveSType (which deliberately leaves wides on the boxed O path;
+        // the Ldsfld lowering unboxes them into a wide slot after the boxed load).
+        internal static SType? ScriptStaticWideSType(ParsedAssembly asm, int tok)
+        {
+            var h = MetadataTokens.EntityHandle(tok);
+            if (h.Kind != HandleKind.FieldDefinition) return null;
+            try
+            {
+                var blob = asm.Reader.GetBlobBytes(
+                    asm.Reader.GetFieldDefinition((FieldDefinitionHandle)h).Signature);
+                if (blob.Length < 2 || blob[0] != 0x06) return null;
+                return blob[1] switch
+                {
+                    0x0A or 0x0B => SType.I8, // long/ulong
+                    0x0D => SType.R8,         // double
+                    _ => null,
+                };
+            }
+            catch { return null; }
+        }
+
+        // Emit IR that fills `dstSlot` (an O slot) with a fresh zero-initialized instance of the
+        // script struct `typeDefTok` — via its 0-arg ctor when one exists (newobj_script), else
+        // initobj_script. Used by the initobj lowering wherever C#'s default(T)/new T() semantics
+        // require a usable zeroed instance rather than null (O-stored script structs).
+        static void EmitFreshScriptStruct(List<uint> ir, List<int> irToIl, List<int> tokens,
+            ParsedAssembly asm, int typeDefTok, int dstSlot, int instrStart)
+        {
+            if (asm.TypeDefToCtorTok.TryGetValue(typeDefTok, out int ctorTok))
+            {
+                int ctorTokIdx = tokens.Count; tokens.Add(ctorTok);
+                ir.Add((uint)Op.newobj_script); irToIl.Add(instrStart);
+                ir.Add((uint)dstSlot); irToIl.Add(instrStart);
+                ir.Add((uint)ctorTokIdx); irToIl.Add(instrStart);
+                ir.Add(0u); irToIl.Add(instrStart); // argc = 0 explicit args
+            }
+            else
+            {
+                int tdTokIdx = tokens.Count; tokens.Add(typeDefTok);
+                ir.Add((uint)Op.initobj_script); irToIl.Add(instrStart);
+                ir.Add((uint)dstSlot); irToIl.Add(instrStart);
+                ir.Add((uint)tdTokIdx); irToIl.Add(instrStart);
+            }
         }
 
         // True when a static field's type is immutable-by-value (primitive or string), so its
@@ -6659,11 +7346,7 @@ sealed partial class ScriptInterpreter : IDisposable
                         int dst    = (int)ir[ip + 1];
                         int objS   = (int)ir[ip + 2];
                         int off    = (int)ir[ip + 3];
-                        // Negated keys avoid collision with raw token values; the ref/prim split
-                        // (~(2*off) vs ~(2*off+1)) keeps a stfld_sc_o REF-SLOT index from aliasing
-                        // a stfld_sc_i4 PRIM BYTE offset of the same number — that collision
-                        // forwarded a field read to an unrelated O field's source slot (found by
-                        // fuzzing: a hoisted char at ref slot 4 hijacked the int at prim byte 4).
+                        // Negated keys avoid raw-token collisions; the ref/prim split stops a ref-slot index aliasing a prim byte offset.
                         var key = (objS, op == Op.ldfld_sc_o ? ~(2 * off + 1) : ~(2 * off));
                         if (cache.TryGetValue(key, out int valueSlot)
                             && (uint)valueSlot < (uint)slotCount
@@ -6689,10 +7372,7 @@ sealed partial class ScriptInterpreter : IDisposable
                         int srcS   = (int)ir[ip + 3];
                         if ((uint)tokIdx >= (uint)tokens.Length) break;
                         int resolvedTok = tokens[tokIdx];
-                        // Alias hazard: another slot may reference the SAME object (`C0 b = a;`),
-                        // so a store through one slot must drop every cached entry for the same
-                        // field under any OTHER object slot — else `a.f0 = 5; C0 b = a;
-                        // b.f0 = 9; read a.f0` forwards the stale 5 (found by fuzzing).
+                        // Another slot may alias the same object, so a store drops the field's cache under every other object slot.
                         DropAliasedField(cache, objS, resolvedTok);
                         // The stored value lives in srcS; subsequent loads of
                         // (objS, tok) can forward to it.
@@ -6714,6 +7394,8 @@ sealed partial class ScriptInterpreter : IDisposable
                     }
 
                     case Op.call_script:
+                    case Op.call_script_virt:
+                    case Op.invoke_script_delegate: // re-enters the VM → may mutate any field/static/array
                     case Op.call_host:
                     case Op.call_host_byref:
                     case Op.newobj_script:
@@ -6831,6 +7513,8 @@ sealed partial class ScriptInterpreter : IDisposable
                 case Op.nop: case Op.ret_void: case Op.br:
                 case Op.push_cont: case Op.br_cont: return;
 
+                case Op.arr_bounds_check: RW(1); RW(2); return; // both words are read slots, no dst
+
                 case Op.mov: case Op.box: case Op.mov_vt: case Op.box_vt: case Op.unbox_vt:
                 case Op.clone_sc:
                 case Op.ldlen:
@@ -6889,6 +7573,7 @@ sealed partial class ScriptInterpreter : IDisposable
                     RW(1); RW(3); return; // dst, receiver slot (word 2 is a tokIdx)
 
                 case Op.call_script:
+                case Op.call_script_virt:
                 case Op.newobj_script:
                 case Op.newobj_host:
                 {
@@ -6901,6 +7586,14 @@ sealed partial class ScriptInterpreter : IDisposable
                 case Op.call_host:
                 {
                     RW(1); RW(2);
+                    int argc = (int)ir[ip + 4];
+                    for (int k = 0; k < argc; k++) RW(5 + k);
+                    return;
+                }
+
+                case Op.invoke_script_delegate:
+                {
+                    RW(1); RW(3); // dst, delegate receiver slot (word 2 is a tokIdx)
                     int argc = (int)ir[ip + 4];
                     for (int k = 0; k < argc; k++) RW(5 + k);
                     return;
@@ -7651,8 +8344,8 @@ sealed partial class ScriptInterpreter : IDisposable
             if (Is4WordArithForCoalesce(op)) return true;
             return op switch
             {
-                Op.call_host or Op.call_script or Op.newobj_host or Op.newobj_script
-                    or Op.new_delegate => true,
+                Op.call_host or Op.call_script or Op.call_script_virt or Op.newobj_host
+                    or Op.newobj_script or Op.new_delegate or Op.invoke_script_delegate => true,
                 Op.ldc_i4 or Op.ldc_r4 or Op.ldnull or Op.ldstr => true,
                 Op.neg_i4 or Op.neg_i4_n or Op.neg_r4 or Op.neg_r4_n
                     or Op.not_i4 or Op.not_i4_n => true,
@@ -7705,6 +8398,8 @@ sealed partial class ScriptInterpreter : IDisposable
                     or Op.conv_r8_u8
                     or Op.brtrue_i8 or Op.brfalse_i8 => 3,
 
+                Op.arr_bounds_check => 3,
+
                 Op.mov or Op.box or Op.mov_vt or Op.box_vt or Op.unbox_vt or Op.clone_sc
                     or Op.ldlen or Op.neg_i4 or Op.neg_i4_n or Op.neg_r4 or Op.neg_r4_n
                     or Op.not_i4 or Op.not_i4_n
@@ -7731,9 +8426,11 @@ sealed partial class ScriptInterpreter : IDisposable
 
                 Op.newarr or Op.newarr_i4 or Op.newarr_r4 or Op.newarr_vt => 5,
 
-                Op.call_script or Op.newobj_script or Op.newobj_host
+                Op.call_script or Op.call_script_virt or Op.newobj_script or Op.newobj_host
                     => ip + 3 < ir.Length ? 4 + (int)ir[ip + 3] : -1,
                 Op.call_host
+                    => ip + 4 < ir.Length ? 5 + (int)ir[ip + 4] : -1,
+                Op.invoke_script_delegate // [op, dst, tokIdx, recv, argc, arg0..] — like call_host
                     => ip + 4 < ir.Length ? 5 + (int)ir[ip + 4] : -1,
                 Op.call_host_byref => CallHostByrefWidthForCoalesce(ir, ip),
                 Op.switch_i4 => ip + 2 < ir.Length ? 4 + (int)ir[ip + 2] : -1,
@@ -7827,6 +8524,9 @@ sealed partial class ScriptInterpreter : IDisposable
                 case Op.conv_i4_i2: case Op.conv_i4_u2:
                     W((int)ir[ip + 1]); R((int)ir[ip + 2]); return;
 
+                case Op.arr_bounds_check: // reads arr + idx, defines nothing (side-effect: throw)
+                    R((int)ir[ip + 1]); R((int)ir[ip + 2]); return;
+
                 case Op.ldc_i4: case Op.ldc_r4: case Op.ldstr:
                 case Op.ldsfld_i4: case Op.ldsfld_r4: case Op.ldsfld_o: case Op.ldsfld_struct:
                 case Op.ldtoken:
@@ -7875,6 +8575,7 @@ sealed partial class ScriptInterpreter : IDisposable
                     W((int)ir[ip + 1]); R((int)ir[ip + 3]); return; // word 2 is a tokIdx
 
                 case Op.call_script:
+                case Op.call_script_virt:
                 case Op.newobj_script:
                 case Op.newobj_host:
                 {
@@ -7887,6 +8588,14 @@ sealed partial class ScriptInterpreter : IDisposable
                 case Op.call_host:
                 {
                     W((int)ir[ip + 1]); R((int)ir[ip + 2]);
+                    int argc = (int)ir[ip + 4];
+                    for (int k = 0; k < argc; k++) R((int)ir[ip + 5 + k]);
+                    return;
+                }
+
+                case Op.invoke_script_delegate:
+                {
+                    W((int)ir[ip + 1]); R((int)ir[ip + 3]); // dst, delegate receiver (word 2 is a tokIdx)
                     int argc = (int)ir[ip + 4];
                     for (int k = 0; k < argc; k++) R((int)ir[ip + 5 + k]);
                     return;
@@ -8364,11 +9073,7 @@ sealed partial class ScriptInterpreter : IDisposable
         {
             int argc = hostEntry.Binding.ParamCount;
             bool isVoid = hostEntry.IsVoid;
-            // Type the result slot like the regular call_host dst-picker: from the resolved
-            // MethodInfo's return type, falling back to the MemberRef signature for string-keyed
-            // shims. A blanket O dst left bool/int results boxed in the ref frame, and a boxed
-            // false condition was then null-tested TRUE under brtrue_o's pure reference semantics
-            // (found by fuzzing: TryHalve-shaped bool-returning byref calls). Vt returns keep O.
+            // Type the dst from the return type: a boxed false would test true under brtrue_o. Vt returns keep O.
             SType retSt = SType.O;
             if (!isVoid && (hostEntry.ResolvedMethod ?? hostEntry.Binding.Method) is MethodInfo bmi)
             {
@@ -8462,13 +9167,8 @@ sealed partial class ScriptInterpreter : IDisposable
                     bool isScFieldC = asm.FieldSlots.TryGetValue(fldTok, out var fldFsC);
                     var fldVtLayC = isScFieldC && fldSt == SType.Vt
                         ? fldFsC.Item1.VtFieldLayouts?[fldFsC.Item2] : null;
-                    // Pre-load into a slot tagged with the FIELD's type, not O: the field-load ops
-                    // write I4/R4 values into the numeric frame, so an O-tagged slot reads back
-                    // null and the host call sees 0 (found by fuzzing: `h.Accumulate(ref acc)` on
-                    // a hoisted iterator field passed 0 in — the writeback masked the wrong input).
-                    // RdObj boxes an I4/R4-tagged slot correctly at call time, like the receiver
-                    // resolution above. Vt and O fields keep the O tag — their pre-load lands a
-                    // boxed object in the ref frame.
+                    // Pre-load into a slot typed like the field: field loads write the numeric frame, so an O slot would
+                    // read null. Vt and O fields keep O.
                     if (fldSt == SType.I4 || fldSt == SType.R4)
                         slotTypes[boxed] = fldSt;
                     if (fldVtLayC != null)
@@ -8658,12 +9358,7 @@ sealed partial class ScriptInterpreter : IDisposable
             }
         }
 
-        // Any pending eval-stack entry that ALIASES the slot about to be stored must be
-        // materialized into a temp first: PushLocal/PushArg push the local's own frame slot, so
-        // `(a, b) = (b, a)` — `ldloc b; ldloc a; stloc b; stloc a` — left the second-from-top
-        // entry pointing AT b's slot when b was overwritten, and a came back as the new b
-        // (found by fuzzing). Address phantoms don't match here (their entry is a fresh phantom
-        // slot), and a store through an address is genuine aliasing anyway.
+        // Materialize eval-stack entries aliasing the slot being stored, or `(a, b) = (b, a)` returns the new b.
         static void ProtectStackAliases(List<uint> ir, List<int> irToIl, (int, SType)[] stack, int sp,
             ref int frameSize, List<SType> slotTypes, List<HostBinding.StructLayout?> slotStructs,
             int dst, int instrStart)
@@ -8729,8 +9424,21 @@ sealed partial class ScriptInterpreter : IDisposable
             Emit3(ir, irToIl, Op.mov, dst, src, instrStart);
         }
 
-        static void PushArg((int, SType)[] stack, ref int sp, int argIdx, SType[] argTypes, int[] argFrameSlot)
+        // Value-load an argument. A boxed script-struct parameter (O ScriptObject) is cloned like
+        // PushLocal does for locals, so forwarding it (`Mut(s)`, `f(n, s)`) or storing it hands out
+        // an independent copy — the callee's writes to its by-value parameter must not reach the
+        // caller's argument. `this` and byref parameters are never in argIsBoxedSc.
+        static void PushArg(List<uint> ir, List<int> irToIl, (int, SType)[] stack, ref int sp,
+            ref int frameSize, List<SType> slotTypes, List<HostBinding.StructLayout?> slotStructs,
+            bool[] argIsBoxedSc, int instrStart, int argIdx, SType[] argTypes, int[] argFrameSlot)
         {
+            if (argIsBoxedSc[argIdx] && argTypes[argIdx] == SType.O)
+            {
+                int dst = AllocSlot(ref frameSize, slotTypes, slotStructs, SType.O, null);
+                Emit3(ir, irToIl, Op.clone_sc, dst, argFrameSlot[argIdx], instrStart);
+                stack[sp++] = (dst, SType.O);
+                return;
+            }
             stack[sp++] = (argFrameSlot[argIdx], argTypes[argIdx]);
         }
 

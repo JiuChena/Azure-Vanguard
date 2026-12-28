@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using Unity.Pipeline.Commands;
 using Unity.Pipeline.Editor.Testing;
-using Unity.Pipeline.Models;
+#if PIPELINE_HAS_TEST_FRAMEWORK
 using UnityEditor.TestTools.TestRunner.Api;
+#endif
 using UnityEngine;
 
 namespace Unity.Pipeline.Editor.Commands
@@ -15,103 +16,222 @@ namespace Unity.Pipeline.Editor.Commands
     /// </summary>
     static class TestCommands
     {
+        const string Group = "test";
+
+        const string TestFrameworkMissing =
+            "The test commands need the com.unity.test-framework package, version 1.1.33 or later. Add it to the project.";
+
         /// <summary>
         /// Execute Unity tests with filtering options.
-        /// Synchronous by default (blocks until completion), async mode available with --async-tests flag.
+        /// Synchronous by default: it returns once the run ends, writing one record per test that ran;
+        /// failing tests, or none matching, fail the command. With --async-tests it starts the run and
+        /// writes nothing; test status has the results. PlayMode and all, whose domain reload drops the
+        /// request, run only asynchronously.
         /// </summary>
-        [CliCommand("run_tests", "Execute Unity tests with filtering options", MainThreadRequired = true, Tags = new[] { "tests" })]
-        public static async Task<TestExecutionResponse> RunTests(
-            [CliArg("mode", "Test mode: all, editor, playmode (default: all)")] string mode = "all",
-            [CliArg("filter", "Test name filter pattern (case-insensitive partial match)")] string filter = "",
-            [CliArg("filter_type", "Filter type: testName, assembly, category (default: testName)")] string filterType = "testName",
-            [CliArg("include_explicit", "Include tests marked with [Explicit] attribute")] bool includeExplicit = false,
-            [CliArg("async_tests", "Run asynchronously - return immediately, poll /test-status for results")] bool asyncTests = false,
-            [CliArg("timeout", "Test execution timeout in seconds (default: 300)")] int timeout = 300)
+        [CliGroupCommand(Group, "Execute Unity tests with filtering options", MainThreadRequired = true, Tags = new[] { "tests" }, Effect = CommandEffect.Additive, MayReloadDomain = true)]
+        internal static async Task<ExitCode> Run(CommandContext cmd,
+            [CliArg("mode", "Test mode: editor, playmode or all (default: editor). playmode and all need --async-tests.")] string mode = "editor",
+            [CliArg("filter", "Test name filter pattern (case-insensitive partial match). One filter per run: | and other characters are matched literally.")] string filter = "",
+            [CliArg("filter-type", "Filter type: TestName, Assembly, Category (case-insensitive; default: TestName)")] TestFilterType filterType = TestFilterType.TestName,
+            [CliArg("include-explicit", "Include tests marked with [Explicit] attribute")] bool includeExplicit = false,
+            [CliArg("async-tests", "Start the run and return at once with no results; poll test status for them")] bool asyncTests = false,
+            [CliArg("timeout", "Test execution timeout in seconds (default: 600)")] double timeoutInSeconds = 600,
+            [CliArg("save", "Save open scenes and the open prefab with unsaved changes, and close Prefab Mode, before the run. Saving scenes also writes the project's other unsaved assets. Without it, unsaved changes or open Prefab Mode fail the command. Fails if a changed scene has never been saved.")] bool save = false)
         {
-            // Return the full structured response (including failures and the Error field on a
-            // failed run) rather than throwing: the server now awaits this Task and serializes the
-            // unwrapped response, so the client receives complete, structured reporting. Throwing
-            // would only surface an opaque message and discard the per-test results.
-            return await PipelineTestRunner.ExecuteTestsAsync(
+#if PIPELINE_HAS_TEST_FRAMEWORK
+            var run = await PipelineTestRunner.ExecuteTestsAsync(
                 mode,
                 filter,
                 filterType,
                 includeExplicit,
                 asyncTests,
-                timeout);
+                PipelineTimeout.FromSeconds(timeoutInSeconds),
+                save);
+
+            // The per-test results are written on failure too: they say which tests failed and why.
+            if (run.Results != null)
+            {
+                foreach (var result in run.Results)
+                    cmd.Result.WriteRecord(result);
+            }
+
+            var summary = run.Summary;
+            if (summary != null && summary.Total > 0)
+                cmd.Log.Info($"{run.Mode}: {summary.Passed}/{summary.Total} passed, {summary.Failed} failed, " +
+                    $"{summary.Skipped} skipped, {summary.Inconclusive} inconclusive in {run.Duration}s.");
+            if (!string.IsNullOrEmpty(run.Message))
+                cmd.Log.Info(run.Message);
+
+            if (run.Success)
+            {
+                if (asyncTests)
+                    cmd.Result.Write(new { operation = AsyncRunOperation(PipelineTestRunner.CurrentRunId) });
+                return ExitCode.Success;
+            }
+
+            cmd.Log.Error(string.IsNullOrEmpty(run.ErrorDetails) ? run.Error : $"{run.Error}: {run.ErrorDetails}");
+            return run.ErrorCode == TestRunVerdict.InvalidArgsCode ? ExitCode.InvalidUsage : ExitCode.Failed;
+#else
+            await Task.CompletedTask;
+            cmd.Log.Error(TestFrameworkMissing);
+            return ExitCode.Failed;
+#endif
         }
+
+        /// <summary>The operation handle an asynchronous run replies with.</summary>
+        internal static object AsyncRunOperation(string id) =>
+            OperationHandle.Create(CommandNames.TestStatus, id, PipelineServerStartup.CodeLoadCount);
 
         /// <summary>
         /// List all available tests without executing any of them.
         /// Enumerates the test tree via TestRunnerApi.RetrieveTestList for the requested mode(s).
         /// </summary>
-        [CliCommand("list_tests", "List all available tests (EditMode and/or PlayMode) without running them", MainThreadRequired = true, Tags = new[] { "tests" })]
-        public static async Task<TestListResponse> ListTests(
+        [CliGroupCommand(Group, "List all available tests (EditMode and/or PlayMode) without running them", MainThreadRequired = true, Tags = new[] { "tests" }, Effect = CommandEffect.ReadOnly)]
+        internal static async Task<ExitCode> List(CommandContext cmd,
             [CliArg("mode", "Test mode: all, editor, playmode (default: all)")] string mode = "all")
         {
-            try
+#if PIPELINE_HAS_TEST_FRAMEWORK
+            if (!TryGetModes(mode, out var modes))
             {
-                if (!TryGetModes(mode, out var modes))
-                {
-                    return new TestListResponse
-                    {
-                        Success = false,
-                        Command = "list_tests",
-                        Error = $"Invalid mode '{mode}'. Use 'editor', 'playmode', or 'all'.",
-                        ExecutedAt = DateTime.UtcNow
-                    };
-                }
-
-                var tests = new List<TestListItem>();
-                foreach (var testMode in modes)
-                {
-                    tests.AddRange(await RetrieveTestsAsync(testMode));
-                }
-
-                return new TestListResponse
-                {
-                    Success = true,
-                    Command = "list_tests",
-                    Mode = modes.Count == 2 ? "All" : modes[0].ToString(),
-                    Count = tests.Count,
-                    Tests = tests,
-                    Message = $"Found {tests.Count} test(s).",
-                    ExecutedAt = DateTime.UtcNow
-                };
+                cmd.Log.Error($"Invalid mode '{mode}'. Use 'editor', 'playmode', or 'all'.");
+                return ExitCode.InvalidUsage;
             }
-            catch (Exception ex)
+
+            var count = 0;
+            foreach (var testMode in modes)
             {
-                Debug.LogError($"[TestCommands] list_tests failed: {ex.Message}");
-                return new TestListResponse
+                cmd.CancellationToken.ThrowIfCancellationRequested();
+                foreach (var test in await RetrieveTestsAsync(testMode))
                 {
-                    Success = false,
-                    Command = "list_tests",
-                    Error = "Failed to list tests",
-                    ErrorDetails = ex.ToString(),
-                    ExecutedAt = DateTime.UtcNow
-                };
+                    cmd.Result.WriteRecord(test);
+                    count++;
+                }
             }
+
+            cmd.Log.Info($"Found {count} test(s).");
+            return ExitCode.Success;
+#else
+            await Task.CompletedTask;
+            cmd.Log.Error(TestFrameworkMissing);
+            return ExitCode.Failed;
+#endif
         }
 
         /// <summary>
         /// Get current test status for async test execution
         /// </summary>
-        [CliCommand("test_status", "Get status of running async test execution", MainThreadRequired = false, Tags = new[] { "tests" })]
-        public static string GetTestStatus()
+        [CliGroupCommand(Group, "Get status of running async test execution", MainThreadRequired = false, Tags = new[] { "tests" }, Effect = CommandEffect.ReadOnly)]
+        [ImmediateCommand]
+        internal static ExitCode Status(CommandContext cmd,
+            [CliArg("detail", "full (default) for every test's result; failures for only the failed tests' results; summary for the counts and no per-test results.")] string detail = null,
+            [CliArg("id", "The id an asynchronous test run returned. Reports that run, or superseded when a later run replaced it.")] string id = null)
+        {
+            var keep = ResultsFilter(detail);
+            if (keep == null)
+            {
+                cmd.Log.Error($"Invalid detail '{detail}'. Use 'full', 'failures' or 'summary'.");
+                return ExitCode.InvalidUsage;
+            }
+
+            var status = RawStatus();
+            if (id != null && (string)(status as JObject)?["id"] != id)
+            {
+                cmd.Result.Write(new JObject { ["status"] = "superseded", ["id"] = id });
+                return ExitCode.Success;
+            }
+
+            // Judged on every result, so a failed run names its failed tests whatever the detail.
+            var code = TestRunVerdict.JudgeStatus(status, out var error);
+            if ((status as JObject)?["results"] is JArray results)
+            {
+                var kept = new List<JToken>();
+                foreach (var r in results)
+                {
+                    if (keep(r))
+                        kept.Add(r);
+                }
+                results.ReplaceAll(kept);
+            }
+            cmd.Result.Write(status);
+
+            if (code != ExitCode.Success)
+                cmd.Log.Error(error);
+            return code;
+        }
+
+        /// <summary>Which results a <c>detail</c> keeps, or null for a value it doesn't know.</summary>
+        static Func<JToken, bool> ResultsFilter(string detail)
+        {
+            switch (detail?.ToLowerInvariant())
+            {
+                case null:
+                case "":
+                case "full":
+                    return r => true;
+                case "failures":
+                    return r => (string)r["status"] == "Failed";
+                case "summary":
+                    return r => false;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>The asynchronous test run's status payload, unjudged: it always carries a status field.</summary>
+        internal static JToken RawStatus()
         {
             var status = PipelineTestRunner.GetTestStatus();
-            return status ?? "{\"status\":\"no_tests\",\"message\":\"No test run in progress\"}";
+            if (status == null)
+                return new JObject { ["status"] = "no_tests", ["message"] = "No test run in progress" };
+
+            var parsed = StatusFileReader.Parse(status);
+            CamelCaseResults(parsed);
+            return parsed;
+        }
+
+        /// <summary>The PascalCase result keys of a status file an earlier package wrote.</summary>
+        static readonly string[] k_PascalCaseResultKeys = { "FullName", "Status", "Duration", "Message", "StackTrace" };
+
+        /// <summary>
+        /// Renames the PascalCase keys of a status file's results to camelCase, in place. A status
+        /// file outlives a package update, so one written by an earlier package still names them so.
+        /// </summary>
+        static void CamelCaseResults(JToken status)
+        {
+            if (!((status as JObject)?["results"] is JArray results))
+                return;
+            foreach (var token in results)
+            {
+                if (!(token is JObject result))
+                    continue;
+                foreach (var key in k_PascalCaseResultKeys)
+                {
+                    var property = result.Property(key, StringComparison.Ordinal);
+                    var camel = char.ToLowerInvariant(key[0]) + key.Substring(1);
+                    if (property != null && result.Property(camel, StringComparison.Ordinal) == null)
+                        property.Replace(new JProperty(camel, property.Value));
+                }
+            }
         }
 
         /// <summary>
         /// Cancel running test execution
         /// </summary>
-        [CliCommand("cancel_tests", "Cancel running test execution", MainThreadRequired = true, Tags = new[] { "tests" })]
-        public static object CancelTests()
+        [CliGroupCommand(Group, "Cancel running test execution", MainThreadRequired = true, Tags = new[] { "tests" }, Effect = CommandEffect.Additive)]
+        internal static ExitCode Cancel(CommandContext cmd)
         {
-            return PipelineTestRunner.CancelTests();
+#if PIPELINE_HAS_TEST_FRAMEWORK
+            var cancelled = PipelineTestRunner.CancelTests();
+            cmd.Log.Info(cancelled.Message);
+            cmd.Result.Write(new { status = cancelled.Status });
+            return ExitCode.Success;
+#else
+            cmd.Log.Error(TestFrameworkMissing);
+            return ExitCode.Failed;
+#endif
         }
 
+#if PIPELINE_HAS_TEST_FRAMEWORK
         /// <summary>
         /// Resolve a mode string to the concrete TestMode(s) to enumerate.
         /// </summary>
@@ -178,8 +298,8 @@ namespace Unity.Pipeline.Editor.Commands
                 {
                     FullName = test.FullName,
                     Mode = testMode.ToString(),
-                    Assembly = test.TypeInfo?.Assembly?.GetName()?.Name,
-                    Categories = test.Categories?.ToList() ?? new List<string>(),
+                    Assembly = PipelineUtils.GetAssemblyName(test.TypeInfo?.Assembly),
+                    Categories = test.Categories != null ? new List<string>(test.Categories) : new List<string>(),
                     Explicit = test.RunState == RunState.Explicit
                 });
                 return;
@@ -191,17 +311,7 @@ namespace Unity.Pipeline.Editor.Commands
                     CollectLeafTests(child, testMode, items);
             }
         }
-    }
-
-    /// <summary>
-    /// Response for the list_tests command: the available tests, without execution results.
-    /// </summary>
-    [Serializable]
-    class TestListResponse : CommandExecutionResponse
-    {
-        public string Mode { get; set; }       // EditMode, PlayMode, or All
-        public int Count { get; set; }
-        public List<TestListItem> Tests { get; set; } = new List<TestListItem>();
+#endif
     }
 
     /// <summary>

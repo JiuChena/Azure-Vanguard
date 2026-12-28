@@ -1,5 +1,8 @@
+using System.Collections.Generic;
+using Unity.Pipeline.Commands;
 using Unity.Pipeline.Models;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
@@ -56,22 +59,28 @@ namespace Unity.Pipeline.Editor.Authoring
             if (!string.IsNullOrEmpty(handle.Path))
             {
                 var raw = handle.Path;
-                var explicitlyRooted = IsExplicitlyRooted(raw);
-                var assetPath = raw;
-                if (!explicitlyRooted)
+
+                // "<asset>:<child path>" addresses a GameObject inside a prefab (or model) asset, but only
+                // when the part before ':' loads as an asset. Otherwise the whole string resolves as
+                // usual, so a scene object literally named "Cube.001:Child" still resolves.
+                var hasChildPath = TrySplitChildPath(raw, out var assetPart, out var childPath);
+                if (hasChildPath)
                 {
-                    var resolved = ProjectPaths.Resolve(raw, out _);
-                    if (!string.IsNullOrEmpty(resolved))
-                        assetPath = resolved;
+                    var container = LoadAsset(assetPart, out _);
+                    if (container != null)
+                        return TryFindChild(container, assetPart, childPath, out obj, out error);
                 }
 
-                obj = AssetDatabase.LoadMainAssetAtPath(assetPath);
+                var explicitlyRooted = IsExplicitlyRooted(raw);
+                obj = LoadAsset(raw, out var assetPath);
                 if (obj != null)
                     return true;
 
                 if (explicitlyRooted)
                 {
-                    error = $"No asset at path '{raw}'.";
+                    error = hasChildPath
+                        ? $"No asset at path '{assetPart}' (from '{raw}')."
+                        : $"No asset at path '{raw}'.";
                     return false;
                 }
 
@@ -195,11 +204,159 @@ namespace Unity.Pipeline.Editor.Authoring
             return result;
         }
 
+        /// <summary>Assigns an object to an object-reference property, or the one sub-asset of it that fits; throws <see cref="InvalidUsageException"/> and keeps the value otherwise.</summary>
+        /// <param name="property">An object-reference property.</param>
+        /// <param name="obj">The resolved object, or null to clear.</param>
+        internal static void AssignReference(SerializedProperty property, Object obj)
+        {
+            var previous = property.objectReferenceValue;
+            property.objectReferenceValue = obj;
+            // Unity's setter stores null for a type the field can't hold.
+            if (obj == null || property.objectReferenceValue != null)
+                return;
+
+            var fits = new System.Collections.Generic.List<Object>();
+            var assetPath = AssetDatabase.GetAssetPath(obj);
+            if (AssetDatabase.IsMainAsset(obj))
+            {
+                foreach (var candidate in AssetDatabase.LoadAllAssetRepresentationsAtPath(assetPath))
+                {
+                    property.objectReferenceValue = candidate;
+                    if (property.objectReferenceValue != null)
+                        fits.Add(candidate);
+                }
+            }
+
+            if (fits.Count == 1)
+            {
+                property.objectReferenceValue = fits[0];
+                return;
+            }
+
+            property.objectReferenceValue = previous;
+
+            // property.type is "PPtr<Sprite>" for a built-in type, "PPtr<$MyScript>" for a script.
+            var expected = property.type.StartsWith("PPtr<", System.StringComparison.Ordinal)
+                ? property.type.Substring(5, property.type.Length - 6).TrimStart('$')
+                : property.type;
+            var given = string.IsNullOrEmpty(assetPath) ? obj.name : assetPath;
+            var message = $"Field '{property.propertyPath}' holds a {expected}, but '{given}' is a {obj.GetType().Name}.";
+            if (fits.Count > 1)
+            {
+                var handles = new System.Collections.Generic.List<string>();
+                foreach (var fit in fits)
+                {
+                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(fit, out var guid, out long fileId);
+                    handles.Add($"'{fit.name}' {{\"guid\":\"{guid}\",\"fileId\":{fileId}}}");
+                }
+
+                message += $" It holds several {expected}s; pass one by guid and fileId: {string.Join(", ", handles)}.";
+            }
+
+            throw new InvalidUsageException(message);
+        }
+
         /// <summary>True when a path is explicitly rooted at "Assets/" or "Packages/" (or is exactly one of those).</summary>
         private static bool IsExplicitlyRooted(string path) =>
             path == "Assets" || path == "Packages"
             || path.StartsWith("Assets/", System.StringComparison.Ordinal)
             || path.StartsWith("Packages/", System.StringComparison.Ordinal);
+
+        /// <summary>
+        /// Load the main asset at a path. An "Assets/"/"Packages/"-rooted path loads as-is; a bare
+        /// relative one is normalized under the authoring root first. Null when nothing is there.
+        /// </summary>
+        private static Object LoadAsset(string raw, out string assetPath)
+        {
+            assetPath = raw;
+            if (!IsExplicitlyRooted(raw))
+            {
+                var resolved = ProjectPaths.Resolve(raw, out _);
+                if (!string.IsNullOrEmpty(resolved))
+                    assetPath = resolved;
+            }
+
+            return AssetDatabase.LoadMainAssetAtPath(assetPath);
+        }
+
+        /// <summary>
+        /// Split "Assets/UI/Screen.prefab:Canvas/Header" at the first ':' that follows a file name with
+        /// an extension. A drive letter ("C:/...") has no extension before its ':' and is left alone.
+        /// </summary>
+        private static bool TrySplitChildPath(string path, out string assetPath, out string childPath)
+        {
+            assetPath = childPath = null;
+            var separator = path.IndexOf(':');
+            if (separator <= 0)
+                return false;
+
+            var candidate = path.Substring(0, separator);
+            if (!System.IO.Path.HasExtension(candidate))
+                return false;
+
+            assetPath = candidate;
+            childPath = path.Substring(separator + 1);
+            return true;
+        }
+
+        /// <summary>
+        /// Find a GameObject inside a prefab or model asset by a path relative to its root, which may start with
+        /// the root's name. A path starting with '/' and the root's name is read from the root first.
+        /// </summary>
+        private static bool TryFindChild(Object asset, string assetPath, string childPath, out Object obj, out string error)
+        {
+            obj = null;
+            error = null;
+            if (!(asset is GameObject root))
+            {
+                error = $"'{assetPath}' is a {asset.GetType().Name}, not a prefab; " +
+                        "a ':<child path>' suffix addresses a GameObject inside a prefab or model asset.";
+                return false;
+            }
+
+            var trimmed = childPath.Trim('/');
+            Transform found = null;
+            // A leading "/" names the root first, so a child named like the root can't shadow it.
+            if (childPath.StartsWith("/", System.StringComparison.Ordinal) &&
+                trimmed.StartsWith(root.name + "/", System.StringComparison.Ordinal))
+                found = root.transform.Find(trimmed.Substring(root.name.Length + 1)) ?? root.transform.Find(trimmed);
+            else if (trimmed.Length == 0 || trimmed == root.name)
+                found = root.transform;
+            else
+                found = root.transform.Find(trimmed)
+                    ?? (trimmed.StartsWith(root.name + "/", System.StringComparison.Ordinal)
+                        ? root.transform.Find(trimmed.Substring(root.name.Length + 1))
+                        : null);
+
+            if (found == null)
+            {
+                var children = new System.Collections.Generic.List<string>();
+                foreach (Transform child in root.transform)
+                    children.Add(child.name);
+                error = $"No GameObject at '{childPath}' in '{assetPath}' (root '{root.name}'; its children: " +
+                        $"{(children.Count > 0 ? string.Join(", ", children) : "none")}).";
+                return false;
+            }
+
+            obj = found.gameObject;
+            return true;
+        }
+
+        /// <summary>The open prefab stage's scene, if any, then every loaded scene.</summary>
+        internal static IEnumerable<Scene> SearchedScenes()
+        {
+            // The scenes are set aside while a prefab is open, so its contents win a shared path.
+            var stage = PrefabStageUtility.GetCurrentPrefabStage();
+            if (stage != null)
+                yield return stage.scene;
+
+            for (int s = 0; s < SceneManager.sceneCount; s++)
+            {
+                var scene = SceneManager.GetSceneAt(s);
+                if (scene.isLoaded)
+                    yield return scene;
+            }
+        }
 
         private static GameObject FindByHierarchyPath(string path)
         {
@@ -207,12 +364,8 @@ namespace Unity.Pipeline.Editor.Authoring
             if (parts.Length == 0 || string.IsNullOrEmpty(parts[0]))
                 return null;
 
-            for (int s = 0; s < SceneManager.sceneCount; s++)
+            foreach (var scene in SearchedScenes())
             {
-                var scene = SceneManager.GetSceneAt(s);
-                if (!scene.isLoaded)
-                    continue;
-
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (root.name != parts[0])

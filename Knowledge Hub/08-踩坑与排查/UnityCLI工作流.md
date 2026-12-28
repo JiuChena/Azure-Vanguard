@@ -8,6 +8,12 @@ updated: 2026-11-15
 
 > 调用命令与编译三重验证的"正确做法"见 [[01-项目总览/工具与环境]]；接线/验证脚本模板见 [[06-模板/模板-AgentScripts]]。本篇是全量坑集（多轮事故结晶，按主题分节）。
 
+## Pipeline 1.2.0 在 Unity 2022.3 上的适配
+
+- 官方包以 Unity 6 为基线。项目保留材质、物理材质、控制台、Roslyn DLL 导入和编辑器分析的兼容分支。控制台计数在 2022.3 走缓存的 `LogEntries.GetCountsByType` 委托。
+- Unity 6 的 Build Profile 场景预览和 Rendering Layer Mask 序列化按引擎版本启用。2022.3 的测试包可退订测试回调，底层测试运行会继续到结束。旧二进制分析器已停用。
+- 本文下方历史记录中的 `run_script`、`command console` 和 `capture_game_view` 分别对应新版的 `script run`、`console get` 和 `capture game_view`。
+
 ## 编译不会自动触发
 
 改动 Assets 下脚本后，编辑器**不会自动重编译**（CLI 下 auto-refresh 不生效）。`AssetDatabase.Refresh()` 在 run_script 执行期间只排队不编译——编译要等脚本返回后的编辑器循环，而 CLI 下循环迟迟不触发。

@@ -5,10 +5,6 @@ using Unity.Pipeline.Models;
 
 namespace Unity.Pipeline.Editor.Commands.Materials
 {
-    /// <summary>
-    /// Result of <c>get_material_properties</c> (CLI-213): the material's shader, render queue, enabled
-    /// keywords, and the full list of shader properties with their current values.
-    /// </summary>
     [Serializable]
     class MaterialPropertiesResult
     {
@@ -63,11 +59,6 @@ namespace Unity.Pipeline.Editor.Commands.Materials
         public float Max { get; set; }
     }
 
-    /// <summary>
-    /// Result of <c>set_material_properties</c> (CLI-213): the canonical <see cref="AuthoringResult"/>
-    /// identity of the edited material, extended with which properties applied vs. were unknown (with a
-    /// reason), and the material's (possibly reassigned) shader name.
-    /// </summary>
     [Serializable]
     class SetMaterialPropertiesResult : AuthoringResult
     {
@@ -106,18 +97,7 @@ namespace Unity.Pipeline.Editor.Commands.Materials
         public bool IsSupported { get; set; }
     }
 
-    /// <summary>Result of <c>get_shader_properties</c> (CLI-213): a shader's declared property list.</summary>
-    [Serializable]
-    class ShaderPropertiesResult
-    {
-        [JsonProperty("shader")]
-        public string Shader { get; set; }
-
-        [JsonProperty("properties")]
-        public List<ShaderPropertyInfo> Properties { get; set; } = new List<ShaderPropertyInfo>();
-    }
-
-    /// <summary>A single declared shader property, introspected via <c>ShaderUtil</c>.</summary>
+    /// <summary>A single declared shader property, one record of <c>material get_shader_properties</c>.</summary>
     [Serializable]
     class ShaderPropertyInfo
     {

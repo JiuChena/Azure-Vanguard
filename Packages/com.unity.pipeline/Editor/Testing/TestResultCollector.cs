@@ -1,8 +1,8 @@
+#if PIPELINE_HAS_TEST_FRAMEWORK
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEditor.TestTools.TestRunner.Api;
-using UnityEngine;
 
 namespace Unity.Pipeline.Editor.Testing
 {
@@ -10,7 +10,7 @@ namespace Unity.Pipeline.Editor.Testing
     /// Collects test results from Unity TestRunner API callbacks.
     /// Adapted from unity-tools implementation with sync/async mode support.
     /// </summary>
-    class TestResultCollector : ICallbacks
+    class TestResultCollector : IErrorCallbacks
     {
         /// <summary>True once <see cref="RunFinished"/> has processed a (non-duplicate, non-cancelled) run.</summary>
         public bool IsComplete { get; private set; }
@@ -25,12 +25,19 @@ namespace Unity.Pipeline.Editor.Testing
         /// <summary>Invoked when <see cref="RunFinished"/> processes a completed run (async mode).</summary>
         public Action OnRunFinished { get; set; }
 
+        /// <summary>Invoked with the Test Framework's message when it fails the run, which then never finishes.</summary>
+        public Action<string> OnRunFailed { get; set; }
+
         // For sync mode
         private TaskCompletionSource<ITestResultAdaptor> m_CompletionSource;
 
+        private readonly bool m_AttachedMidRun;
+
         /// <summary>Create a collector ready to receive callbacks for a new run.</summary>
-        public TestResultCollector()
+        /// <param name="attachedMidRun">True when the run started before this collector was registered.</param>
+        public TestResultCollector(bool attachedMidRun = false)
         {
+            m_AttachedMidRun = attachedMidRun;
             m_CompletionSource = new TaskCompletionSource<ITestResultAdaptor>();
         }
 
@@ -51,7 +58,7 @@ namespace Unity.Pipeline.Editor.Testing
 
             IsComplete = false;
             Results.Clear();
-            Debug.Log($"[TestResultCollector] Run started: {testsToRun.TestCaseCount} test(s)");
+            PipelineLog.Info($"[TestResultCollector] Run started: {testsToRun.TestCaseCount} test(s)");
         }
 
         /// <summary>ICallbacks hook: a single test has started. No-op.</summary>
@@ -77,7 +84,7 @@ namespace Unity.Pipeline.Editor.Testing
         {
             if (IsCancelled)
             {
-                Debug.Log("[TestResultCollector] Ignoring RunFinished from cancelled run");
+                PipelineLog.Info("[TestResultCollector] Ignoring RunFinished from cancelled run");
                 return;
             }
 
@@ -86,24 +93,24 @@ namespace Unity.Pipeline.Editor.Testing
             // this — RunStarted resets it on every non-cancelled collector, stale ones included.
             if (m_CompletionSource.Task.IsCompleted)
             {
-                Debug.Log("[TestResultCollector] Ignoring duplicate RunFinished (already completed)");
+                PipelineLog.Info("[TestResultCollector] Ignoring duplicate RunFinished (already completed)");
                 return;
             }
 
             RootResult = result;
             IsComplete = true;
 
-            // If we attached after the tests already ran (PlayMode re-registers a fresh collector
-            // after each play-mode domain reload, so the incremental TestFinished callbacks were
-            // delivered to a collector from a previous domain), rebuild from the authoritative
+            // A collector attached mid-run (re-registered after a domain reload) missed the
+            // TestFinished callbacks delivered before it attached, so rebuild from the authoritative
             // result tree. The normal in-domain path leaves Results already populated.
-            if (Results.Count == 0)
+            if (m_AttachedMidRun || Results.Count == 0)
             {
+                Results.Clear();
                 CollectLeafResults(result);
             }
 
             var total = result.PassCount + result.FailCount + result.SkipCount + result.InconclusiveCount;
-            Debug.Log($"[TestResultCollector] Run finished: {total} total, {result.PassCount} passed, {result.FailCount} failed");
+            PipelineLog.Info($"[TestResultCollector] Run finished: {total} total, {result.PassCount} passed, {result.FailCount} failed");
 
             // Notify async mode
             OnRunFinished?.Invoke();
@@ -111,6 +118,17 @@ namespace Unity.Pipeline.Editor.Testing
             // Notify sync mode (guard against double-complete if the task was already
             // completed by SetError/Cancel, mirroring the guards in those methods)
             m_CompletionSource.TrySetResult(result);
+        }
+
+        /// <summary>IErrorCallbacks hook: the Test Framework failed the run, before or while it ran.</summary>
+        /// <param name="message">The Test Framework's reason.</param>
+        public void OnError(string message)
+        {
+            if (IsCancelled || m_CompletionSource.Task.IsCompleted)
+                return;
+
+            SetError(new Exception(message));
+            OnRunFailed?.Invoke(message);
         }
 
         /// <summary>
@@ -180,3 +198,4 @@ namespace Unity.Pipeline.Editor.Testing
         }
     }
 }
+#endif

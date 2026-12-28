@@ -4,7 +4,8 @@
     "references": [
         "Unity.InputSystem",
         "Unity.Pipeline.Attributes",
-        "Unity.Pipeline.IlInterpreter"
+        "Unity.Pipeline.IlInterpreter",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -20,13 +21,31 @@
     ],
     "autoReferenced": true,
     "defineConstraints": [
-        "UNITY_EDITOR || DEVELOPMENT_BUILD || ENABLE_RUNTIME_PIPELINE"
+        "UNITY_EDITOR || ENABLE_RUNTIME_PIPELINE_DEV || ENABLE_RUNTIME_PIPELINE",
+        "UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION || ENABLE_PROFILER || ENABLE_RUNTIME_PIPELINE",
+        "UNITY_EDITOR || ENABLE_RUNTIME_PIPELINE_DEV || !UNITY_INCLUDE_INSTRUMENTATION",
+        "UNITY_EDITOR || ENABLE_RUNTIME_PIPELINE_DEV || !ENABLE_PROFILER"
     ],
     "versionDefines": [
         {
-            "name": "com.unity.modules.unitywebrequest",
+            "name": "com.unity.inputsystem",
+            "expression": "0.0.0",
+            "define": "PIPELINE_HAS_INPUT_SYSTEM_PACKAGE"
+        },
+        {
+            "name": "com.unity.ugui",
+            "expression": "0.0.0",
+            "define": "PIPELINE_HAS_UGUI"
+        },
+        {
+            "name": "com.unity.modules.terrain",
             "expression": "1.0.0",
-            "define": "UNITY_2022_3_OR_NEWER"
+            "define": "PIPELINE_HAS_TERRAIN_MODULE"
+        },
+        {
+            "name": "Unity",
+            "expression": "7000.0.0a12",
+            "define": "PIPELINE_HAS_TERRAIN_EDIT_API"
         }
     ],
     "noEngineReferences": false

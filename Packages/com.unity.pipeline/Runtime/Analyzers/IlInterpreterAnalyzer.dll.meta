@@ -1,7 +1,5 @@
 fileFormatVersion: 2
 guid: 33fa77d2af5e469ca652745160e4c35d
-labels:
-- RoslynAnalyzer
 PluginImporter:
   externalObjects: {}
   serializedVersion: 2

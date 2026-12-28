@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Unity.Pipeline.Config;
+using Unity.Pipeline.Runtime.Commands;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.Build;
@@ -13,20 +13,8 @@ using UnityEditor.Build.Reporting;
 namespace Unity.Pipeline.Editor.BuildProcessors
 {
     /// <summary>
-    /// Build processor for runtime Pipeline support. Three responsibilities:
-    ///  - Validates the RuntimePipelineConfig settings (JSON-authored, read via
-    ///    RuntimePipelineConfig.Load()) before allowing builds with runtime Pipeline enabled.
-    ///  - Bakes the current settings into a transient RuntimePipelineConfig Resources asset so a
-    ///    Player build can find them (the authored copy stays in ProjectSettings/, never here).
-    ///  - Bakes the project's code reload scope (Assets + loaded package locations) into a
-    ///    generated RuntimePipelineBuildInfo asset. A running Player cannot resolve the project
-    ///    layout, so the absolute roots it is allowed to code reload from must be captured at build
-    ///    time.
-    ///  Both generated assets are purged at the very start of every build (before either is
-    ///  possibly rewritten) and deleted again after a successful build, so machine-specific/
-    ///  duplicated data never lingers in the project — including a stale, possibly-enabled asset
-    ///  left behind by a build that was interrupted before OnPostprocessBuild could run (Unity
-    ///  never invokes it for a failed or cancelled build).
+    /// Validates and bakes the runtime Pipeline settings into a build and keeps the editor-only Run In
+    /// Background override out of it. Its generated assets are purged before every build and deleted after.
     /// </summary>
 #if UNITY_6000_3_OR_NEWER
     class PipelineRuntimeBuildProcessor : IPreprocessBuildWithContext, IPostprocessBuildWithReport
@@ -40,11 +28,6 @@ namespace Unity.Pipeline.Editor.BuildProcessors
         private const string ConfigAssetPath = "Assets/Settings/Pipeline/Resources/RuntimePipelineConfig.asset";
         private const string BuildInfoAssetPath = "Assets/Settings/Pipeline/Resources/RuntimePipelineBuildInfo.asset";
 
-        // Opt-in symbol that puts the Pipeline into a build that is not a Development Build. Kept in
-        // step with the defineConstraints on Unity.Pipeline / Unity.Pipeline.IlInterpreter and on the
-        // bundled DLLs under Runtime/Plugins/CodeAnalysis: if this file and those disagree, a player
-        // gets settings assets no code can read, or Pipeline code with no settings to start from.
-        private const string EnableSymbol = "ENABLE_RUNTIME_PIPELINE";
 
         /// <summary>Verify bundled DLL integrity and validate runtime pipeline configuration before a build.</summary>
 #if UNITY_6000_3_OR_NEWER
@@ -54,6 +37,41 @@ namespace Unity.Pipeline.Editor.BuildProcessors
         /// <param name="report">The build report.</param>
         public void OnPreprocessBuild(BuildReport report)
 #endif
+        {
+#if UNITY_6000_3_OR_NEWER
+            var report = ctx?.Report;
+#endif
+            // First, before any exit path below: the project's own Run In Background value must be
+            // back in place before Unity reads Player Settings for the build, whatever else happens.
+            RestoreRunInBackgroundForBuild();
+
+            var buildOptions = report?.summary.options;
+            var namedTarget = report == null
+                ? PipelineBuildSymbols.ActiveTarget()
+                : TargetFor(report.summary);
+
+            Preprocess(namedTarget, buildOptions);
+        }
+
+        /// <summary>
+        /// The define list the build described by <paramref name="summary"/> compiles against. Only a
+        /// Standalone build has a subtarget; reading it for any other platform throws.
+        /// </summary>
+        /// <param name="summary">The build's summary.</param>
+        internal static NamedBuildTarget TargetFor(BuildSummary summary)
+        {
+            var subtarget = summary.platformGroup == BuildTargetGroup.Standalone
+                ? summary.GetSubtarget<StandaloneBuildSubtarget>()
+                : StandaloneBuildSubtarget.Player;
+            return PipelineBuildSymbols.TargetFor(summary.platformGroup, subtarget);
+        }
+
+        /// <summary>
+        /// Purges the generated assets, then bakes them again when this build contains the Pipeline.
+        /// </summary>
+        /// <param name="namedTarget">The define list this build compiles against.</param>
+        /// <param name="buildOptions">The options this build runs with, null when they are unknown.</param>
+        internal void Preprocess(NamedBuildTarget namedTarget, BuildOptions? buildOptions)
         {
             // Purge any leftovers from a previous, interrupted build before anything else in this
             // method — every exit path below (no config, disabled, not a development build,
@@ -67,31 +85,21 @@ namespace Unity.Pipeline.Editor.BuildProcessors
             // Integrity gate: fail the build if a bundled Roslyn DLL was swapped or modified.
             VerifyBundledChecksums();
 
-            var config = RuntimePipelineConfig.Load();
-            if (config == null)
+            // A build that will not contain the Pipeline assemblies cannot read the generated
+            // Resources assets, so baking them would ship dead, machine-specific data.
+            if (!PipelineIsInBuild(namedTarget, buildOptions))
             {
-                Debug.LogWarning("Pipeline: No RuntimePipelineConfig asset found (Project Settings > Pipeline > Runtime). Pipeline will be disabled in Player builds.");
+                PipelineLog.Info("this build does not include the Pipeline (Project Settings > " +
+                    "Pipeline > Runtime), so its assemblies and settings are excluded from it.");
                 return;
             }
 
+            // An absent settings file means nothing was customized, not that the Pipeline is off:
+            // whether it is in the build is decided by the scripting defines above.
+            var config = RuntimePipelineConfig.Load() ?? ScriptableObject.CreateInstance<RuntimePipelineConfig>();
+
             try
             {
-                if (!config.enableInBuilds)
-                {
-                    Debug.LogWarning("Pipeline: RuntimePipelineConfig found, but enableInBuilds = false. Pipeline will be disabled in Player builds.");
-                    return;
-                }
-
-                // A build that will not contain the Pipeline assemblies cannot read the generated
-                // Resources assets, so baking them would ship dead, machine-specific data.
-                if (!PipelineIsInBuild())
-                {
-                    Debug.Log("Pipeline: enableInBuilds is on, but this build is neither a Development " +
-                        $"Build nor defines {EnableSymbol}, so the Pipeline assemblies and settings are " +
-                        "excluded from it.");
-                    return;
-                }
-
                 var validationResult = config.Validate();
                 if (!validationResult.IsValid)
                 {
@@ -100,23 +108,23 @@ namespace Unity.Pipeline.Editor.BuildProcessors
 
                 if (validationResult.Level == "warning")
                 {
-                    Debug.LogWarning($"Pipeline: Runtime configuration warning: {validationResult.Message}");
+                    PipelineLog.Warning($"Runtime configuration warning: {validationResult.Message}");
                 }
 
                 // Push signing: ensure the project key exists and bake its public half into the
-                // build info, so the player rejects any code-reload push not signed by the matching
+                // build info, so the player rejects any method-reload push not signed by the matching
                 // private key. Log the fingerprint so a later key mismatch is diagnosable from the
                 // build log alone.
                 var privateKey = PushSigningKey.LoadOrCreate(PushSigningKey.DefaultDirectory, out var keyCreated);
-                var pushPublicKey = Unity.Pipeline.CodeReload.PushEnvelope.DerivePublicKey(privateKey);
-                Debug.Log($"Pipeline: push-signing key {(keyCreated ? "GENERATED" : "loaded")} " +
-                          $"(fingerprint {Unity.Pipeline.CodeReload.PushEnvelope.Fingerprint(pushPublicKey)}, " +
+                var pushPublicKey = Unity.Pipeline.MethodReload.PushEnvelope.DerivePublicKey(privateKey);
+                PipelineLog.Info($"push-signing key {(keyCreated ? "GENERATED" : "loaded")} " +
+                          $"(fingerprint {Unity.Pipeline.MethodReload.PushEnvelope.Fingerprint(pushPublicKey)}, " +
                           $"Library/Pipeline/{PushSigningKey.KeyFileName}). This build only accepts pushes signed with it.");
 
                 WriteConfigAsset(config);
                 WriteBuildInfoAsset(pushPublicKey);
 
-                Debug.Log("Pipeline: Runtime server ENABLED in build.");
+                LogRuntimeServerStatus(namedTarget, buildOptions);
             }
             finally
             {
@@ -125,51 +133,117 @@ namespace Unity.Pipeline.Editor.BuildProcessors
         }
 
         /// <summary>
-        /// Whether this build will contain the Pipeline runtime assemblies, i.e. whether it satisfies
-        /// their <c>UNITY_EDITOR || DEVELOPMENT_BUILD || ENABLE_RUNTIME_PIPELINE</c> define
-        /// constraint. A scripted build (the <c>build</c> command, which calls BuildPlayer with
-        /// <see cref="BuildOptions.Development"/>) is a development build even when the Build
-        /// Settings toggle is off, so the command's active options count too.
+        /// Logs that a build carrying the Pipeline includes the runtime server. Only desktop players
+        /// compile the server, so other targets log nothing.
         /// </summary>
-        private static bool PipelineIsInBuild()
+        /// <param name="namedTarget">The target this build is for.</param>
+        /// <param name="buildOptions">The options this build runs with, null when they are unknown.</param>
+        internal static void LogRuntimeServerStatus(NamedBuildTarget namedTarget, BuildOptions? buildOptions)
         {
+            if (namedTarget.ToBuildTargetGroup() != BuildTargetGroup.Standalone)
+                return;
+
+            if (InstrumentedOrProfiledBuild(namedTarget, buildOptions))
+                PipelineLog.Info("Runtime server ENABLED in build.");
+            else
+                PipelineLog.Warning("this release build includes the runtime server, which runs C# sent to it " +
+                    "over a loopback HTTP port by any local process that can read its descriptor file. Turn off " +
+                    "Project Settings > Pipeline > Runtime > Enable in Release Builds unless you mean to ship it.");
+        }
+
+        /// <summary>
+        /// Whether this build will contain the Pipeline runtime assemblies, mirroring the define
+        /// constraint they carry: a build that defines <c>UNITY_INCLUDE_INSTRUMENTATION</c> or
+        /// <c>ENABLE_PROFILER</c> needs <see cref="PipelineBuildSymbols.Development"/>, any other
+        /// build needs <see cref="PipelineBuildSymbols.Release"/>.
+        /// </summary>
+        /// <param name="namedTarget">The define list this build compiles against.</param>
+        /// <param name="buildOptions">The options this build runs with, null when they are unknown.</param>
+        private static bool PipelineIsInBuild(NamedBuildTarget namedTarget, BuildOptions? buildOptions)
+        {
+            var symbol = InstrumentedOrProfiledBuild(namedTarget, buildOptions)
+                ? PipelineBuildSymbols.Development
+                : PipelineBuildSymbols.Release;
+
+            return PipelineBuildSymbols.Contains(PlayerSettings.GetScriptingDefineSymbols(namedTarget), symbol);
+        }
+
+        /// <summary>
+        /// Whether <c>UNITY_INCLUDE_INSTRUMENTATION</c> or <c>ENABLE_PROFILER</c> will be defined
+        /// for this build, which is what the assemblies' define constraints pair each settings
+        /// toggle with. Both symbols cover the same managed-code variants from 6000.6; below that
+        /// only ENABLE_PROFILER exists, and it tracks the Development Build setting.
+        /// </summary>
+        /// <param name="namedTarget">The target this build is for.</param>
+        /// <param name="buildOptions">The options this build runs with, null when they are unknown.</param>
+        internal static bool InstrumentedOrProfiledBuild(NamedBuildTarget namedTarget, BuildOptions? buildOptions)
+        {
+#if !UNITY_7000_0_OR_NEWER // ENABLE_PROFILER is ONLY defined for Instrumented managed code variant in Unity 7+ and is no longer tied to development builds
+            // Authoritative: BuildPipeline.BuildPlayer makes a development player from this flag
+            // whoever set it, including a caller outside this package with the Build Settings
+            // toggle off.
+            if (buildOptions is { } options)
+                return (options & BuildOptions.Development) != 0 || InstrumentedVariant(namedTarget);
+
             if (EditorUserBuildSettings.development)
                 return true;
 
             if (Commands.Build.BuildCommand.ActiveScriptedBuildOptions is { } scriptedOptions
                 && (scriptedOptions & BuildOptions.Development) != 0)
                 return true;
+#endif // UNITY_7000_0_OR_NEWER
 
-            var group = BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget);
-            var defines = PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.FromBuildTargetGroup(group));
-            return defines != null && defines.Split(';').Any(d => d.Trim() == EnableSymbol);
+            return InstrumentedVariant(namedTarget);
+        }
+
+        /// <summary>
+        /// Whether the target's managed-code variant carries instrumentation, which defines the
+        /// same symbols a development build does regardless of the Development Build setting.
+        /// </summary>
+        /// <param name="namedTarget">The target this build is for.</param>
+        private static bool InstrumentedVariant(NamedBuildTarget namedTarget)
+        {
+#if UNITY_6000_6_OR_NEWER
+            // From 6000.6 the Debug, Checked and Instrumented variants each define both
+            // UNITY_INCLUDE_INSTRUMENTATION and ENABLE_PROFILER. Release defines neither, and is
+            // the default, so this only admits a project that opted into one of the other three.
+            return PlayerSettings.GetManagedCodeVariant(namedTarget) <= ManagedCodeVariant.Instrumented;
+#else
+            return false;
+#endif
         }
 
         public void OnPostprocessBuild(BuildReport report)
         {
+            ReapplyRunInBackgroundAfterBuild();
             DeleteGeneratedAssetsIfPresent();
         }
 
         /// <summary>
-        /// Absolute roots considered in-scope for runtime code reload: the project's Assets folder
+        /// Puts the project's own Run In Background value back before a build. A session flag lets
+        /// ReconcileRunInBackground re-apply the override when a failed build never reaches OnPostprocessBuild.
+        /// </summary>
+        internal static void RestoreRunInBackgroundForBuild() => PipelineServerStartup.RestoreProjectRunInBackground();
+
+        /// <summary>
+        /// Re-apply the Run In Background override, if the record still calls for it, once the
+        /// build is done, then clear the temporarily-restored session flag. Not in Play mode at this
+        /// point, since a build cannot run while playing. The reconcile runs BEFORE the flag is
+        /// cleared: it is the flag that tells it the false live value was the build's doing.
+        /// </summary>
+        internal static void ReapplyRunInBackgroundAfterBuild()
+        {
+            PipelineServerStartup.ReconcileRunInBackground(playing: false);
+            SessionState.SetBool(PipelineServerStartup.RunInBackgroundTemporarilyRestoredKey, false);
+        }
+
+        /// <summary>
+        /// Absolute roots considered in-scope for runtime method reload: the project's Assets folder
         /// plus the resolved location of every package loaded into the project (a local package may
         /// live anywhere on disk, not only under Packages).
         /// </summary>
         /// <returns>Absolute paths of the project's Assets folder and every loaded package.</returns>
-        public static List<string> CollectProjectRoots()
-        {
-            var roots = new List<string> { Path.GetFullPath(Application.dataPath) };
-
-            foreach (var package in UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages())
-            {
-                if (!string.IsNullOrEmpty(package.resolvedPath))
-                {
-                    roots.Add(Path.GetFullPath(package.resolvedPath));
-                }
-            }
-
-            return roots;
-        }
+        public static List<string> CollectProjectRoots() => MethodReloadCommands.CollectProjectRoots();
 
         private static void WriteConfigAsset(RuntimePipelineConfig sourceConfig)
         {
@@ -180,14 +254,12 @@ namespace Unity.Pipeline.Editor.BuildProcessors
             // paths before any of this method's caller ran, so this path is guaranteed clear.
 
             var baked = ScriptableObject.CreateInstance<RuntimePipelineConfig>();
-            baked.enableInBuilds = sourceConfig.enableInBuilds;
             baked.port = sourceConfig.port;
-            baked.requestTimeoutMs = sourceConfig.requestTimeoutMs;
             baked.enableAuditLogging = sourceConfig.enableAuditLogging;
             baked.autoStart = sourceConfig.autoStart;
             baked.maxWorkItemsPerFrame = sourceConfig.maxWorkItemsPerFrame;
             AssetDatabase.CreateAsset(baked, ConfigAssetPath);
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssetIfDirty(baked);
         }
 
         private static void WriteBuildInfoAsset(string pushPublicKey)
@@ -201,8 +273,9 @@ namespace Unity.Pipeline.Editor.BuildProcessors
             var buildInfo = ScriptableObject.CreateInstance<RuntimePipelineBuildInfo>();
             buildInfo.allowedReloadRoots = CollectProjectRoots();
             buildInfo.pushPublicKey = pushPublicKey ?? "";
+            buildInfo.packageVersion = PipelinePackageVersion.Current ?? "";
             AssetDatabase.CreateAsset(buildInfo, BuildInfoAssetPath);
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssetIfDirty(buildInfo);
         }
 
         /// <summary>

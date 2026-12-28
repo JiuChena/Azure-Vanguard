@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
 using Unity.Pipeline.Commands;
@@ -12,59 +11,37 @@ using Unity.Scripting.LifecycleManagement;
 namespace Unity.Pipeline.Editor.Commands
 {
     /// <summary>
-    /// Executes an Editor menu item by its path (e.g. "Assets/Reimport All"), or — when called with
-    /// no path — lists the available menu items. Backs the <c>unity menu</c> CLI command (CLI-110):
-    /// <c>unity menu</c> lists options, <c>unity menu "&lt;path&gt;"</c> executes one. The CLI only
-    /// forwards the request; all logic lives here, per the two-commands design.
-    ///
-    /// Named <c>MenuItemCommand</c> (not <c>MenuCommand</c>) to avoid colliding with the built-in
-    /// <see cref="UnityEditor.MenuCommand"/> type, which would make unqualified references ambiguous
-    /// in any file that also imports <c>UnityEditor</c>.
-    ///
-    /// Execution wraps <see cref="EditorApplication.ExecuteMenuItem"/>, which returns <c>false</c>
-    /// when the item could not be invoked — either because the path does not exist or because the
-    /// item is currently disabled (its validation function returned false). The API does not
-    /// distinguish those cases, so a failure is reported as "not found or disabled"; the CLI maps a
-    /// failed result to its "menu item does not exist" exit code.
-    ///
-    /// Listing reflects the <em>actual</em> Editor menu via the internal
-    /// <c>UnityEditor.Menu.GetMenuItems</c> API (accessed by reflection, mirroring
-    /// <see cref="FocusEditorCommand"/>). Unlike scanning <c>[MenuItem]</c> attributes, this also
-    /// covers menus Unity defines natively (much of <c>GameObject/…</c>, <c>Assets/Create/…</c>,
-    /// <c>File/…</c>, etc.), which carry no attribute and would otherwise be missed.
-    ///
-    /// Note: some menu items are heavy, show a modal confirmation, or trigger a domain reload/quit
-    /// (which tears the server down before it can reply). That is the nature of the invoked item;
-    /// such cases are a known limitation of driving arbitrary menus over a request/response call.
+    /// Named to avoid clashing with <see cref="UnityEditor.MenuCommand"/>. Lists through the internal
+    /// <c>Menu.GetMenuItems</c> by reflection, which includes native menus that have no [MenuItem].
     /// </summary>
 #if UNITY_6000_5_OR_NEWER
     [NoAutoStaticsCleanup]
 #endif
     static class MenuItemCommand
     {
-        [CliCommand("menu", "Execute an Editor menu item by path, or list available items when no path is given", MainThreadRequired = true, Tags = new[] { "editor" })]
-        public static MenuResponse ExecuteMenu(
+        const string Group = "editor";
+        const string k_QuitMenuPath = "File/Exit";
+
+        [CliGroupCommand(Group, "Execute an Editor menu item by path, or list available items when no path is given", MainThreadRequired = true, Tags = new[] { "editor" }, Effect = CommandEffect.Destructive)]
+        internal static ExitCode InvokeMenu(CommandContext cmd,
             [CliArg("path", "Menu item path to execute, e.g. \"Assets/Reimport All\". Omit to list available menu items.")] string path = "")
         {
-            // No path → discovery mode: return the available menu items instead of executing.
+            // No path → discovery mode: list the available menu items instead of executing.
             if (string.IsNullOrWhiteSpace(path))
             {
-                List<string> items;
-                try
-                {
-                    items = DiscoverMenuItems();
-                }
-                catch (Exception ex)
-                {
-                    return MenuResponse.Fail(null, $"Failed to list menu items: {ex.Message}");
-                }
+                var items = DiscoverMenuItems();
+                foreach (var item in items)
+                    cmd.Result.WriteRecord(new MenuItemResult { Path = item });
+                cmd.Log.Info($"{items.Count} menu item(s) available.");
+                return ExitCode.Success;
+            }
 
-                return new MenuResponse
-                {
-                    Success = true,
-                    Items = items,
-                    Message = $"{items.Count} menu item(s) available."
-                };
+            // File/Exit opens a save prompt for dirty scenes, which an unattended Editor silently cancels.
+            if (string.Equals(path.Trim(), k_QuitMenuPath, StringComparison.OrdinalIgnoreCase))
+            {
+                cmd.Log.Error($"'{k_QuitMenuPath}' is not run through this command. Use '{CommandNames.EditorQuit}' " +
+                    "(with --save or --discard when there are unsaved changes).");
+                return ExitCode.InvalidUsage;
             }
 
             bool executed;
@@ -74,18 +51,19 @@ namespace Unity.Pipeline.Editor.Commands
             }
             catch (Exception ex)
             {
-                return MenuResponse.Fail(path, $"Failed to execute menu item '{path}': {ex.Message}");
+                cmd.Log.Error($"Failed to execute menu item '{path}': {ex.Message}");
+                return ExitCode.Failed;
             }
 
             if (!executed)
-                return MenuResponse.Fail(path, $"Menu item '{path}' was not found or is currently disabled.");
-
-            return new MenuResponse
             {
-                Success = true,
-                Path = path,
-                Message = $"Executed menu item '{path}'"
-            };
+                cmd.Log.Error($"Menu item '{path}' was not found or is currently disabled. Run {CommandNames.EditorInvokeMenu} without a path to list the available items.");
+                return ExitCode.NotFound;
+            }
+
+            cmd.Log.Info($"Executed menu item '{path}'.");
+            cmd.Result.Write(new MenuItemResult { Path = path });
+            return ExitCode.Success;
         }
 
         const BindingFlags k_All = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -160,7 +138,7 @@ namespace Unity.Pipeline.Editor.Commands
             foreach (var root in CollectRoots())
                 CollectItemsUnder(root, paths);
 
-            return paths.ToList();
+            return new List<string>(paths);
         }
 
         /// <summary>
@@ -176,7 +154,7 @@ namespace Unity.Pipeline.Editor.Commands
 
             foreach (var method in TypeCache.GetMethodsWithAttribute<MenuItem>())
             {
-                foreach (var attr in method.GetCustomAttributes(typeof(MenuItem), false).Cast<MenuItem>())
+                foreach (MenuItem attr in method.GetCustomAttributes(typeof(MenuItem), false))
                 {
                     if (attr.validate || string.IsNullOrEmpty(attr.menuItem))
                         continue;
@@ -220,30 +198,13 @@ namespace Unity.Pipeline.Editor.Commands
     }
 
     /// <summary>
-    /// Result of the <c>menu</c> command. On execution, <see cref="Success"/> false means the item
-    /// could not be invoked (not found or disabled). In list mode, <see cref="Items"/> holds the
-    /// available menu paths.
+    /// A menu item of the <c>editor invoke_menu</c> command: the one it executed, or one record per
+    /// available item when listing.
     /// </summary>
     [Serializable]
-    class MenuResponse
+    class MenuItemResult
     {
-        [JsonProperty("success")]
-        public bool Success { get; set; }
-
         [JsonProperty("path")]
         public string Path { get; set; }
-
-        [JsonProperty("items")]
-        public List<string> Items { get; set; }
-
-        [JsonProperty("message")]
-        public string Message { get; set; }
-
-        public static MenuResponse Fail(string path, string message) => new MenuResponse
-        {
-            Success = false,
-            Path = path,
-            Message = message
-        };
     }
 }

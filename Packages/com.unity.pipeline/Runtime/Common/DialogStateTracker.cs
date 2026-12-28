@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Unity.Pipeline
 {
@@ -27,9 +26,6 @@ namespace Unity.Pipeline
             OpenedAtUtc = openedAtUtc;
             DismissedAtUtc = dismissedAtUtc;
         }
-
-        public DialogInfo WithDismissed(DateTime dismissedAtUtc) =>
-            new DialogInfo(Id, Source, Title, Message, Buttons, Level, OpenedAtUtc, dismissedAtUtc);
     }
 
     /// <summary>
@@ -41,11 +37,8 @@ namespace Unity.Pipeline
     /// </summary>
     internal sealed class DialogStateTracker
     {
-        const int MaxRecentEvents = 50;
-
         readonly object m_Gate = new object();
         readonly Dictionary<int, DialogInfo> m_Open = new Dictionary<int, DialogInfo>();
-        readonly LinkedList<DialogInfo> m_Recent = new LinkedList<DialogInfo>();
 
         internal bool IsDialogOpen
         {
@@ -59,7 +52,25 @@ namespace Unity.Pipeline
         /// </summary>
         internal List<DialogInfo> CurrentlyOpen
         {
-            get { lock (m_Gate) return m_Open.Values.OrderBy(e => e.OpenedAtUtc).ToList(); }
+            get
+            {
+                lock (m_Gate)
+                {
+                    var open = new List<DialogInfo>(m_Open.Values);
+                    for (var i = 1; i < open.Count; i++)
+                    {
+                        var info = open[i];
+                        var j = i - 1;
+                        while (j >= 0 && open[j].OpenedAtUtc > info.OpenedAtUtc)
+                        {
+                            open[j + 1] = open[j];
+                            j--;
+                        }
+                        open[j + 1] = info;
+                    }
+                    return open;
+                }
+            }
         }
 
         internal void OnShown(int id, string source, string title, string message, string[] buttons, string level, DateTime openedAtUtc)
@@ -75,28 +86,9 @@ namespace Unity.Pipeline
         {
             lock (m_Gate)
             {
-                if (!m_Open.TryGetValue(id, out var info))
-                    return;
-
                 m_Open.Remove(id);
-                m_Recent.AddLast(info.WithDismissed(dismissedAtUtc));
-                while (m_Recent.Count > MaxRecentEvents)
-                    m_Recent.RemoveFirst();
             }
         }
 
-        /// <summary>
-        /// Dialogs opened at or after <paramref name="utc"/> — still-open ones and recently
-        /// dismissed ones. Used to attach dialogsDuringExecution to a command's exec response.
-        /// </summary>
-        internal List<DialogInfo> EventsSince(DateTime utc)
-        {
-            lock (m_Gate)
-            {
-                var result = m_Open.Values.Where(e => e.OpenedAtUtc >= utc).ToList();
-                result.AddRange(m_Recent.Where(e => e.OpenedAtUtc >= utc));
-                return result;
-            }
-        }
     }
 }

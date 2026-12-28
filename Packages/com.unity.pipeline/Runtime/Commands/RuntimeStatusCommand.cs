@@ -14,52 +14,56 @@ namespace Unity.Pipeline.Runtime.Commands
     /// </summary>
     static class RuntimeStatusCommand
     {
-        [CliCommand("runtime_status", "Get comprehensive runtime application status", MainThreadRequired = true, RuntimeOnly = true, Tags = new[] { "runtime" })]
-        public static RuntimeStatusResponse GetRuntimeStatus()
+        const string Group = "runtime";
+
+        [CliGroupCommand(Group, "Get comprehensive runtime application status", MainThreadRequired = true, Tags = new[] { "runtime" }, Effect = CommandEffect.ReadOnly)]
+        internal static ExitCode Status(CommandContext cmd)
         {
-            try
+            cmd.Result.Write(BuildStatus());
+            return ExitCode.Success;
+        }
+
+        /// <summary>The application's runtime state, as <c>runtime status</c> reports it.</summary>
+        internal static RuntimeStatusResponse BuildStatus()
+        {
+            return new RuntimeStatusResponse
             {
-                return new RuntimeStatusResponse
-                {
-                    // Application info
-                    UnityVersion = Application.unityVersion,
-                    Platform = Application.platform.ToString(),
-                    BuildGuid = Application.buildGUID,
-                    Version = Application.version,
+                // Application info
+                UnityVersion = Application.unityVersion,
+                Platform = Application.platform.ToString(),
+                BuildGuid = Application.buildGUID,
+                Version = Application.version,
 
-                    // Runtime state
-                    IsPlaying = true, // Always true in Player builds
-                    TargetFrameRate = Application.targetFrameRate,
-                    TimeScale = Time.timeScale,
-                    RealTimeSinceStartup = Time.realtimeSinceStartup,
+                // Runtime state
+                IsPlaying = Application.isPlaying,
+                IsFocused = Application.isFocused,
+                RunInBackground = Application.runInBackground,
+                TargetFrameRate = Application.targetFrameRate,
+                TimeScale = Time.timeScale,
+                RealTimeSinceStartup = Time.realtimeSinceStartup,
 
-                    // Performance info
-                    FrameCount = Time.frameCount,
-                    LoadedLevelName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
-                    LoadedLevelBuildIndex = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex,
+                // Performance info
+                FrameCount = Time.frameCount,
+                LoadedLevelName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
+                LoadedLevelBuildIndex = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex,
 
-                    // Live performance telemetry (fps, frame time, memory, profiler counters)
-                    Performance = BuildPerformanceTelemetry(),
+                // Live performance telemetry (fps, frame time, memory, profiler counters)
+                Performance = BuildPerformanceTelemetry(),
 
-                    // The driver's actual state and in-effect config — not just what Project
-                    // Settings currently says, which can differ (live JSON in the Editor vs. the
-                    // snapshot frozen into the Player at build time).
-                    PipelineDriver = BuildDriverStatus(),
+                // The driver's actual state and in-effect config — not just what Project
+                // Settings currently says, which can differ (live JSON in the Editor vs. the
+                // snapshot frozen into the Player at build time).
+                PipelineDriver = BuildDriverStatus(),
 
-                    // Timestamp
-                    Timestamp = DateTime.UtcNow
-                };
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError($"Pipeline: Runtime status command failed: {ex.Message}");
-                throw;
-            }
+                // Timestamp
+                Timestamp = DateTime.UtcNow
+            };
         }
 
         /// <summary>
-        /// Null when no driver was ever bootstrapped (e.g. enableInBuilds was false), otherwise the
-        /// driver's actual running state and the config values presently governing it.
+        /// Null when no driver was ever bootstrapped (e.g. the Pipeline is not built into this
+        /// build), otherwise the driver's actual running state and the config values presently
+        /// governing it.
         /// maxWorkItemsPerFrame is read via CurrentMaxWorkItemsPerFrame rather than the config
         /// directly, since that field alone can be tuned live after the driver started.
         /// </summary>
@@ -74,8 +78,6 @@ namespace Unity.Pipeline.Runtime.Commands
             {
                 IsServerRunning = driver.IsServerRunning,
                 ActualPort = driver.ActualPort,
-                EnableInBuilds = config != null && config.enableInBuilds,
-                RequestTimeoutMs = config != null ? config.requestTimeoutMs : 0,
                 EnableAuditLogging = config != null && config.enableAuditLogging,
                 AutoStart = config != null && config.autoStart,
                 MaxWorkItemsPerFrame = driver.CurrentMaxWorkItemsPerFrame
@@ -140,7 +142,11 @@ namespace Unity.Pipeline.Runtime.Commands
         public string Version { get; set; }
         
         // Runtime State
-        public bool IsPlaying { get; set; } // Always true for Player builds
+        public bool IsPlaying { get; set; }
+        // Application.isFocused: simulated input is dropped while it is false.
+        public bool IsFocused { get; set; }
+        // Application.runInBackground: whether the player keeps running while unfocused.
+        public bool RunInBackground { get; set; }
         public int TargetFrameRate { get; set; }
         public float TimeScale { get; set; }
         public float RealTimeSinceStartup { get; set; }
@@ -172,8 +178,6 @@ namespace Unity.Pipeline.Runtime.Commands
     {
         public bool IsServerRunning { get; set; }
         public int ActualPort { get; set; }
-        public bool EnableInBuilds { get; set; }
-        public int RequestTimeoutMs { get; set; }
         public bool EnableAuditLogging { get; set; }
         public bool AutoStart { get; set; }
 
