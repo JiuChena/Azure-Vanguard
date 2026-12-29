@@ -149,7 +149,7 @@ namespace Core.Gear
             }
 
             releaseEvents.Remove(eventName);
-            if (entry.ReleasedAsset || loaded) EventCenter.Instance.SetEventTriggerSafely(eventName);
+            if (entry.ReleasedAsset || loaded) EventCenter.Instance.SetEventTrigger(eventName);
         }
 
         /// <summary>构建供资源依赖使用的精确事件键。</summary>

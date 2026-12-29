@@ -888,15 +888,9 @@ namespace Framework.Gameplay.Progression
             }
 
             // 监听器执行时两份存档均已生效，监听异常不改变操作结果。
-            if (bagChanged) PublishUpdate(EventNames.BagUpdated);
-            if (characterChanged) PublishUpdate(EventNames.CharacterDataUpdated);
+            if (bagChanged) EventCenter.Instance.SetEventTrigger(EventNames.BagUpdated);
+            if (characterChanged) EventCenter.Instance.SetEventTrigger(EventNames.CharacterDataUpdated);
             return result;
-        }
-
-        private static void PublishUpdate(string eventName)
-        {
-            try { EventCenter.Instance.SetEventTrigger(eventName); }
-            catch (Exception exception) { Debug.LogException(exception); }
         }
 
         /// <summary>启动时恢复被中断的养成操作，须先于读档界面与默认发放。</summary>

@@ -17,7 +17,7 @@ namespace Core.Gear
 
         private EventCenter() { }
 
-        private readonly Dictionary<string, IEventsContainer> events = new Dictionary<string, IEventsContainer>();
+        private readonly Dictionary<string, EventsContainer> events = new Dictionary<string, EventsContainer>();
 
         #region 添加事件监听
 
@@ -26,22 +26,7 @@ namespace Core.Gear
         /// </summary>
         /// <param name="eventName">调用方约定的事件名</param>
         /// <param name="action">回调委托</param>
-        public void Register(string eventName, UnityAction action)
-        {
-            if (events.ContainsKey(eventName))
-            {
-                if (events[eventName] is not EventsContainer container)
-                {
-                    Debug.LogError($"事件 [{eventName}] 已以不同类型注册，类型不匹配！");
-                    return;
-                }
-                container.eventsContainer += action;
-            }
-            else
-            {
-                events.Add(eventName, new EventsContainer(action));
-            }
-        }
+        public void Register(string eventName, UnityAction action) => AddListener(eventName, action);
 
         /// <summary>
         /// 添加一参事件监听。
@@ -49,22 +34,7 @@ namespace Core.Gear
         /// <typeparam name="T">事件参数类型</typeparam>
         /// <param name="eventName">调用方约定的事件名</param>
         /// <param name="action">回调委托</param>
-        public void Register<T>(string eventName, UnityAction<T> action)
-        {
-            if (events.ContainsKey(eventName))
-            {
-                if (events[eventName] is not EventsContainer<T> container)
-                {
-                    Debug.LogError($"事件 [{eventName}] 已以不同类型注册，类型不匹配！");
-                    return;
-                }
-                container.eventsContainer += action;
-            }
-            else
-            {
-                events.Add(eventName, new EventsContainer<T>(action));
-            }
-        }
+        public void Register<T>(string eventName, UnityAction<T> action) => AddListener(eventName, action);
 
         /// <summary>
         /// 添加二参事件监听。
@@ -73,20 +43,18 @@ namespace Core.Gear
         /// <typeparam name="K">第二个参数类型</typeparam>
         /// <param name="eventName">调用方约定的事件名</param>
         /// <param name="action">回调委托</param>
-        public void Register<T, K>(string eventName, UnityAction<T, K> action)
+        public void Register<T, K>(string eventName, UnityAction<T, K> action) => AddListener(eventName, action);
+
+        private void AddListener<TAction>(string eventName, TAction action) where TAction : Delegate
         {
-            if (events.ContainsKey(eventName))
+            if (events.TryGetValue(eventName, out var container))
             {
-                if (events[eventName] is not EventsContainer<T, K> container)
-                {
-                    Debug.LogError($"事件 [{eventName}] 已以不同类型注册，类型不匹配！");
-                    return;
-                }
-                container.eventsContainer += action;
+                if (CheckSignature(eventName, container.CallbackType, typeof(TAction)))
+                    container.Add(action);
             }
             else
             {
-                events.Add(eventName, new EventsContainer<T, K>(action));
+                events.Add(eventName, new EventsContainer(typeof(TAction), action));
             }
         }
 
@@ -97,31 +65,23 @@ namespace Core.Gear
         /// <summary>
         /// 移除无参事件监听。
         /// </summary>
-        public void Unregister(string eventName, UnityAction action)
-        {
-            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer container) return;
-            container.eventsContainer -= action;
-            if (container.eventsContainer == null) events.Remove(eventName);
-        }
+        public void Unregister(string eventName, UnityAction action) => RemoveListener(eventName, action);
 
         /// <summary>
         /// 移除一参事件监听。
         /// </summary>
-        public void Unregister<T>(string eventName, UnityAction<T> action)
-        {
-            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer<T> container) return;
-            container.eventsContainer -= action;
-            if (container.eventsContainer == null) events.Remove(eventName);
-        }
+        public void Unregister<T>(string eventName, UnityAction<T> action) => RemoveListener(eventName, action);
 
         /// <summary>
         /// 移除二参事件监听。
         /// </summary>
-        public void Unregister<T, K>(string eventName, UnityAction<T, K> action)
+        public void Unregister<T, K>(string eventName, UnityAction<T, K> action) => RemoveListener(eventName, action);
+
+        private void RemoveListener<TAction>(string eventName, TAction action) where TAction : Delegate
         {
-            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer<T, K> container) return;
-            container.eventsContainer -= action;
-            if (container.eventsContainer == null) events.Remove(eventName);
+            if (!events.TryGetValue(eventName, out var container) || container.CallbackType != typeof(TAction)) return;
+            container.Remove(action);
+            if (container.Snapshot.Length == 0) events.Remove(eventName);
         }
 
         #endregion
@@ -133,22 +93,10 @@ namespace Core.Gear
         /// </summary>
         public void SetEventTrigger(string eventName)
         {
-            if (events.ContainsKey(eventName) && events[eventName] is EventsContainer container)
-                container.eventsContainer?.Invoke();
-        }
-
-        /// <summary>发布用于清理的无参事件，记录单个回调的异常后继续通知其他监听者。</summary>
-        /// <param name="eventName">已约定的无参事件名，无监听时直接返回。</param>
-        internal void SetEventTriggerSafely(string eventName)
-        {
-            if (!events.TryGetValue(eventName, out var entry) || entry is not EventsContainer container ||
-                container.eventsContainer == null) return;
-
-            // 使用本轮监听快照，允许清理回调在执行中退订。
-            foreach (UnityAction action in container.eventsContainer.GetInvocationList())
+            foreach (UnityAction action in GetSnapshot(eventName, typeof(UnityAction)))
             {
                 try { action(); }
-                catch (Exception exception) { Debug.LogException(exception); }
+                catch (Exception exception) { LogListenerException(eventName, action, exception); }
             }
         }
 
@@ -160,8 +108,11 @@ namespace Core.Gear
         /// <param name="info">事件参数</param>
         public void SetEventTrigger<T>(string eventName, T info)
         {
-            if (events.ContainsKey(eventName) && events[eventName] is EventsContainer<T> container)
-                container.eventsContainer?.Invoke(info);
+            foreach (UnityAction<T> action in GetSnapshot(eventName, typeof(UnityAction<T>)))
+            {
+                try { action(info); }
+                catch (Exception exception) { LogListenerException(eventName, action, exception); }
+            }
         }
 
         /// <summary>
@@ -169,9 +120,35 @@ namespace Core.Gear
         /// </summary>
         public void SetEventTrigger<T, K>(string eventName, T info1, K info2)
         {
-            if (events.ContainsKey(eventName) && events[eventName] is EventsContainer<T, K> container)
-                container.eventsContainer?.Invoke(info1, info2);
+            foreach (UnityAction<T, K> action in GetSnapshot(eventName, typeof(UnityAction<T, K>)))
+            {
+                try { action(info1, info2); }
+                catch (Exception exception) { LogListenerException(eventName, action, exception); }
+            }
         }
+
+        private Delegate[] GetSnapshot(string eventName, Type callbackType)
+        {
+            if (events.TryGetValue(eventName, out var container) &&
+                CheckSignature(eventName, container.CallbackType, callbackType))
+                return container.Snapshot;
+
+            return Array.Empty<Delegate>();
+        }
+
+        private static bool CheckSignature(string eventName, Type expected, Type actual)
+        {
+            if (expected == actual) return true;
+
+            Debug.LogError($"事件 [{eventName}] 参数签名不匹配，期望 {FormatSignature(expected)}，实际 {FormatSignature(actual)}。");
+            return false;
+        }
+
+        private static string FormatSignature(Type callbackType) =>
+            $"({string.Join(", ", Array.ConvertAll(callbackType.GetGenericArguments(), type => type.FullName))})";
+
+        private static void LogListenerException(string eventName, Delegate action, Exception exception) =>
+            Debug.LogError($"事件 [{eventName}] 的回调 {action.Method.DeclaringType?.FullName}.{action.Method.Name} 执行失败。\n{exception}");
 
         #endregion
 
