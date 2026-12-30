@@ -16478,7 +16478,7 @@ MonoBehaviour:
   contentContainer: {fileID: 3410443393771644463}
   referenceResolution: {x: 2670, y: 1200}
   rosterContent: {fileID: 5182202277199101129}
-  rosterItemPrefab: {fileID: 386696907779593487, guid: 9193b64b1bd04f93b1e7d74ca6340d33, type: 3}
+  rosterItemAddress: TeamEditRosterItem
   slotContent: {fileID: 1169078354435701393}
   closeButton: {fileID: 497858349831258323}
   completeButton: {fileID: 5301490223656536223}

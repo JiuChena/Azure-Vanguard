@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>负责单个战斗单位血条的控件、位置和效果图标。</summary>
-public sealed class UnitStatView : MonoBehaviour
+public sealed class UnitStatView : Core.Gear.Poolable<UnitStatView>
 {
     [SerializeField, Tooltip("整个 HUD 的根矩形")]
     private RectTransform root;
@@ -28,9 +28,8 @@ public sealed class UnitStatView : MonoBehaviour
     // 当前单位的效果容器，随血条绑定订阅，归还血条时解除。
     private BuffRuntimeData boundEffects;
     private ResourceScope resourceScope;
-    internal string PoolName { get; set; }
-    private string iconPoolName;
-    private string poolDependency;
+    internal Pool<UnitStatView> OwningPool { get; set; }
+    private readonly Pool<Image> iconPool = new Pool<Image>();
     private int iconVersion;
 
     /// <summary>切换血条实例的显示状态。</summary>
@@ -61,13 +60,10 @@ public sealed class UnitStatView : MonoBehaviour
     /// <summary>绑定效果容器，补齐绑定时已存在的效果，后续由注册与注销通知驱动。</summary>
     /// <param name="effects">该血条当前显示的单位效果容器。</param>
     /// <param name="scope">血条所属面板的资源作用域。</param>
-    /// <param name="dependency">面板的 Addressables 地址，用于跟随面板清理缓存。</param>
-    internal void BindEffects(BuffRuntimeData effects, ResourceScope scope, string dependency)
+    internal void BindEffects(BuffRuntimeData effects, ResourceScope scope)
     {
         if (effectContent == null || effectIconPrefab == null) return;
         resourceScope = scope;
-        poolDependency = dependency;
-        iconPoolName ??= PoolName + "_EffectIcon";
         boundEffects = effects;
         effects.EffectRegistered += AddEffectIcon;
         effects.EffectUnregistered += RemoveEffectIcon;
@@ -81,8 +77,9 @@ public sealed class UnitStatView : MonoBehaviour
         if (effect == null || !effect.IsRegistered || effect.Host != boundEffects
             || string.IsNullOrWhiteSpace(effect.Definition.HudIcon) || icons.ContainsKey(effect)) return;
 
-        GameObject item = ObjectsPool.Instance.Get(iconPoolName, effectIconPrefab.gameObject, poolDependency, effectContent, worldPositionStays: false);
-        Image icon = item.GetComponent<Image>();
+        Image icon = iconPool.Rent(effectIconPrefab, effectContent);
+        if (icon == null) return;
+        GameObject item = icon.gameObject;
         item.SetActive(false);
         item.transform.SetAsLastSibling();
         icons.Add(effect, icon);
@@ -137,7 +134,15 @@ public sealed class UnitStatView : MonoBehaviour
     }
 
     /// <summary>清理绑定并回收图标，准备复用血条。</summary>
-    internal void Release()
+    protected override void OnPut() => Release();
+
+    private void OnDestroy()
+    {
+        Release();
+        iconPool.Dispose();
+    }
+
+    private void Release()
     {
         iconVersion++;
         SetActive(false);
@@ -151,7 +156,6 @@ public sealed class UnitStatView : MonoBehaviour
         foreach (Image icon in icons.Values) RecycleIcon(icon);
         icons.Clear();
         resourceScope = null;
-        poolDependency = null;
     }
 
     /// <summary>异步加载图标，并在绑定未变化时显示。</summary>
@@ -183,6 +187,6 @@ public sealed class UnitStatView : MonoBehaviour
     {
         if (icon == null) return;
         icon.sprite = null;
-        ObjectsPool.Existing?.Put(iconPoolName, icon.gameObject, worldPositionStays: false);
+        iconPool.Return(icon);
     }
 }

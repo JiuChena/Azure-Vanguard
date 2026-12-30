@@ -12,12 +12,12 @@ using UnityEngine.UI;
 /// - 统筹主页面（MainPage）与主关卡页面（MainStagePage）的分页展示与切换；
 /// - 动态根据玩家主城大厅头像展示角色 3D 模型（自 Prefab-Unit-Character-CombateSelect 组加载，带 CombatSelect 标签）；
 /// - 控制角色自律状态机（Idle 常态待机、随机定时 Walk 漫步、被点击播放 Reaction 反馈）；
-/// - 动态刷新主关卡列表（经 ObjectsPool 池化复用 LevelItem 关卡条目）；
+/// - 动态刷新主关卡列表（经所属池 池化复用 LevelItem 关卡条目）；
 /// - 动态维护 GearBar 返回回调：主关卡页返回到主页面，主页面返回则关闭面板。
 /// </summary>
 public class CombatSelectPanel : PanelBase
 {
-    private const string LevelPool = nameof(CombatSelectPanel) + "_LevelItem";
+    private readonly Pool<CombatSelectLevelItemView> levelPool = new Pool<CombatSelectLevelItemView>();
 
     private bool closing;
     [Header("View 视图分区")]
@@ -25,7 +25,7 @@ public class CombatSelectPanel : PanelBase
     [SerializeField] private CombatSelectPanelView view;
     // 顶部状态栏分区（返回、货币展示、加号、设置等）
     [SerializeField] private GearBar gearBar;
-    // 关卡条目预制体（LevelItem）：经 ObjectsPool 池化出池入池
+    // 关卡条目预制体（LevelItem）：经所属池 池化出池入池
     [SerializeField] private GameObject levelItemPrefab;
 
     // 模型加载标签约束：必须同时携带 CombatSelect 标签，防止与 Cultivate 面板同单位 ID 的展示模型交集串载
@@ -147,6 +147,7 @@ public class CombatSelectPanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing && view != null) ReturnStageItems(view.mainStagePage);
+        levelPool.Dispose();
         ReleaseCharacterModel();
         base.OnDestroy();
     }
@@ -375,7 +376,7 @@ public class CombatSelectPanel : PanelBase
     }
 
     /// <summary>
-    /// 经由 ObjectsPool 池化复用刷新关卡条目列表。
+    /// 经所属池 池化复用刷新关卡条目列表。
     /// </summary>
     private void RefreshStageList(CombatSelectMainStagePageView stagePage)
     {
@@ -385,13 +386,11 @@ public class CombatSelectPanel : PanelBase
         ReturnStageItems(stagePage);
 
         // 生成关卡列表项
+        if (!levelItemPrefab.TryGetComponent(out CombatSelectLevelItemView template)) return;
         for (int i = 0; i < stageList.Count; i++)
         {
             StageRow stage = stageList[i];
-            GameObject itemGo = ObjectsPool.Instance.Get(LevelPool, levelItemPrefab, PanelName, content, worldPositionStays: false);
-            if (itemGo == null) continue;
-
-            CombatSelectLevelItemView itemView = itemGo.GetComponent<CombatSelectLevelItemView>();
+            CombatSelectLevelItemView itemView = levelPool.Rent(template, content);
             itemView.EnsureBindings();
 
             // 填充关卡信息
@@ -419,7 +418,7 @@ public class CombatSelectPanel : PanelBase
         }
     }
 
-    private static void ReturnStageItems(CombatSelectMainStagePageView stagePage)
+    private void ReturnStageItems(CombatSelectMainStagePageView stagePage)
     {
         if (stagePage == null || stagePage.stageContent == null) return;
         RectTransform content = stagePage.stageContent;
@@ -431,7 +430,7 @@ public class CombatSelectPanel : PanelBase
                 item.enterButton.onClick.RemoveListener(item.enterAction);
             item.enterAction = null;
             item.SetRank(StageRank.None);
-            ObjectsPool.Existing?.Put(LevelPool, child.gameObject, worldPositionStays: false);
+            levelPool.Return(item);
         }
     }
 

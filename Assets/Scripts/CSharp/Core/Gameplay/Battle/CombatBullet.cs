@@ -8,8 +8,42 @@ namespace Framework.Gameplay.Battle
     /// <summary>
     /// 战斗子弹表现基类：默认直线飞行（轨迹可重写），帧间线段扫描命中检测，命中特效查表生成，回池时机由子类决定并带保底计时。
     /// </summary>
-    public abstract class CombatBullet : MonoBehaviour
+    public abstract class CombatBullet : MonoBehaviour, IPoolable
     {
+        /// <summary>每场战斗的子弹与命中特效池，按预制体实例区分配置。</summary>
+        internal sealed class ProjectilePools
+        {
+            private readonly Dictionary<CombatBullet, Pool<CombatBullet>> bullets = new Dictionary<CombatBullet, Pool<CombatBullet>>();
+            private readonly Dictionary<GameObject, Pool<GameObject>> hitEffects = new Dictionary<GameObject, Pool<GameObject>>();
+
+            internal Pool<CombatBullet> ForBullet(CombatBullet template)
+            {
+                if (!bullets.TryGetValue(template, out var pool))
+                    bullets.Add(template, pool = new Pool<CombatBullet>());
+                return pool;
+            }
+
+            internal Pool<GameObject> ForHitEffect(GameObject template)
+            {
+                if (!hitEffects.TryGetValue(template, out var pool))
+                    hitEffects.Add(template, pool = new Pool<GameObject>());
+                return pool;
+            }
+
+            internal void Tick()
+            {
+                foreach (var pool in bullets.Values) pool.Tick();
+                foreach (var pool in hitEffects.Values) pool.Tick();
+            }
+
+            internal void Clear()
+            {
+                foreach (var pool in bullets.Values) pool.Dispose();
+                foreach (var pool in hitEffects.Values) pool.Dispose();
+                bullets.Clear();
+                hitEffects.Clear();
+            }
+        }
         /// <summary>
         /// 层级命中特效条目：命中层与掩码有交集时，在命中点生成特效并在时长到后自动回池。
         /// </summary>
@@ -54,7 +88,7 @@ namespace Framework.Gameplay.Battle
         private BattleUnitState attacker;
         // 命中效果 ID，0 表示只做表现。
         private int hitEffectId;
-        private string poolName;
+        private Pool<CombatBullet> owningPool;
         // 发射者所属战斗，命中时交给统一效果服务。
         private CombatService controller;
         // 发射时固定的效果参数等级，不随飞行期间切换技能改变。
@@ -87,12 +121,16 @@ namespace Framework.Gameplay.Battle
         internal static void Spawn(GameObject prefab, GameObject owner, AbilityOwnerContext ownerContext,
             Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId)
         {
-            string sourcePool = nameof(CombatBullet) + "_" + prefab.name;
-            ObjectsPool.Instance.Get(sourcePool, prefab, callback: instance =>
+            if (prefab == null || !prefab.TryGetComponent(out CombatBullet template)) return;
+            CombatService controller = ownerContext != null
+                && ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)
+                    ? worldData.Controller : null;
+            Pool<CombatBullet> pool = (controller ?? CombatService.Instance).Projectiles.ForBullet(template);
+            pool.Rent(template, initialize: bullet =>
             {
                 // 在对象池交付前设置枪口位姿和当前目标。
-                instance.transform.SetPositionAndRotation(position, rotation);
-                instance.transform.localScale = scale == Vector3.one ? prefab.transform.localScale : scale;
+                bullet.transform.SetPositionAndRotation(position, rotation);
+                bullet.transform.localScale = scale == Vector3.one ? prefab.transform.localScale : scale;
                 Vector3 direction = ResolveAimDirection(owner, position, rotation);
                 Collider[] ownerColliders = owner != null ? owner.GetComponentsInChildren<Collider>(true) : null;
 
@@ -100,11 +138,7 @@ namespace Framework.Gameplay.Battle
                 BattleUnitState shooter = ownerContext != null
                     && ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData shooterData)
                         ? shooterData.Unit : null;
-                CombatService controller = ownerContext != null
-                    && ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)
-                        ? worldData.Controller : null;
-                CombatBullet bullet = instance.GetComponent<CombatBullet>();
-                bullet.poolName = sourcePool;
+                bullet.owningPool = pool;
                 bullet.Init(direction, ownerColliders, shooter: shooter,
                     hitEffectId: hitEffectId, controller: controller);
             });
@@ -158,10 +192,10 @@ namespace Framework.Gameplay.Battle
             prevPosition = transform.position;
 
             // 池统一管理这一轮借用的回收期限，提前归还会取消。
-            if (string.IsNullOrEmpty(poolName))
+            if (owningPool == null)
                 standaloneExpiry = maxLifetime > 0f ? Time.timeAsDouble + maxLifetime : double.PositiveInfinity;
             else if (maxLifetime > 0f)
-                ObjectsPool.Instance.TimerPut(poolName, gameObject, maxLifetime);
+                owningPool.ReturnAfter(this, maxLifetime);
         }
 
         #endregion
@@ -175,7 +209,7 @@ namespace Framework.Gameplay.Battle
         private void Update()
         {
             if (!armed) return;
-            if (string.IsNullOrEmpty(poolName) && Time.timeAsDouble >= standaloneExpiry)
+            if (owningPool == null && Time.timeAsDouble >= standaloneExpiry)
             {
                 Recycle();
                 return;
@@ -295,13 +329,13 @@ namespace Framework.Gameplay.Battle
 
             if (entry == null || entry.fxPrefab == null) return;
 
-            string fxPool = nameof(CombatBullet) + "_Fx_" + entry.fxPrefab.name;
-            GameObject fx = ObjectsPool.Instance.Get(fxPool, entry.fxPrefab);
+            Pool<GameObject> pool = (controller ?? CombatService.Instance).Projectiles.ForHitEffect(entry.fxPrefab);
+            GameObject fx = pool.Rent(entry.fxPrefab);
             if (fx == null) return;
 
             // y 轴对齐命中面法线（最短弧旋转）：命中特效喷发轴一般为 +Y，LookRotation(normal) 只对齐 +Z 会歪
             fx.transform.SetPositionAndRotation(hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal));
-            ObjectsPool.Instance.TimerPut(fxPool, fx, entry.duration);
+            pool.ReturnAfter(fx, entry.duration);
         }
 
         #endregion
@@ -329,9 +363,12 @@ namespace Framework.Gameplay.Battle
             if (recycled) return;
 
             recycled = true;
-            if (string.IsNullOrEmpty(poolName)) Destroy(gameObject);
-            else ObjectsPool.Instance.Put(poolName, gameObject);
+            if (owningPool == null) Destroy(gameObject);
+            else owningPool.Return(this);
         }
+
+        void IPoolable.OnRent() { }
+        void IPoolable.OnReturn() => recycled = true;
 
         #endregion
 

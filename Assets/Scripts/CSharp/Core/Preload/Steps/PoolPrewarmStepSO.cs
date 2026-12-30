@@ -34,9 +34,9 @@ public sealed class PoolPrewarmStepSO : PreloadStepDefinitionSO
         {
             if (entry == null || entry.prefab == null || entry.count <= 0) continue;
             if (entry.prefab.TryGetComponent(out IPoolPrewarm item))
-                ObjectsPool.Instance.Prewarm(item.PrewarmPoolName, entry.prefab, entry.count);
+                item.Prewarm(entry.count);
             else
-                Debug.LogError($"[PoolPrewarm] 预制体未声明池名：{entry.prefab.name}", this);
+                Debug.LogError($"[PoolPrewarm] 预制体未实现预热接口：{entry.prefab.name}", this);
         }
 
         return Task.CompletedTask;

@@ -10,7 +10,6 @@
 		<type fullname="Framework.Gameplay.Abilities.Stat.StatModifier+ModifierType" preserve="all"/>
 		<type fullname="Framework.Gameplay.Battle.BattleDamageKind" preserve="all"/>
 		<type fullname="Core.Gear.EventCenter" preserve="all"/>
-		<type fullname="Core.Gear.ObjectsPool" preserve="all"/>
 		
 	</assembly>
 

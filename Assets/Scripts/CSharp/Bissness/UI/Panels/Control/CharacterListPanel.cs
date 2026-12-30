@@ -10,13 +10,14 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 角色列表面板控制层（MVC 的 C）：从玩家角色仓库 + 角色表取数，按排序方式刷新列表项；
-/// 列表项经 ObjectsPool 池化复用（排序切换/事件刷新只重绑数据，不销毁重建），
+/// 列表项经所属池 池化复用（排序切换/事件刷新只重绑数据，不销毁重建），
 /// 列表项点击打开角色养成面板（CultivatePanel）并绑定该角色。
 /// 状态栏（GearBar）为自管理复用组件，货币刷新与默认按钮零接线，面板仅注册返回按钮语义。
 /// </summary>
 public class CharacterListPanel : PanelBase
 {
     private bool closing;
+    private Pool<CHListItem> itemPool;
     [Header("View 分区")]
     //顶部状态栏分区：返回/货币/加号/设置/回主页
     [SerializeField] private GearBar gearBar;
@@ -83,6 +84,7 @@ public class CharacterListPanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing) ReturnListItems();
+        itemPool?.Dispose();
         EventCenter.Instance.Unregister(EventNames.CharacterAcquired, RefreshList);
         EventCenter.Instance.Unregister(EventNames.CharacterDataUpdated, RefreshList);
         base.OnDestroy();
@@ -119,13 +121,15 @@ public class CharacterListPanel : PanelBase
                 break;
         }
 
-        //池化刷新：旧列表项全部入池（ObjectsPool 挂池根并禁用），再按新顺序取出重新赋值——
+        //池化刷新：旧列表项全部入池（挂池根并禁用），再按新顺序取出重新赋值——
         //排序切换/仓库事件只重绑数据，不销毁重建
         int pooledCount = ReturnListItems();
+        if (!itemPrefab.TryGetComponent(out CHListItem template)) return;
+        itemPool ??= CHListItem.CreatePool(template);
         foreach ((CharacterEntry entry, CharacterRow row) in displayList)
         {
-            GameObject go = ObjectsPool.Instance.Get(CHListItem.PoolName, itemPrefab, PanelName, chListView.scrollContent, worldPositionStays: false);
-            CHListItem cell = go != null ? go.GetComponent<CHListItem>() : null;
+            CHListItem cell = itemPool.Rent(template, chListView.scrollContent);
+            GameObject go = cell != null ? cell.gameObject : null;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，模板的局部尺度/位置被当作世界尺度，
             //挂回非 1 尺度的画布链时新实例的 scale 与位置同被放大 1/P 倍——
@@ -167,7 +171,7 @@ public class CharacterListPanel : PanelBase
             if (cell.iconImg != null) cell.iconImg.sprite = null;
             if (cell.rarityBg != null) cell.rarityBg.sprite = null;
             cell.unitId = null;
-            ObjectsPool.Existing?.Put(CHListItem.PoolName, child.gameObject, worldPositionStays: false);
+            itemPool?.Return(cell);
             count++;
         }
         return count;

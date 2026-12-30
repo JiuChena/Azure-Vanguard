@@ -44,7 +44,7 @@ public class CultivateWeaponPageView : MonoBehaviour
     public RectTransform bookContent;
     //突破区根节点（Bot/Left/Breakthrough）：等级达上限且还有突破阶段时显示，与升级区互斥
     public RectTransform breakthroughSection;
-    //突破材料只读列表容器（突破区 Content；CostItem 经 ObjectsPool 出池入池，展示持有/需要）
+    //突破材料只读列表容器（突破区 Content；CostItem 经所属池 出池入池，展示持有/需要）
     public RectTransform breakthroughContent;
     //自动填充按钮（Bot/Right/Fill）：按持有量预暂存到可达最高级
     public Button fillButton;

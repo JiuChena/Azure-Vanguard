@@ -13,7 +13,7 @@ using UnityEngine.UI;
 /// <summary>独立编队编辑面板：名单、八个槽位和当前角色详情均由面板自身管理。</summary>
 public sealed class TeamEditPanel : PanelBase
 {
-    private const string RosterPool = nameof(TeamEditPanel) + "_TeamEditRosterItem";
+    private readonly Pool<Button> rosterPool = new Pool<Button>();
 
     [Header("内容缩放")]
     // 只缩放独立内容容器，遮罩仍由面板根节点撑满。
@@ -26,8 +26,9 @@ public sealed class TeamEditPanel : PanelBase
     [Header("名单与槽位")]
     [SerializeField] private RectTransform rosterContent;
     // 右侧名单从独立预制体出池，容器不保留占位条目。
-    [SerializeField, Tooltip("右侧候选名单的独立条目预制体。")]
-    private GameObject rosterItemPrefab;
+    [SerializeField, Tooltip("右侧候选名单条目预制体的 Addressables 地址。")]
+    private string rosterItemAddress = "TeamEditRosterItem";
+    private Button rosterItemTemplate;
     [SerializeField] private RectTransform slotContent;
     [SerializeField] private Button closeButton;
     [SerializeField] private Button completeButton;
@@ -106,6 +107,8 @@ public sealed class TeamEditPanel : PanelBase
     protected override void OnDestroy()
     {
         ReturnRoster();
+        rosterPool.Dispose();
+        rosterItemTemplate = null;
         // GetSprite 返回独立的 Sprite 副本。销毁这些副本，原图集及单图租约仍由基类作用域释放。
         foreach (Sprite sprite in roleSprites.Values)
             if (sprite != null) Destroy(sprite);
@@ -135,8 +138,7 @@ public sealed class TeamEditPanel : PanelBase
             var content = button.transform.Find("Container");
             content.Find("CHAvatar").GetComponent<Image>().sprite = null;
             content.Find("Archetype").GetComponent<Image>().sprite = null;
-            if (ResourceScope?.IsDisposed != true)
-                ObjectsPool.Existing?.Put(RosterPool, button.gameObject, worldPositionStays: false);
+            rosterPool.Return(button);
         }
         rosterButtons.Clear();
     }
@@ -160,8 +162,12 @@ public sealed class TeamEditPanel : PanelBase
         {
             characterTable = await ConfigLoader.Instance.LoadTableAsync<CharacterRow, string>("CharacterTable");
             if (this == null || closing || characterTable == null) return;
+            rosterItemTemplate = await rosterPool.LoadAsync(rosterItemAddress);
+            if (this == null || closing) return;
             RefreshAll();
         }
+        catch (OperationCanceledException) when (this == null || closing) { }
+        catch (ObjectDisposedException) when (this == null || closing) { }
         catch (Exception exception)
         {
             Debug.LogError($"[TeamEditPanel] 编队编辑初始化失败：{exception}");
@@ -180,7 +186,7 @@ public sealed class TeamEditPanel : PanelBase
 
     private void RefreshRoster()
     {
-        if (rosterContent == null || rosterItemPrefab == null || characterTable == null) return;
+        if (rosterContent == null || rosterItemTemplate == null || characterTable == null) return;
         ReturnRoster();
         List<string> selected = FormationTeamManager.Instance.GetTeamUnitIds(teamIndex);
         rosterIds.Clear();
@@ -197,8 +203,9 @@ public sealed class TeamEditPanel : PanelBase
         int version = rosterVersion;
         for (int i = 0; i < rosterIds.Count; i++)
         {
-            var card = ObjectsPool.Instance.Get(RosterPool, rosterItemPrefab, PanelName, rosterContent, worldPositionStays: false);
-            var button = card.GetComponent<Button>();
+            Button button = rosterPool.Rent(rosterItemTemplate, rosterContent);
+            if (button == null) continue;
+            GameObject card = button.gameObject;
             int cardIndex = i;
             UnityAction click = () => OnRosterClicked(cardIndex);
             button.onClick.AddListener(click);

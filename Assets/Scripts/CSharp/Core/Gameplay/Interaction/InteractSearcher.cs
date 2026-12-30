@@ -36,6 +36,7 @@ namespace Core.Gear
 
         // 选项字典：GUID → 选项视图实例。
         private readonly Dictionary<int, InteractOption> _options = new Dictionary<int, InteractOption>();
+        private readonly Pool<InteractOption> optionPool = new Pool<InteractOption>();
 
         // 复用扫描命中缓存，避免每帧分配。
         private readonly List<Interactable> _freshInteractables = new List<Interactable>();
@@ -128,7 +129,7 @@ namespace Core.Gear
             {
                 if (_options.TryGetValue(_staleKeys[i], out InteractOption option))
                 {
-                    option.Put();
+                    optionPool.Return(option);
                     _options.Remove(_staleKeys[i]);
                 }
             }
@@ -145,8 +146,8 @@ namespace Core.Gear
         {
             if (_optionPrefab == null || _optionsRoot == null) return null;
 
-            InteractOption option = InteractOption.Get(_optionPrefab);
-            option.transform.SetParent(_optionsRoot, false);
+            InteractOption option = optionPool.Rent(_optionPrefab, _optionsRoot);
+            if (option == null) return null;
 
             // 按字典当前数量纵向排列，保持间距。
             Vector3 position = option.transform.localPosition;
@@ -253,6 +254,8 @@ namespace Core.Gear
                 index++;
             }
         }
+
+        private void OnDestroy() => optionPool.Dispose();
 
         /// <summary>
         /// 获取当前选中索引对应的选项视图。

@@ -21,7 +21,7 @@ using UnityEngine.UI;
 /// </summary>
 public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    private const string EditItemPool = nameof(FormationPanel) + "_TeamEditItem";
+    private readonly Pool<TeamEditItemView> editItemPool = new Pool<TeamEditItemView>();
 
     //依角色 ID 和 Formation 标签定位专用展示预制体。
     private static readonly string[] ModelLabels = { "Formation" };
@@ -197,6 +197,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     /// </summary>
     protected override void OnDestroy()
     {
+        editItemPool.Dispose();
         ReleaseAllSlotModels();
         foreach (Sprite sprite in roleSprites.Values)
         {
@@ -534,18 +535,20 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
             TeamEditItemView cell = teamEditContent.GetChild(i).GetComponent<TeamEditItemView>();
             if (cell == null) continue;
             if (editToggleGroup != null && cell.toggle != null) editToggleGroup.Unregister(cell.toggle);
-            ObjectsPool.Instance.Put(EditItemPool, cell.gameObject, worldPositionStays: false);
+            editItemPool.Return(cell);
         }
+        if (!editItemTemplate.TryGetComponent(out TeamEditItemView template)) return;
         foreach ((CharacterEntry entry, CharacterRow row) in editDisplayList)
         {
-            GameObject go = ObjectsPool.Instance.Get(EditItemPool, editItemTemplate, PanelName, teamEditContent, worldPositionStays: false);
-            if (go == null) continue;
+            TeamEditItemView cell = editItemPool.Rent(template, teamEditContent);
+            if (cell == null) continue;
+            GameObject go = cell.gameObject;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，挂回画布链时尺度错位（CharacterListPanel 同口径）
             go.transform.localScale = Vector3.one;
             go.transform.localPosition = Vector3.zero;
 
-            FillEditItem(go.GetComponent<TeamEditItemView>(), entry, row, slotOfUnit);
+            FillEditItem(cell, entry, row, slotOfUnit);
         }
 
         ApplyTeamEditSort();

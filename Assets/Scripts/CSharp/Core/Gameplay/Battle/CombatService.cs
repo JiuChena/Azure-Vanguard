@@ -78,6 +78,7 @@ namespace Framework.Gameplay.Battle
 
         /// <summary>事件桥子服务。</summary>
         public CombatEventService Events { get; private set; }
+        internal CombatBullet.ProjectilePools Projectiles { get; } = new CombatBullet.ProjectilePools();
 
         /// <summary>装配子服务（无状态工厂）。</summary>
         public CombatAssemblyService Assembly { get; } = new CombatAssemblyService();
@@ -303,6 +304,7 @@ namespace Framework.Gameplay.Battle
             battleEpoch++;
             IsBattleActive = false;
             BattleSessionId = 0;
+            Projectiles.Clear();
             StopSceneBattle();
 
             // 只恢复本服务改过的 timeScale，避免踩掉其他系统的全局暂停
@@ -419,6 +421,7 @@ namespace Framework.Gameplay.Battle
         /// <param name="dt">本帧时长（秒）。</param>
         public void Tick(float dt)
         {
+            Projectiles.Tick();
             if (!IsBattleActive) return;
 
 

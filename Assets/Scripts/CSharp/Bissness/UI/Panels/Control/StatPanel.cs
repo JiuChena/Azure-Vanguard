@@ -28,6 +28,9 @@ public sealed class StatPanel : PanelBase
 
     public static StatPanel Current { get; private set; }
     private readonly Dictionary<BattleUnitState, UnitStatView> units = new Dictionary<BattleUnitState, UnitStatView>();
+    private readonly Pool<UnitStatView> enemyPool = new Pool<UnitStatView>();
+    private readonly Pool<UnitStatView> characterPool = new Pool<UnitStatView>();
+    private readonly Pool<UnitStatView> bossPool = new Pool<UnitStatView>();
     private Canvas hudCanvas;
     private bool closing;
 
@@ -64,15 +67,15 @@ public sealed class StatPanel : PanelBase
             RectTransform layer = unit.Stats.IsBoss ? bossLayer
                 : unit.Camp == BattleCamp.Character ? characterLayer : enemyLayer;
             if (layer == null) return;
-            string poolName = unit.Stats.IsBoss ? nameof(StatPanel) + "_BossStat"
-                : unit.Camp == BattleCamp.Character ? nameof(StatPanel) + "_CharacterStat" : nameof(StatPanel) + "_EnemyStat";
-            GameObject item = ObjectsPool.Instance.Get(poolName, template.gameObject, PanelName, layer, worldPositionStays: false);
-            view = item.GetComponent<UnitStatView>();
-            view.PoolName = poolName;
+            Pool<UnitStatView> pool = unit.Stats.IsBoss ? bossPool
+                : unit.Camp == BattleCamp.Character ? characterPool : enemyPool;
+            view = pool.Rent(template, layer);
+            if (view == null) return;
+            view.OwningPool = pool;
             view.transform.localScale = Vector3.one;
             view.transform.SetAsLastSibling();
             units.Add(unit, view);
-            view.BindEffects(effects, ResourceScope, PanelName);
+            view.BindEffects(effects, ResourceScope);
         }
 
         view.Refresh(unit, target, hudHeight, specialHp);
@@ -107,8 +110,7 @@ public sealed class StatPanel : PanelBase
     private static void RecycleUnit(UnitStatView view)
     {
         if (view == null) return;
-        view.Release();
-        ObjectsPool.Existing?.Put(view.PoolName, view.gameObject, worldPositionStays: false);
+        view.OwningPool.Return(view);
     }
 
     public override void HidePanel()
@@ -127,6 +129,9 @@ public sealed class StatPanel : PanelBase
     protected override void OnDestroy()
     {
         RecycleUnits();
+        enemyPool.Dispose();
+        characterPool.Dispose();
+        bossPool.Dispose();
         if (Current == this)
         {
             if (Application.isPlaying) CombatService.Instance.Floater.Reset();

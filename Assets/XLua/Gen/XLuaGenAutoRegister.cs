@@ -43,9 +43,6 @@ namespace XLua.CSObjectWrap
             translator.DelayWrapLoader(typeof(Core.Gear.EventCenter), CoreGearEventCenterWrap.__Register);
         
         
-            translator.DelayWrapLoader(typeof(Core.Gear.ObjectsPool), CoreGearObjectsPoolWrap.__Register);
-        
-        
         
         }
         
