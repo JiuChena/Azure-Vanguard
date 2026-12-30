@@ -204,6 +204,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         }
         roleSprites.Clear();
         if (editToggleGroup != null) editToggleGroup.SelectionChanged -= OnEditSelectionChanged;
+        ObjectsPool.Existing?.Clear(EditItemPool);
         base.OnDestroy();
     }
 
@@ -538,7 +539,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         }
         foreach ((CharacterEntry entry, CharacterRow row) in editDisplayList)
         {
-            GameObject go = ObjectsPool.Instance.Get(EditItemPool, editItemTemplate, PanelName, teamEditContent, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(EditItemPool, editItemTemplate, teamEditContent, worldPositionStays: false);
             if (go == null) continue;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，挂回画布链时尺度错位（CharacterListPanel 同口径）

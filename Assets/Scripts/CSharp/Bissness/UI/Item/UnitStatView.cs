@@ -30,7 +30,7 @@ public sealed class UnitStatView : MonoBehaviour
     private ResourceScope resourceScope;
     internal string PoolName { get; set; }
     private string iconPoolName;
-    private string poolDependency;
+    internal const string EffectIconPoolSuffix = "_EffectIcon";
     private int iconVersion;
 
     /// <summary>切换血条实例的显示状态。</summary>
@@ -61,13 +61,11 @@ public sealed class UnitStatView : MonoBehaviour
     /// <summary>绑定效果容器，补齐绑定时已存在的效果，后续由注册与注销通知驱动。</summary>
     /// <param name="effects">该血条当前显示的单位效果容器。</param>
     /// <param name="scope">血条所属面板的资源作用域。</param>
-    /// <param name="dependency">面板的 Addressables 地址，用于跟随面板清理缓存。</param>
-    internal void BindEffects(BuffRuntimeData effects, ResourceScope scope, string dependency)
+    internal void BindEffects(BuffRuntimeData effects, ResourceScope scope)
     {
         if (effectContent == null || effectIconPrefab == null) return;
         resourceScope = scope;
-        poolDependency = dependency;
-        iconPoolName ??= PoolName + "_EffectIcon";
+        iconPoolName = PoolName + EffectIconPoolSuffix;
         boundEffects = effects;
         effects.EffectRegistered += AddEffectIcon;
         effects.EffectUnregistered += RemoveEffectIcon;
@@ -81,7 +79,7 @@ public sealed class UnitStatView : MonoBehaviour
         if (effect == null || !effect.IsRegistered || effect.Host != boundEffects
             || string.IsNullOrWhiteSpace(effect.Definition.HudIcon) || icons.ContainsKey(effect)) return;
 
-        GameObject item = ObjectsPool.Instance.Get(iconPoolName, effectIconPrefab.gameObject, poolDependency, effectContent, worldPositionStays: false);
+        GameObject item = ObjectsPool.Instance.Get(iconPoolName, effectIconPrefab.gameObject, effectContent, worldPositionStays: false);
         Image icon = item.GetComponent<Image>();
         item.SetActive(false);
         item.transform.SetAsLastSibling();
@@ -151,7 +149,6 @@ public sealed class UnitStatView : MonoBehaviour
         foreach (Image icon in icons.Values) RecycleIcon(icon);
         icons.Clear();
         resourceScope = null;
-        poolDependency = null;
     }
 
     /// <summary>异步加载图标，并在绑定未变化时显示。</summary>

@@ -8,6 +8,11 @@ using UnityEngine.U2D;
 [DefaultExecutionOrder(1000)]
 public sealed class StatPanel : PanelBase
 {
+    private const string BossPool = nameof(StatPanel) + "_BossStat";
+    private const string CharacterPool = nameof(StatPanel) + "_CharacterStat";
+    private const string EnemyPool = nameof(StatPanel) + "_EnemyStat";
+    private static readonly string[] PoolNames = { BossPool, CharacterPool, EnemyPool };
+
     [SerializeField, Tooltip("普通敌人血条模板")]
     private UnitStatView enemyTemplate;
     [SerializeField, Tooltip("角色血条模板")]
@@ -64,15 +69,15 @@ public sealed class StatPanel : PanelBase
             RectTransform layer = unit.Stats.IsBoss ? bossLayer
                 : unit.Camp == BattleCamp.Character ? characterLayer : enemyLayer;
             if (layer == null) return;
-            string poolName = unit.Stats.IsBoss ? nameof(StatPanel) + "_BossStat"
-                : unit.Camp == BattleCamp.Character ? nameof(StatPanel) + "_CharacterStat" : nameof(StatPanel) + "_EnemyStat";
-            GameObject item = ObjectsPool.Instance.Get(poolName, template.gameObject, PanelName, layer, worldPositionStays: false);
+            string poolName = unit.Stats.IsBoss ? BossPool
+                : unit.Camp == BattleCamp.Character ? CharacterPool : EnemyPool;
+            GameObject item = ObjectsPool.Instance.Get(poolName, template.gameObject, layer, worldPositionStays: false);
             view = item.GetComponent<UnitStatView>();
             view.PoolName = poolName;
             view.transform.localScale = Vector3.one;
             view.transform.SetAsLastSibling();
             units.Add(unit, view);
-            view.BindEffects(effects, ResourceScope, PanelName);
+            view.BindEffects(effects, ResourceScope);
         }
 
         view.Refresh(unit, target, hudHeight, specialHp);
@@ -127,6 +132,14 @@ public sealed class StatPanel : PanelBase
     protected override void OnDestroy()
     {
         RecycleUnits();
+        if (ObjectsPool.Existing is ObjectsPool pool)
+        {
+            foreach (string poolName in PoolNames)
+            {
+                pool.Clear(poolName + UnitStatView.EffectIconPoolSuffix);
+                pool.Clear(poolName);
+            }
+        }
         if (Current == this)
         {
             if (Application.isPlaying) CombatService.Instance.Floater.Reset();

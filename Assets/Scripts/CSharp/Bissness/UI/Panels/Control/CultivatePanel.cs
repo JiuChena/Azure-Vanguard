@@ -237,6 +237,14 @@ public class CultivatePanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing) ReturnPanelItems();
+        if (ObjectsPool.Existing is ObjectsPool pool)
+        {
+            pool.Clear(CultivateCharacterItem.PoolName);
+            pool.Clear(CostItemView.PoolName);
+            pool.Clear(CHTagView.PoolName);
+            pool.Clear(TrinketBagItemView.PoolName);
+            pool.Clear(TrinketFilterItemView.PoolName);
+        }
         // 关闭本实例持有的模型组。
         closing = true;
         ReleaseModel();
@@ -368,7 +376,7 @@ public class CultivatePanel : PanelBase
 
         foreach (CharacterEntry entry in CharacterWarehouseManager.Instance.Snapshot())
         {
-            GameObject go = ObjectsPool.Instance.Get(CultivateCharacterItem.PoolName, itemPrefab, PanelName, view.characterBar.content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(CultivateCharacterItem.PoolName, itemPrefab, view.characterBar.content, worldPositionStays: false);
             CultivateCharacterItem cell = go != null ? go.GetComponent<CultivateCharacterItem>() : null;
             if (cell == null) continue;
 
@@ -1180,7 +1188,7 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, content, worldPositionStays: false);
             if (go == null) continue;
             go.transform.localScale = Vector3.one;
             go.transform.localPosition = Vector3.zero;
@@ -1428,7 +1436,7 @@ public class CultivatePanel : PanelBase
     private void SpawnTrinketFilterRow(RectTransform content, string key, bool isEnsemble, string label)
     {
         if (closing || content == null) return;
-        GameObject go = ObjectsPool.Instance.Get(TrinketFilterItemView.PoolName, filterItemPrefab, PanelName, content, worldPositionStays: false);
+        GameObject go = ObjectsPool.Instance.Get(TrinketFilterItemView.PoolName, filterItemPrefab, content, worldPositionStays: false);
         TrinketFilterItemView item = go != null ? go.GetComponent<TrinketFilterItemView>() : null;
         if (item == null) return;
 
@@ -1490,7 +1498,7 @@ public class CultivatePanel : PanelBase
             if (trinketEnsembleFilter.Count > 0
                 && (string.IsNullOrEmpty(row.EnsembleId) || !trinketEnsembleFilter.Contains(row.EnsembleId))) continue;
 
-            GameObject go = ObjectsPool.Instance.Get(TrinketBagItemView.PoolName, bagItemPrefab, PanelName, trinketBag.content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(TrinketBagItemView.PoolName, bagItemPrefab, trinketBag.content, worldPositionStays: false);
             TrinketBagItemView cell = go != null ? go.GetComponent<TrinketBagItemView>() : null;
             if (cell == null) continue;
 
@@ -1677,7 +1685,7 @@ public class CultivatePanel : PanelBase
         CostItemView[] cells = new CostItemView[ids.Length];
         for (int i = 0; i < ids.Length; i++)
         {
-            GameObject item = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            GameObject item = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, content, worldPositionStays: false);
             item.transform.SetAsLastSibling();
             CostItemView cell = item.GetComponent<CostItemView>();
             cells[i] = cell;
@@ -1938,7 +1946,7 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, content, worldPositionStays: false);
             if (go == null) continue;
 
             //挂载后归一变换：与左列单元格同口径（池的 Instantiate 在无父状态克隆会放大尺度）
@@ -2001,7 +2009,7 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, content, worldPositionStays: false);
             if (go == null) continue;
             go.transform.localScale = Vector3.one;
             go.transform.localPosition = Vector3.zero;
@@ -2296,7 +2304,7 @@ public class CultivatePanel : PanelBase
 
         foreach (CharacterTagDecl tag in tags)
         {
-            GameObject go = ObjectsPool.Instance.Get(CHTagView.PoolName, chTagPrefab, PanelName, content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(CHTagView.PoolName, chTagPrefab, content, worldPositionStays: false);
             if (go == null) continue;
             //挂载后归一变换：与消耗格同口径（池的 Instantiate 在无父状态克隆会放大尺度）
             go.transform.localScale = Vector3.one;

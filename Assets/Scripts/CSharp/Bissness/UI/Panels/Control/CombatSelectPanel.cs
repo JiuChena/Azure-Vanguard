@@ -147,6 +147,7 @@ public class CombatSelectPanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing && view != null) ReturnStageItems(view.mainStagePage);
+        ObjectsPool.Existing?.Clear(LevelPool);
         ReleaseCharacterModel();
         base.OnDestroy();
     }
@@ -388,7 +389,7 @@ public class CombatSelectPanel : PanelBase
         for (int i = 0; i < stageList.Count; i++)
         {
             StageRow stage = stageList[i];
-            GameObject itemGo = ObjectsPool.Instance.Get(LevelPool, levelItemPrefab, PanelName, content, worldPositionStays: false);
+            GameObject itemGo = ObjectsPool.Instance.Get(LevelPool, levelItemPrefab, content, worldPositionStays: false);
             if (itemGo == null) continue;
 
             CombatSelectLevelItemView itemView = itemGo.GetComponent<CombatSelectLevelItemView>();

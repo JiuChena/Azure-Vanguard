@@ -161,7 +161,7 @@ private void RefreshList()
     ReturnItems();
     foreach (var row in sortedRows)
     {
-        var go = ObjectsPool.Instance.Get(ItemPool, itemPrefab, PanelName, content, worldPositionStays: false);
+        var go = ObjectsPool.Instance.Get(ItemPool, itemPrefab, content, worldPositionStays: false);
         go.GetComponent<MyListItem>().Bind(row.Id, row.Name, OpenDetail);
     }
 }
@@ -180,6 +180,13 @@ public override void HidePanel()
 {
     ReturnItems();
     base.HidePanel();
+}
+
+protected override void OnDestroy()
+{
+    ReturnItems();
+    ObjectsPool.Existing?.Clear(ItemPool);
+    base.OnDestroy();
 }
 ```
 

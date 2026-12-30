@@ -83,6 +83,7 @@ public class CharacterListPanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing) ReturnListItems();
+        ObjectsPool.Existing?.Clear(CHListItem.PoolName);
         EventCenter.Instance.Unregister(EventNames.CharacterAcquired, RefreshList);
         EventCenter.Instance.Unregister(EventNames.CharacterDataUpdated, RefreshList);
         base.OnDestroy();
@@ -124,7 +125,7 @@ public class CharacterListPanel : PanelBase
         int pooledCount = ReturnListItems();
         foreach ((CharacterEntry entry, CharacterRow row) in displayList)
         {
-            GameObject go = ObjectsPool.Instance.Get(CHListItem.PoolName, itemPrefab, PanelName, chListView.scrollContent, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(CHListItem.PoolName, itemPrefab, chListView.scrollContent, worldPositionStays: false);
             CHListItem cell = go != null ? go.GetComponent<CHListItem>() : null;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，模板的局部尺度/位置被当作世界尺度，

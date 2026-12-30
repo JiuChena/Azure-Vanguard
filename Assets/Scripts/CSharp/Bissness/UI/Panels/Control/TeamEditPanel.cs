@@ -106,6 +106,7 @@ public sealed class TeamEditPanel : PanelBase
     protected override void OnDestroy()
     {
         ReturnRoster();
+        ObjectsPool.Existing?.Clear(RosterPool);
         // GetSprite 返回独立的 Sprite 副本。销毁这些副本，原图集及单图租约仍由基类作用域释放。
         foreach (Sprite sprite in roleSprites.Values)
             if (sprite != null) Destroy(sprite);
@@ -197,7 +198,7 @@ public sealed class TeamEditPanel : PanelBase
         int version = rosterVersion;
         for (int i = 0; i < rosterIds.Count; i++)
         {
-            var card = ObjectsPool.Instance.Get(RosterPool, rosterItemPrefab, PanelName, rosterContent, worldPositionStays: false);
+            var card = ObjectsPool.Instance.Get(RosterPool, rosterItemPrefab, rosterContent, worldPositionStays: false);
             var button = card.GetComponent<Button>();
             int cardIndex = i;
             UnityAction click = () => OnRosterClicked(cardIndex);

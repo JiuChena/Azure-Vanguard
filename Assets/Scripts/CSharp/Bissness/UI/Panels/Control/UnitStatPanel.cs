@@ -125,6 +125,11 @@ public class UnitStatPanel : MonoBehaviour
     private void OnDestroy()
     {
         if (view != null && view.CloseBtn != null) view.CloseBtn.onClick.RemoveListener(Close);
+        if (ObjectsPool.Existing is ObjectsPool pool)
+        {
+            pool.Clear(EffectPool);
+            pool.Clear(TagPool);
+        }
         tagAtlasScope.Dispose();
     }
 
@@ -386,7 +391,7 @@ public class UnitStatPanel : MonoBehaviour
         foreach (EffectInstance buff in buffData.Effects)
         {
             if (buff == null || !buff.Definition.ShowInUI) continue;
-            GameObject clone = ObjectsPool.Instance.Get(EffectPool, template, owner?.PanelName, content, worldPositionStays: false);
+            GameObject clone = ObjectsPool.Instance.Get(EffectPool, template, content, worldPositionStays: false);
             if (clone == null) continue;
             // 列表内容区的 GridLayoutGroup 负责尺寸、间距和位置。
             clone.transform.SetAsLastSibling();
@@ -625,7 +630,7 @@ public class UnitStatPanel : MonoBehaviour
 
         foreach (CharacterTagDecl tag in tags)
         {
-            GameObject go = ObjectsPool.Instance.Get(TagPool, chTagPrefab, owner?.PanelName, content, worldPositionStays: false);
+            GameObject go = ObjectsPool.Instance.Get(TagPool, chTagPrefab, content, worldPositionStays: false);
             if (go == null) continue;
             // 挂载后归一变换（池的 Instantiate 在无父状态克隆会放大尺度；与培养面板同口径）
             go.transform.localScale = Vector3.one;
