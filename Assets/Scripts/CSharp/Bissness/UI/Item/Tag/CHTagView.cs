@@ -2,8 +2,10 @@ using UnityEngine;
 using UnityEngine.U2D;
 using UnityEngine.UI;
 
-public class CHTagView : Core.Gear.Poolable<CHTagView>
+public class CHTagView : MonoBehaviour, Core.Gear.IPoolPrewarm
 {
+    internal const string PoolName = nameof(CultivatePanel) + "_TagItem";
+    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
 
     public Image tagImage;
     public Image emojiImage;
@@ -38,8 +40,6 @@ public class CHTagView : Core.Gear.Poolable<CHTagView>
         tagSprite = null;
         emojiSprite = null;
     }
-
-    protected override void OnPut() => ClearSprites();
 
     private void OnDestroy() => ClearSprites();
 }

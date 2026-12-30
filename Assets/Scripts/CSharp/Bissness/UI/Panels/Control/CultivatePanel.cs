@@ -22,11 +22,6 @@ using UnityEngine.UI;
 /// </summary>
 public class CultivatePanel : PanelBase
 {
-    private Pool<CultivateCharacterItem> characterPool;
-    private Pool<CostItemView> costPool;
-    private Pool<CHTagView> tagPool;
-    private Pool<TrinketBagItemView> bagPool;
-    private Pool<TrinketFilterItemView> filterPool;
     private bool closing;
     private int statsVersion;
     [Header("View 分区")]
@@ -34,19 +29,19 @@ public class CultivatePanel : PanelBase
     [SerializeField] private CultivatePanelView view;
     //顶部状态栏分区：返回/货币/加号/设置/回主页
     [SerializeField] private GearBar gearBar;
-    //角色列表项预制体（CultivateCHListItem）：经所属池 出池入池，序列化引用持有
+    //角色列表项预制体（CultivateCHListItem）：经 ObjectsPool 出池入池，序列化引用持有
     [SerializeField] private GameObject itemPrefab;
 
-    //消耗条目预制体（CostItem）：经所属池 出池入池，序列化引用持有
+    //消耗条目预制体（CostItem）：经 ObjectsPool 出池入池，序列化引用持有
     [SerializeField] private GameObject costItemPrefab;
 
-    //角色标签格子预制体（CHTag）：经所属池 出池入池，序列化引用持有
+    //角色标签格子预制体（CHTag）：经 ObjectsPool 出池入池，序列化引用持有
     [SerializeField] private GameObject chTagPrefab;
 
-    //装备背包条目预制体（BagItem）：经所属池 出池入池，序列化引用持有
+    //装备背包条目预制体（BagItem）：经 ObjectsPool 出池入池，序列化引用持有
     [SerializeField] private GameObject bagItemPrefab;
 
-    //装备背包筛选项预制体（TrinketTypeItem）：经所属池 出池入池，序列化引用持有
+    //装备背包筛选项预制体（TrinketTypeItem）：经 ObjectsPool 出池入池，序列化引用持有
     [SerializeField] private GameObject filterItemPrefab;
 
     //角色标签图集条目地址（Addressables 组内图集单条目，载入后按 GetSprite(名) 取切片；Inspector 可改）
@@ -231,7 +226,8 @@ public class CultivatePanel : PanelBase
             ReturnCostItem(item);
         foreach (CHTagView tag in GetComponentsInChildren<CHTagView>(true))
         {
-            tagPool?.Return(tag);
+            tag.ClearSprites();
+            ObjectsPool.Existing?.Put(CHTagView.PoolName, tag.gameObject, worldPositionStays: false);
         }
         statBookCells = null;
         weaponBookCells = null;
@@ -241,11 +237,6 @@ public class CultivatePanel : PanelBase
     protected override void OnDestroy()
     {
         if (!closing) ReturnPanelItems();
-        characterPool?.Dispose();
-        costPool?.Dispose();
-        tagPool?.Dispose();
-        bagPool?.Dispose();
-        filterPool?.Dispose();
         // 关闭本实例持有的模型组。
         closing = true;
         ReleaseModel();
@@ -374,14 +365,12 @@ public class CultivatePanel : PanelBase
             || view.characterBar.content == null || itemPrefab == null) return;
 
         ReturnBarCells();
-        if (!itemPrefab.TryGetComponent(out CultivateCharacterItem template)) return;
-        characterPool ??= CultivateCharacterItem.CreatePool(template);
 
         foreach (CharacterEntry entry in CharacterWarehouseManager.Instance.Snapshot())
         {
-            CultivateCharacterItem cell = characterPool.Rent(template, view.characterBar.content);
+            GameObject go = ObjectsPool.Instance.Get(CultivateCharacterItem.PoolName, itemPrefab, PanelName, view.characterBar.content, worldPositionStays: false);
+            CultivateCharacterItem cell = go != null ? go.GetComponent<CultivateCharacterItem>() : null;
             if (cell == null) continue;
-            GameObject go = cell.gameObject;
 
             //挂载后归一变换：池的 Instantiate 在无父状态克隆，模板的局部尺度/位置被当作世界尺度，
             //挂回非 1 尺度的画布链时新实例的 scale 与位置同被放大 1/P 倍（实测 108 倍）——
@@ -426,7 +415,7 @@ public class CultivatePanel : PanelBase
             cell.selectAction = null;
             cell.unitId = null;
             if (cell.icon != null) cell.icon.sprite = null;
-            characterPool?.Return(cell);
+            ObjectsPool.Existing?.Put(CultivateCharacterItem.PoolName, child.gameObject, worldPositionStays: false);
         }
     }
 
@@ -1175,7 +1164,7 @@ public class CultivatePanel : PanelBase
         //等待期间已切角/切格则丢弃（回流重刷兜底）
         if (this == null || closing || !model.HasData || model.UnitId != unitId || abilityDetailIndex != slotIndex) return;
 
-        //旧条目入池（挂池根并禁用）
+        //旧条目入池（ObjectsPool 挂池根并禁用）
         if (content != null)
         {
             for (int i = content.childCount - 1; i >= 0; i--)
@@ -1191,7 +1180,12 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            CostItemView item = RentCostItem(content);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            if (go == null) continue;
+            go.transform.localScale = Vector3.one;
+            go.transform.localPosition = Vector3.zero;
+
+            CostItemView item = go.GetComponent<CostItemView>();
             if (item == null) continue;
 
             item.itemId = cost.ItemId;
@@ -1416,7 +1410,7 @@ public class CultivatePanel : PanelBase
     }
 
     /// <summary>解绑并归还旧筛选项。</summary>
-    private void PutTrinketFilterRows(RectTransform content)
+    private static void PutTrinketFilterRows(RectTransform content)
     {
         if (content == null) return;
         for (int i = content.childCount - 1; i >= 0; i--)
@@ -1426,19 +1420,17 @@ public class CultivatePanel : PanelBase
             if (item.toggle != null && item.filterAction != null)
                 item.toggle.onValueChanged.RemoveListener(item.filterAction);
             item.filterAction = null;
-            filterPool?.Return(item);
+            ObjectsPool.Existing?.Put(TrinketFilterItemView.PoolName, child.gameObject, worldPositionStays: false);
         }
     }
 
     /// <summary>出池一行筛选项并绑定文案与开关行为；开关变化即更新过滤集合并重建背包列表。</summary>
     private void SpawnTrinketFilterRow(RectTransform content, string key, bool isEnsemble, string label)
     {
-        if (closing || content == null || filterItemPrefab == null ||
-            !filterItemPrefab.TryGetComponent(out TrinketFilterItemView template)) return;
-        filterPool ??= TrinketFilterItemView.CreatePool(template);
-        TrinketFilterItemView item = filterPool.Rent(template, content);
+        if (closing || content == null) return;
+        GameObject go = ObjectsPool.Instance.Get(TrinketFilterItemView.PoolName, filterItemPrefab, PanelName, content, worldPositionStays: false);
+        TrinketFilterItemView item = go != null ? go.GetComponent<TrinketFilterItemView>() : null;
         if (item == null) return;
-        GameObject go = item.gameObject;
 
         //挂载后归一变换：与 CostItem 同口径（池的 Instantiate 在无父状态克隆会放大尺度）
         go.transform.localScale = Vector3.one;
@@ -1498,11 +1490,9 @@ public class CultivatePanel : PanelBase
             if (trinketEnsembleFilter.Count > 0
                 && (string.IsNullOrEmpty(row.EnsembleId) || !trinketEnsembleFilter.Contains(row.EnsembleId))) continue;
 
-            if (!bagItemPrefab.TryGetComponent(out TrinketBagItemView template)) return;
-            bagPool ??= TrinketBagItemView.CreatePool(template);
-            TrinketBagItemView cell = bagPool.Rent(template, trinketBag.content);
+            GameObject go = ObjectsPool.Instance.Get(TrinketBagItemView.PoolName, bagItemPrefab, PanelName, trinketBag.content, worldPositionStays: false);
+            TrinketBagItemView cell = go != null ? go.GetComponent<TrinketBagItemView>() : null;
             if (cell == null) continue;
-            GameObject go = cell.gameObject;
 
             //挂载后归一变换：与 CostItem 同口径（池的 Instantiate 在无父状态克隆会放大尺度）
             go.transform.localScale = Vector3.one;
@@ -1544,7 +1534,7 @@ public class CultivatePanel : PanelBase
             cell.hoverMoved = null;
             cell.hoverExited = null;
             if (cell.iconImg != null) cell.iconImg.sprite = null;
-            bagPool?.Return(cell);
+            ObjectsPool.Existing?.Put(TrinketBagItemView.PoolName, child.gameObject, worldPositionStays: false);
         }
     }
 
@@ -1687,10 +1677,11 @@ public class CultivatePanel : PanelBase
         CostItemView[] cells = new CostItemView[ids.Length];
         for (int i = 0; i < ids.Length; i++)
         {
-            CostItemView cell = RentCostItem(content);
+            GameObject item = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            item.transform.SetAsLastSibling();
+            CostItemView cell = item.GetComponent<CostItemView>();
             cells[i] = cell;
             if (cell == null) continue;
-            cell.transform.SetAsLastSibling();
             int index = i;
             cell.BindBookActions(() => OnBookIconClicked(isStatPage, index), () => OnBookReduceClicked(isStatPage, index));
         }
@@ -1698,22 +1689,10 @@ public class CultivatePanel : PanelBase
         return cells;
     }
 
-    private CostItemView RentCostItem(Transform content)
+    private static void ReturnCostItem(CostItemView item)
     {
-        if (costItemPrefab == null || !costItemPrefab.TryGetComponent(out CostItemView template)) return null;
-        costPool ??= CostItemView.CreatePool(template);
-        CostItemView item = costPool.Rent(template, content);
-        if (item != null)
-        {
-            item.transform.localScale = Vector3.one;
-            item.transform.localPosition = Vector3.zero;
-        }
-        return item;
-    }
-
-    private void ReturnCostItem(CostItemView item)
-    {
-        costPool?.Return(item);
+        item.ResetBinding();
+        ObjectsPool.Existing?.Put(CostItemView.PoolName, item.gameObject, worldPositionStays: false);
     }
 
     /// <summary>
@@ -1948,7 +1927,7 @@ public class CultivatePanel : PanelBase
             : (view.weaponPage != null ? view.weaponPage.breakthroughContent : null);
         if (content == null) return;
 
-        //旧条目入池（挂池根并禁用）
+        //旧条目入池（ObjectsPool 挂池根并禁用）
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             GameObject child = content.GetChild(i).gameObject;
@@ -1959,8 +1938,15 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            CostItemView item = RentCostItem(content);
-            if (item == null) continue;
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            if (go == null) continue;
+
+            //挂载后归一变换：与左列单元格同口径（池的 Instantiate 在无父状态克隆会放大尺度）
+            go.transform.localScale = Vector3.one;
+            go.transform.localPosition = Vector3.zero;
+
+            CostItemView item = go.GetComponent<CostItemView>();
+            if (item == null) continue; // 预制体漏挂视图时跳过（Setup 脚本负责挂）
 
             item.itemId = cost.ItemId;
             if (item.iconImg != null) _ = FillCostIconAsync(item, cost.ItemId);
@@ -2015,7 +2001,12 @@ public class CultivatePanel : PanelBase
 
         foreach (ItemCost cost in costs)
         {
-            CostItemView item = RentCostItem(content);
+            GameObject go = ObjectsPool.Instance.Get(CostItemView.PoolName, costItemPrefab, PanelName, content, worldPositionStays: false);
+            if (go == null) continue;
+            go.transform.localScale = Vector3.one;
+            go.transform.localPosition = Vector3.zero;
+
+            CostItemView item = go.GetComponent<CostItemView>();
             if (item == null) continue;
 
             item.itemId = cost.ItemId;
@@ -2282,7 +2273,7 @@ public class CultivatePanel : PanelBase
     }
 
     /// <summary>
-    /// 角色标签刷新（面板池化复用）：tagImage = 标签图（图集切片 Tag_&lt;标签名&gt;），
+    /// 角色标签刷新（ObjectsPool 池化复用）：tagImage = 标签图（图集切片 Tag_&lt;标签名&gt;），
     /// 方括号附带属性首键（如 Feeling_0）作心情 emoji sprite 名（同图集切片），图缺失隐藏对应 Image；
     /// 图集先一次常驻载入，之后 GetSprite 纯同步查名；切角竞态按 unitId 失效，await 回来后若已切角
     /// 直接弃写（新刷新已接管容器，绝不二次入池）。
@@ -2294,22 +2285,24 @@ public class CultivatePanel : PanelBase
         {
             Transform child = content.GetChild(i);
             if (!child.TryGetComponent(out CHTagView cell)) continue;
-            tagPool?.Return(cell);
+            cell.ClearSprites();
+            ObjectsPool.Existing?.Put(CHTagView.PoolName, child.gameObject, worldPositionStays: false);
         }
         if (chTagPrefab == null || tags == null || tags.Length == 0) return;
 
         SpriteAtlas atlas = await EnsureTagAtlasAsync();
         if (this == null || closing || !model.HasData || model.Row.Id != unitId) return;
         if (atlas == null) return; //图集载入失败（已记日志），格子已清空即本帧表现
-        if (!chTagPrefab.TryGetComponent(out CHTagView template)) return;
-        tagPool ??= CHTagView.CreatePool(template);
 
         foreach (CharacterTagDecl tag in tags)
         {
-            CHTagView cell = tagPool.Rent(template, content);
-            if (cell == null) continue;
-            cell.transform.localScale = Vector3.one;
-            cell.transform.localPosition = Vector3.zero;
+            GameObject go = ObjectsPool.Instance.Get(CHTagView.PoolName, chTagPrefab, PanelName, content, worldPositionStays: false);
+            if (go == null) continue;
+            //挂载后归一变换：与消耗格同口径（池的 Instantiate 在无父状态克隆会放大尺度）
+            go.transform.localScale = Vector3.one;
+            go.transform.localPosition = Vector3.zero;
+            CHTagView cell = go.GetComponent<CHTagView>();
+            if (cell == null) continue; // 预制体漏挂视图时跳过
 
             string emoji = tag.Extras != null && tag.Extras.Length > 0 ? tag.Extras[0] : null;
             cell.BindSprites(atlas, $"Tag_{tag.Name}", emoji);

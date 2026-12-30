@@ -1,24 +1,39 @@
 ---
 tags: [project, framework, objectpool]
 created: 2026-10-14
-updated: 2026-12-19
+updated: 2026-12-13
 ---
 
-# 对象池（IPoolable）
+# 对象池（ObjectsPool）
 
-代码位于 `Assets/Scripts/CSharp/Core/Gear/ObjectPool/Poolable.cs`。每个面板、交互搜索器和战斗会话持有自己的池。同一个模板可以由多个使用方分别持有，例如培养面板和战斗详情各自持有 `Pool<CHTagView>`。
+代码位置为 `Assets/Scripts/CSharp/Core/Gear/ObjectPool/ObjectsPool.cs`。动态 UI 列表的适用范围见 [[_规范/项目规范#动态列表接入细则]]。
 
-## 取还与资源归属
+## 池名与资源归属
 
-1. 业务组件可继承 `Poolable<T>`，或直接实现 `IPoolable`。池激活实例后执行 `OnRent`，在回收前执行 `OnReturn`。仅负责表现的 Unity 组件也可直接放入池。
-2. 使用方通过 `pool.Rent(template, parent)` 借出，刷新时解绑后调用 `pool.Return(item)`。按实例核对归属，同一实例重复归还或归还到其他池时直接忽略。
-3. 通过 `pool.LoadAsync(address)` 获取的模板句柄由池的资源组持有。同池的并发准备共享一次申请。直接引用的模板随面板或战斗配置保活。
-4. 使用方结束生命周期时调用 `pool.Dispose()`，停用并销毁活跃和空闲实例，清除定时回收，然后归还池自己申请的句柄。面板应在 `base.OnDestroy()` 前清池。在途请求完成时若池的资源组已关闭，`AssetGroupService` 会归还该次申请。
-5. `ReturnAfter` 按缩放时间登记回收，由使用方调用 `Tick` 推进。手动归还会取消当前借用的倒计时。子弹与命中特效在所属战斗结束时清理。
+同一个预制体可以出现在多个面板中。以 `TagItem` 为例，培养面板使用 `CultivatePanel_TagItem`，战斗详情使用 `UnitStatPanel_TagItem`。两个池各有空闲队列，关闭培养面板不会清掉战斗详情的队列。
 
-启动预热由 `PoolPrewarm.asset` 声明，`IPoolPrewarm` 创建可跨启动场景的空闲实例。面板通过条目类型的 `CreatePool(template)` 领取匹配的预热池，随后自行销毁。
+| 参数 | 由谁提供 | 用途 |
+|---|---|---|
+| `poolName` | C# 或 Lua 业务模块就近声明 | `Get`、`Put`、`TimerPut`、`Prewarm`、`Clear` 的第一参。新实例以此命名，回收时显式传回原池名。 |
+| `prefab` 或 `addressableKey` | 创建实例的业务方 | 指定模板。按地址取用时，由该池自己的资源组保活模板。业务结束时调用 `Clear(poolName)`。 |
+| `dependencyKey` | 使用已加载模板的业务方 | `Get`、`Prewarm` 或 `Put` 时可绑定。传 `PanelName` 时按 `GameObject` 地址匹配，也可传完整事件键的资源部分。每个池只登记首次声明的依赖。 |
 
-动态列表的容器、预制体和异步回包约定见 [[_规范/项目规范#动态列表接入细则]]。
+同一池名只对应一种模板和一个资源归属。池名冲突由业务方解决。Lua 可以直接新增名字，见 [[_规范/项目规范#Lua 热更新与业务 key]]。
+
+## 定时回收
+
+`TimerPut(poolName, instance, delayTime)` 由对象池持有该次借用的到期时刻。使用缩放时间，暂停时倒计时停止。提前 `Put` 后旧计划失效，再次借用同一个实例从本次登记开始。清池同时取消该池的待回收项。池化子弹和命中特效走这个入口。独立音源池和特效池也在各自的活跃登记中计时，`GOTimer` 提供普通物体回调。
+
+## 动态 UI 列表用法
+
+- 从独立预制体取用 `ObjectsPool.Instance.Get(poolName, itemPrefab, PanelName, content, worldPositionStays: false)`。保持局部空间一致，由预制体与布局决定尺度和位置。
+- 刷新前从尾向头遍历，或使用实际借出的条目集合。先用 `RemoveListener` 拆本次业务回调，清绑定 ID 和动态图片，再调用 `ObjectsPool.Instance.Put(poolName, item, worldPositionStays: false)`。关闭时先归还，再由 `PanelBase.OnDestroy` 释放作用域。
+- 需要开局预热时，由 Item 组件实现 `IPoolPrewarm.PrewarmPoolName`，与正式取用时的池名一致。模板和数量配置在 `PoolPrewarm.asset`，由 `PreloaderService` 在开板前执行。首次领取时绑定所属面板依赖。
+- `Clear(poolName)` 清理空闲队列和该池的延迟回收项，再关闭模板资源组。在途加载完成后看到原组已关闭，会归还自己的句柄。借用方负责在所属资源释放前归还活跃实例。
+- 绑定依赖的池订阅 `完整资源键_ResReleased`。Unity 确认关联操作的引用归零并销毁后，匹配的池通过现有 `Clear` 兜底清理。手动清池和自动清池都会退订本池回调。
+- 异步回包检查实例、绑定 ID 或代数和所属面板的状态。重复绑定同一 ID 时需要能区分绑定批次或作用域。回包失效直接丢弃，旧任务不能再归还新绑定的条目。
+
+交互选项也使用 `ObjectsPool`。每个 `InteractSearcher` 用自己的池名借出选项，归还前清除图标、文字和交互事件。搜索器销毁时归还仍在显示的选项，再清掉自己的池。
 
 > 详见 [[08-踩坑与排查/池化与UI]]。
 

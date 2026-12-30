@@ -14,7 +14,7 @@ updated: 2026-10-14
 
 **根因**：`ObjectsPool.Get` 池空时 `Instantiate(模板)` 在**无父状态**克隆——Unity 把源对象的**局部**变换值落成实例的**世界**变换；随后 `SetParent(parent, true)` 保世界尺度挂回，局部尺度 = 模板局部 / 挂点链 lossyScale。养成面板挂点链 lossyScale ≈ 1/108，新实例正好放大 108 倍。池里有旧实例的复用路径无此问题（世界尺度往返抵消），**只有"池空首取"的新实例中招**。
 
-**当前用法**是使用面板的 `Pool<T>.Rent(template, content)`。借出默认保留局部坐标，尺寸由预制体和布局决定。旧实现曾通过出池后归一缩放修正问题。
+**当前用法**：动态 UI 列表在 `ObjectsPool.Get` 和 `Put` 中显式传 `worldPositionStays: false`，尺度由预制体和布局决定。旧实现曾通过出池后归一缩放修正问题。
 
 ## 幽灵态（"排序切换旧 Item 未清"根因）
 

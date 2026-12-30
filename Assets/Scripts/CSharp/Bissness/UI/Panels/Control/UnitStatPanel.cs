@@ -19,8 +19,8 @@ using UnityEngine.UI;
 /// </summary>
 public class UnitStatPanel : MonoBehaviour
 {
-    private readonly Pool<EffectItemView> effectPool = new Pool<EffectItemView>();
-    private readonly Pool<CHTagView> tagPool = new Pool<CHTagView>();
+    private const string EffectPool = nameof(UnitStatPanel) + "_EffectItem";
+    private const string TagPool = nameof(UnitStatPanel) + "_TagItem";
 
     // buff 影响行的数值高亮色（Modified 行）
     private static readonly Color BuffHighlightColor = new Color(1f, 0.9f, 0.25f);
@@ -124,8 +124,6 @@ public class UnitStatPanel : MonoBehaviour
 
     private void OnDestroy()
     {
-        effectPool.Dispose();
-        tagPool.Dispose();
         if (view != null && view.CloseBtn != null) view.CloseBtn.onClick.RemoveListener(Close);
         tagAtlasScope.Dispose();
     }
@@ -385,13 +383,20 @@ public class UnitStatPanel : MonoBehaviour
         }
         Transform content = view.EffectContentRoot != null ? view.EffectContentRoot.transform : null;
         if (content == null) return;
-        if (!template.TryGetComponent(out EffectItemView rowTemplate)) return;
         foreach (EffectInstance buff in buffData.Effects)
         {
             if (buff == null || !buff.Definition.ShowInUI) continue;
-            EffectItemView row = effectPool.Rent(rowTemplate, content);
-            if (row == null) continue;
-            row.transform.SetAsLastSibling();
+            GameObject clone = ObjectsPool.Instance.Get(EffectPool, template, owner?.PanelName, content, worldPositionStays: false);
+            if (clone == null) continue;
+            // 列表内容区的 GridLayoutGroup 负责尺寸、间距和位置。
+            clone.transform.SetAsLastSibling();
+
+            EffectItemView row = clone.GetComponent<EffectItemView>();
+            if (row == null)
+            {
+                ObjectsPool.Existing?.Put(EffectPool, clone, worldPositionStays: false);
+                continue;
+            }
             effectRows.Add(row);
 
             bool found = EffectDataLibrary.TryGet(buff.EffectId, out EffectRow effectRow);
@@ -411,7 +416,7 @@ public class UnitStatPanel : MonoBehaviour
             EffectItemView row = effectRows[i];
             if (row == null) continue;
             if (row.buffIcon != null) row.buffIcon.sprite = null;
-            effectPool.Return(row);
+            ObjectsPool.Existing?.Put(EffectPool, row.gameObject, worldPositionStays: false);
         }
         effectRows.Clear();
     }
@@ -607,7 +612,7 @@ public class UnitStatPanel : MonoBehaviour
         }
     }
 
-    // 角色标签池化刷新（面板池复用）：tagImage = 图集切片 Tag_<标签名>，方括号附带属性
+    // 角色标签池化刷新（ObjectsPool 复用）：tagImage = 图集切片 Tag_<标签名>，方括号附带属性
     // 首键（如 Feeling_0）作心情 emoji 切片名；图缺失隐藏对应 Image；切单位竞态按 unitId 弃写。
     private async Task RefreshTagsAsync(RectTransform content, CharacterTagDecl[] tags, string unitId)
     {
@@ -620,8 +625,7 @@ public class UnitStatPanel : MonoBehaviour
 
         foreach (CharacterTagDecl tag in tags)
         {
-            if (!chTagPrefab.TryGetComponent(out CHTagView template)) return;
-            GameObject go = tagPool.Rent(template, content)?.gameObject;
+            GameObject go = ObjectsPool.Instance.Get(TagPool, chTagPrefab, owner?.PanelName, content, worldPositionStays: false);
             if (go == null) continue;
             // 挂载后归一变换（池的 Instantiate 在无父状态克隆会放大尺度；与培养面板同口径）
             go.transform.localScale = Vector3.one;
@@ -642,7 +646,8 @@ public class UnitStatPanel : MonoBehaviour
         {
             Transform child = view.TagContent.GetChild(i);
             if (!child.TryGetComponent(out CHTagView cell)) continue;
-            tagPool.Return(cell);
+            cell.ClearSprites();
+            ObjectsPool.Existing?.Put(TagPool, child.gameObject, worldPositionStays: false);
         }
     }
 

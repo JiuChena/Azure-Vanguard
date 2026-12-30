@@ -127,7 +127,7 @@ public class MyPanel : PanelBase
 在 Inspector 给面板的 `itemPrefab` 字段拖入独立预制体，`content` 内保留布局。使用方式见 [[03-框架/对象池-ObjectsPool]]。
 
 ```csharp
-public class MyListItem : Core.Gear.Poolable<MyListItem>
+public class MyListItem : MonoBehaviour
 {
     [SerializeField] private TMP_Text nameText;
     [SerializeField] private Button detailButton;
@@ -143,7 +143,7 @@ public class MyListItem : Core.Gear.Poolable<MyListItem>
         detailButton.onClick.AddListener(openDetail);
     }
 
-    protected override void OnPut()
+    public void Unbind()
     {
         if (openDetail != null) detailButton.onClick.RemoveListener(openDetail);
         openDetail = null;
@@ -154,17 +154,15 @@ public class MyListItem : Core.Gear.Poolable<MyListItem>
 
 ```csharp
 // 面板 Control 片段。sortedRows 和 OpenDetail 来自对应业务。
-[SerializeField] private MyListItem itemPrefab;
-private Core.Gear.Pool<MyListItem> itemPool;
+private const string ItemPool = nameof(MyPanel) + "_MyListItem";
 
 private void RefreshList()
 {
     ReturnItems();
-    itemPool ??= MyListItem.CreatePool(itemPrefab);
     foreach (var row in sortedRows)
     {
-        var item = itemPool.Rent(itemPrefab, content);
-        item.Bind(row.Id, row.Name, OpenDetail);
+        var go = ObjectsPool.Instance.Get(ItemPool, itemPrefab, PanelName, content, worldPositionStays: false);
+        go.GetComponent<MyListItem>().Bind(row.Id, row.Name, OpenDetail);
     }
 }
 
@@ -173,7 +171,8 @@ private void ReturnItems()
     for (int index = content.childCount - 1; index >= 0; index--)
     {
         if (!content.GetChild(index).TryGetComponent<MyListItem>(out var item)) continue;
-        itemPool?.Return(item);
+        item.Unbind();
+        ObjectsPool.Existing?.Put(ItemPool, item.gameObject, worldPositionStays: false);
     }
 }
 
@@ -181,12 +180,6 @@ public override void HidePanel()
 {
     ReturnItems();
     base.HidePanel();
-}
-
-protected override void OnDestroy()
-{
-    itemPool?.Dispose();
-    base.OnDestroy();
 }
 ```
 

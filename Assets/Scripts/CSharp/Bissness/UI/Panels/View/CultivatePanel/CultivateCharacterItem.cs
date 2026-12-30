@@ -3,10 +3,12 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 养成面板左侧角色选择单元格视图（MVC 的 V）：纯引用持有，不含逻辑。
-/// 独立预制体 Assets/Prefabs/UI/Character/Item/CultivateCHListItem.prefab，经所属池 出池入池复用。
+/// 独立预制体 Assets/Prefabs/UI/Character/Item/CultivateCHListItem.prefab，经 ObjectsPool 出池入池复用。
 /// </summary>
-public class CultivateCharacterItem : Core.Gear.Poolable<CultivateCharacterItem>
+public class CultivateCharacterItem : MonoBehaviour, Core.Gear.IPoolPrewarm
 {
+    internal const string PoolName = nameof(CultivatePanel) + "_CultivateCHListItem";
+    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
 
     internal UnityEngine.Events.UnityAction<bool> selectAction;
     [Header("角色选择单元格")]

@@ -73,7 +73,7 @@ updated: 2026-12-13
 
 1. 在预制体上接好 View、Control 和组件引用。Codex 修改以原生补丁记录为准，UnityCLI 用于查看、导入和验证。
 2. 把数量随数据变化、可复用的重复条目单独存为 Item 预制体，引用填到面板相应字段。从面板预制体删除占位实例，内容区保留原有布局与 ScrollRect 引用。
-3. 由面板持有对应条目的 `Pool<T>`，通过 `Rent(prefab, content)` 挂到目标容器。刷新、移除时解绑并调用同一个池的 `Return`，面板销毁时调用 `Dispose`。预热按 [[03-框架/对象池-ObjectsPool]] 接入。`TMP_Dropdown` 的内部模板按控件要求保留。
+3. 由面板或 Lua 模块声明独立池名，用 `ObjectsPool.Instance.Get(poolName, prefab, PanelName, content, worldPositionStays: false)` 挂到目标容器。刷新、删除和关闭时清绑定，按同一池名 `Put`。共用预制体的面板分别命名，预热按 [[03-框架/对象池-ObjectsPool]] 接入。已有 `TMP_Dropdown` 的内部模板按控件要求保留。
 4. 导入后回读 Prefab，逐项核对字段和子节点。确认动态内容区为空、独立模板可解析，打开时能从正常入口生成列表。使用 `GearBar.RegisterReback` 接入返回行为。
 
 ## 步骤 6：注册（🤖 + 🖐 出图）

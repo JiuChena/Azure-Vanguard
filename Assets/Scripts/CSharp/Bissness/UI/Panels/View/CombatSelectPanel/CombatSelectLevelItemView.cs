@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// 关卡列表单元格视图（MVC 的 V）：持有关卡条目预制体内的各个视觉组件引用。
 /// 挂在 LevelItem 预制体根节点上，供 CombatSelectPanel 出池后填充数据。
 /// </summary>
-public class CombatSelectLevelItemView : Core.Gear.Poolable<CombatSelectLevelItemView>
+public class CombatSelectLevelItemView : MonoBehaviour
 {
     internal UnityEngine.Events.UnityAction enterAction;
     [Header("背景与装饰")]

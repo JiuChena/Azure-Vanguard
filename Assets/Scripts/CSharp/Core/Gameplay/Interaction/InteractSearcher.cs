@@ -36,7 +36,7 @@ namespace Core.Gear
 
         // 选项字典：GUID → 选项视图实例。
         private readonly Dictionary<int, InteractOption> _options = new Dictionary<int, InteractOption>();
-        private readonly Pool<InteractOption> optionPool = new Pool<InteractOption>();
+        private string optionPoolName;
 
         // 复用扫描命中缓存，避免每帧分配。
         private readonly List<Interactable> _freshInteractables = new List<Interactable>();
@@ -64,6 +64,14 @@ namespace Core.Gear
             TickSearch();
             HandleSelectionInput();
             HandleInteractInput();
+        }
+
+        private void OnDestroy()
+        {
+            if (optionPoolName == null) return;
+            foreach (InteractOption option in _options.Values) ReturnOption(option);
+            _options.Clear();
+            ObjectsPool.Existing?.Clear(optionPoolName);
         }
 
         /// <summary>
@@ -129,7 +137,7 @@ namespace Core.Gear
             {
                 if (_options.TryGetValue(_staleKeys[i], out InteractOption option))
                 {
-                    optionPool.Return(option);
+                    ReturnOption(option);
                     _options.Remove(_staleKeys[i]);
                 }
             }
@@ -146,14 +154,24 @@ namespace Core.Gear
         {
             if (_optionPrefab == null || _optionsRoot == null) return null;
 
-            InteractOption option = optionPool.Rent(_optionPrefab, _optionsRoot);
-            if (option == null) return null;
+            optionPoolName ??= $"{nameof(InteractSearcher)}_{GetInstanceID()}";
+            GameObject item = ObjectsPool.Instance.Get(optionPoolName, _optionPrefab.gameObject,
+                parent: _optionsRoot, worldPositionStays: false);
+            InteractOption option = item.GetComponent<InteractOption>();
 
             // 按字典当前数量纵向排列，保持间距。
             Vector3 position = option.transform.localPosition;
             position.y = -_options.Count * _optionSpacing;
             option.transform.localPosition = position;
             return option;
+        }
+
+        private void ReturnOption(InteractOption option)
+        {
+            if (option == null) return;
+            option.ClearBinding();
+            if (ObjectsPool.Existing is ObjectsPool pool) pool.Put(optionPoolName, option.gameObject, worldPositionStays: false);
+            else Destroy(option.gameObject);
         }
 
         /// <summary>
@@ -254,8 +272,6 @@ namespace Core.Gear
                 index++;
             }
         }
-
-        private void OnDestroy() => optionPool.Dispose();
 
         /// <summary>
         /// 获取当前选中索引对应的选项视图。

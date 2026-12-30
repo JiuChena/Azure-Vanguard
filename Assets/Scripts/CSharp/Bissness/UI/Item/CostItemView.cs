@@ -10,8 +10,10 @@ using UnityEngine.UI;
 ///    （Reduce 仅在暂存量 &gt; 0 时可点），Has 文本 = 当前使用量/持有总量；
 /// ② 突破材料只读展示格（池化）：两按钮禁用，Has 文本 = 持有/需要。
 /// </summary>
-public class CostItemView : Core.Gear.Poolable<CostItemView>
+public class CostItemView : MonoBehaviour, Core.Gear.IPoolPrewarm
 {
+    internal const string PoolName = nameof(CultivatePanel) + "_CostItem";
+    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
 
     //物品图标（Icon 下的 Image；ItemRow.icon 按需加载，未登记时保留默认图）
     public Image iconImg;
@@ -47,7 +49,7 @@ public class CostItemView : Core.Gear.Poolable<CostItemView>
         if (reduceButton != null) reduceButton.onClick.AddListener(removeBook);
     }
 
-    protected override void OnPut()
+    public void ResetBinding()
     {
         if (iconButton != null && addBook != null) iconButton.onClick.RemoveListener(addBook);
         if (reduceButton != null && removeBook != null) reduceButton.onClick.RemoveListener(removeBook);

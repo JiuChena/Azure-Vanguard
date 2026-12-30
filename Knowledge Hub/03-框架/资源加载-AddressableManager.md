@@ -23,7 +23,7 @@ updated: 2026-12-19
 ## 资源归零通知
 
 - 外部通过 `EventCenter.Instance.Register("资源名_ResReleased", callback)` 注册无参回调，用同名 `Unregister` 退订。管理器监听原生操作的 `Destroyed`，在 Unity 完成操作销毁后发通知。若同名地址对应多个实际操作，等这一名称下剩余操作全部归零才通知。
-- 外部也可以订阅精确事件。直接加载的键为 `FullTypeName::地址`。标签定位的键为 `FullTypeName::InternalId`，缺失内部路径时使用地址。调用 `EventNames.ResourceReleased(key)` 生成事件名。对象池由自身的持有者主动清理。
+- 对象池还可以按精确事件订阅。直接加载的键为 `FullTypeName::地址`。标签定位的键为 `FullTypeName::InternalId`，缺失内部路径时使用地址。调用 `EventNames.ResourceReleased(key)` 生成事件名。
 - 这里的归零指原生加载操作销毁。多个资源可以共用 AssetBundle，Unity 按 Bundle 的引用另外决定何时卸载。
 
 ## Addressables 1.22.3 API 坑

@@ -4,11 +4,11 @@ using UnityEngine.Events;
 namespace Core.Gear
 {
 #if UNITY_EDITOR
-    // 仅供 xLua 生成事件订阅的委托桥，业务名称由脚本自行定义。
+    // 仅供 xLua 生成事件订阅和对象池回调的委托桥，业务名称由脚本自行定义。
     internal static class LuaEventDelegates
     {
         [XLua.CSharpCallLua]
-        public static System.Type[] Callbacks => new[] { typeof(UnityAction) };
+        public static System.Type[] Callbacks => new[] { typeof(UnityAction), typeof(UnityAction<UnityEngine.GameObject>) };
     }
 #endif
 

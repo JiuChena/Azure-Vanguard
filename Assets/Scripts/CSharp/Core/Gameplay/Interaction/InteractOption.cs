@@ -7,7 +7,7 @@ namespace Core.Gear
     /// <summary>
     /// 交互选项视图组件：显示图标/文本，处理选中高亮。挂载在选项预制体上，由对象池复用。
     /// </summary>
-    public class InteractOption : Poolable<InteractOption>
+    public class InteractOption : MonoBehaviour
     {
         // 选中状态 Animator 参数名，全系统统一（只读静态常量）。
         public const string SelectedAnimatorKey = "Selected";
@@ -65,7 +65,7 @@ namespace Core.Gear
         /// <summary>
         /// 回池清理：清空注入事件与显示数据，防止对象池复用残留。
         /// </summary>
-        protected override void OnPut()
+        internal void ClearBinding()
         {
             _injectedEvent = null;
             if (_icon != null) _icon.sprite = null;

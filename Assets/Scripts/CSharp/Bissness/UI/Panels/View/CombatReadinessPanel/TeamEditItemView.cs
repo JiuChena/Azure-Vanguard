@@ -6,7 +6,7 @@ using UnityEngine.UI;
 /// 编辑队伍列表项 View（MVC 的 V）：单个候选角色的引用集合（选中开关/头像/编队角标/位置数字），
 /// 选中显隐与数字填充由 FormationPanel 负责。
 /// </summary>
-public class TeamEditItemView : Core.Gear.Poolable<TeamEditItemView>
+public class TeamEditItemView : MonoBehaviour
 {
     [Header("展示")]
     //选中开关（Icon 节点上）：选中 = 编入当前队伍；挂入 MultiToggleGroup 由容器约束上限
