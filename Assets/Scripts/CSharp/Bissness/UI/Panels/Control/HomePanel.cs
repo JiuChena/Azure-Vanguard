@@ -55,6 +55,8 @@ public class HomePanel : PanelBase
 
     // 界面控件显隐状态标志位：用于背景展开/收起按钮切换主界面 UI 元素的展示与隐藏。
     private bool gearDisplay = true;
+    // 首次展示的延迟任务，手动切换或销毁面板时取消。
+    private TimerEvent initialDisplay;
 
     /// <summary>
     /// 初始化面板事件监听与按钮点击回调绑定。
@@ -86,6 +88,7 @@ public class HomePanel : PanelBase
         
         status.bgExpandButton.onClick.AddListener(() =>
         {
+            initialDisplay?.Cancel();
             gearDisplay = !gearDisplay;
             animator.SetBool("Display", gearDisplay);
         });
@@ -99,10 +102,10 @@ public class HomePanel : PanelBase
         //模型随序列化 id 就绪后构建（货币槽位绑定 ItemTable 主键）
         model = new HomePanelModel(statusMoneyItemId, statusStarlightStoneItemId);
 
-        Timer.Instance.AddTimerEvent(1, () =>
+        initialDisplay = Timer.Instance.AddTimerEvent(1, () =>
         {
             animator.SetBool("Display", true);
-        });
+        }, this);
         RefreshPlayerDisplay();
         RefreshStatus();
 
@@ -117,6 +120,8 @@ public class HomePanel : PanelBase
     /// </summary>
     protected override void OnDestroy()
     {
+        initialDisplay?.Cancel();
+        initialDisplay = null;
         EventCenter.Instance.Unregister(EventNames.BagUpdated, OnBagUpdated);
 
         // 停止背景视频播放并清理贴图残影

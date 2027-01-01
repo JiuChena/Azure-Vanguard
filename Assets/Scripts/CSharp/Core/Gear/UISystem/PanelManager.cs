@@ -160,7 +160,7 @@ namespace Core.Gear
                 };
 
                 // 关闭倒计时与 UI 动画一样使用非缩放时间。
-                if (panel.CloseDelay > 0f) Timer.Instance.AddUnscaledTimerEvent(panel.CloseDelay, destroyAndRelease);
+                if (panel.CloseDelay > 0f) Timer.Instance.AddUnscaledTimerEvent(panel.CloseDelay, destroyAndRelease, panel);
                 else destroyAndRelease();
             }
         }
