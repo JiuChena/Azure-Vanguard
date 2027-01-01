@@ -32,7 +32,7 @@ MonoBehaviour:
         - authoringTrackName: Animation Track
           clip: {fileID: -5979131190045853971, guid: a0b07bfa45501de46836234f6ef6f7e8,
             type: 3}
-          crossFadeDuration: 0.2
+          crossFadeDuration: 0
           layer: 0
           startTime: 0
         logPlayback: 0
@@ -47,7 +47,7 @@ MonoBehaviour:
           intervals:
           - {x: 0.9166667, y: 1.5}
         - trackName: FX_CH0221_Callsign_01
-          targetPath: EX_Root/FX_Local_DM/FX_CH0221_Callsign_01
+          targetPath: bone_root/prop_root/FX_CH0221_Callsign_01
           postPlaybackState: 1
           intervals:
           - {x: 0.9166667, y: 1.5}

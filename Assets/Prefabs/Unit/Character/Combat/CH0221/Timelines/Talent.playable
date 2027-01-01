@@ -150,7 +150,7 @@ MonoBehaviour:
     m_Duration: 1.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: -3874208944411245654}
-    m_EaseInDuration: 0.3
+    m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: -1
     m_BlendOutDuration: -1
