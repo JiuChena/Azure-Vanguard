@@ -58,6 +58,8 @@ E、EX 和天赋使用 `CH0221_Skills.lua.txt` 中各自的时间事件入口。
 - EX 的开始、循环和结束挂 `FX_Local_DM`，鼓面挂 `bone_drum_cymbal_01`，双棒分别挂 `bone_drum_stick_l/r`。光圈在 5.167 秒切入收尾，6.167 秒随动作结束。
 - Talent 在 0.917 秒启用角色中心和左棒特效。仅由时间事件负责应用天赋效果。
 
+战斗镜头下的调整保存在 CH0221 战斗预制体的嵌套实例上。甜点的四层图案用 View 朝向，蓄力特效上移 0.42 个本地单位避开血条。EX 外圈、点阵、扩散波的缩放分别为 0.59、0.78、0.66。鼓面和双棒保持骨骼原比例。替换嵌套预制体后需复查这些覆盖项，见[视频对照记录](<../../production/qa/evidence/2026-12-19-ch0221-video.md>)。
+
 素材来自 `Assets/_Experiment/BAEffects` 的 CH0221 和 Base 子目录，包括导入纹理的 `BAEffectTextureImporter`。这些文件已被战斗预制体直接引用，清理实验目录时需保留依赖。见[验收记录](<../../production/qa/evidence/2026-12-19-ch0221-vfx.md>)。
 
 ### GameObject 挂载脚本
