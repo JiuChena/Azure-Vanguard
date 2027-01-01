@@ -88,6 +88,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 - 战备模型由 Canvas 外独立场地上的单台透视相机渲染到透明 RT，前后四槽与编队切换共用相机和纹理。场地按面板方向偏移出主镜头，不继承 Canvas 缩放；原 `LayerInBGUI` 挂点只决定各槽的位置和固定朝向，模型保留预制体缩放，画面中的大小由预览相机取景控制。RT 通过底图上方、槽位信息下方的 `ModelPreview` 绘制，参与原有 Canvas 排序；隐藏面板时停用场地，关闭时销毁场地并释放 RT，不改变 LoadingPanel 或共享 Canvas 的管理方式。
 - 战备 RT 依赖 Alpha 做 UI 合成。General Toony 的不混合描边通道保留材质描边 RGB，但输出不透明覆盖，避免旧材质的描边颜色 Alpha 为零时轮廓消失。
 - General Toony 的 `ScreenNormalPixels` 模式沿网格平滑法线在屏幕上的投影方向外扩，以材质像素宽度和顶点色尖端权重定幅。战备预览相机绘制期间用 `RawImage` 的最终显示尺寸，避免 RT 降采样让描边变粗；普通相机沿用自身画幅。
+- CH0209、CH0221 的选关、培养和战备模型共用各自的非战斗材质，脸、身体和头发按夏的 `ScreenNormalPixels` 设为 1.5 像素。战斗预制体单独引用 `Assets/Art/Materials/Combat/<角色 ID>/` 中的材质，按花子的 `WorldNormal` 设置脸和身体 0.2、头发 0.3、距离自适应系数 0.4。战斗详情镜头仍使用场上模型。两套共用贴图，调节时检查预制体的实际引用。
 - `Bot/Combat/Button` 走原有编队校验及 LoadingPanel 入战流程。拖拽换位通过 `CharacterInformation` 查找槽位并交换存档数据，不修改布局位置。
 - `TeamEffect`、`SupportSkills` 和 `EnemyInfo` 保留面板预留入口，未接入新业务。
 

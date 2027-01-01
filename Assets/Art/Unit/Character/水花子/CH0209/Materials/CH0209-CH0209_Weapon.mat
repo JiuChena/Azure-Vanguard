@@ -126,7 +126,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AdaptiveWidth: 0.4
+    - _AdaptiveWidth: 0.2
     - _AdditionalLightsScale: 0.6
     - _AdditionalSpecularFaloff: 1
     - _AlphaClip: 0
