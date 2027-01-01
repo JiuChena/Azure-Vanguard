@@ -131,4 +131,6 @@ return {
 
 战斗预制体通过 BetterHSMAbility_CH0209 绑定自己的角色配置。与 CH0221 共用状态图，不能直接复用已指向其他角色的能力资产。枪口用 fire_01，水柱用 EX_Root/FX_Local_DM，激活轨结束关闭实例。
 
+CH0209 战斗光环由 HaloRoot 上的 HaloHelper 跟随 Bip001 Head，偏移和旋转均以 CH0209 模型根为基准。调整姿态时同步更新绑定值。网格子节点 HaloMesh 保持局部原点，避免使用普攻间隔动画中仍有位移曲线的旧路径 HaloRoot/Hanako_Original_Halo。
+
 Hitbox 轨道的 maxOverlapResults 是物理查询容量，包含同层场景物体。默认 16，多轨合并导出取最大值。CH0209 的 Skill 和 EX 设为 128。改动后用 BE 重新导出，按目标检查每段实际伤害。见[验收记录](<../../production/qa/evidence/2026-12-19-ch0209-combat.md>)。
