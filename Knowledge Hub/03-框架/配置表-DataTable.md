@@ -6,7 +6,7 @@ updated: 2026-12-13
 
 # 配置表系统（DataTable）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/ConfigTable/`（ConfigLoader 等）。操作流程见 [[02-流程SOP/SOP-数据表流水线]] 与 [[02-流程SOP/SOP-新加物品与配表]]。
+代码位置：`Assets/Scripts/CSharp/Core/Gear/ConfigTable/`。运行时读表代码放在模块根目录，Unity 导表菜单放在模块内的 `Editor/ExcelTableExportMenu.cs`，仅参与编辑器编译。操作流程见 [[02-流程SOP/SOP-数据表流水线]] 与 [[02-流程SOP/SOP-新加物品与配表]]。
 
 ## 数据两分法
 
