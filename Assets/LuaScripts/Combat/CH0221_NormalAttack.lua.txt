@@ -1,4 +1,4 @@
-local bullet = CS.Framework.Gameplay.Battle.SimpleBullet
+local bullet = CS.Business.Gameplay.Battle.SimpleBullet
 
 return {
     fire = function(self, ctx)

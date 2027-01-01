@@ -1,10 +1,11 @@
+using Business.Gameplay.Unit;
 using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using BehaviorEditor;
-using Framework.Gameplay.Abilities;
-using Framework.Gameplay.Abilities.BetterHSM.Combat;
+using Business.Gameplay.GAS;
+using Business.Gameplay.GAS.BetterHSM.Combat;
 using UnityEngine;
 
 /// <summary>攻击循环段 80% 转出口径验证（2026-10-20 拍板）：真实 BehaviorExecutor 驱动归一化进度，

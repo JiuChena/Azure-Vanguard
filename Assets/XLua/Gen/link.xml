@@ -3,14 +3,14 @@
 <linker>
 
 	<assembly fullname="Assembly-CSharp">
-	    <type fullname="Framework.Gameplay.Battle.CombatService" preserve="all"/>
-		<type fullname="Framework.Gameplay.Battle.LuaEffectActivation" preserve="all"/>
-		<type fullname="Framework.Gameplay.Battle.LuaEffectApi" preserve="all"/>
-		<type fullname="Framework.Gameplay.Abilities.Stat.StatType" preserve="all"/>
-		<type fullname="Framework.Gameplay.Abilities.Stat.StatModifier+ModifierType" preserve="all"/>
-		<type fullname="Framework.Gameplay.Battle.BattleDamageKind" preserve="all"/>
-		<type fullname="Core.Base.EventCenter" preserve="all"/>
+	    <type fullname="Core.Base.EventCenter" preserve="all"/>
 		<type fullname="Core.Base.ObjectsPool" preserve="all"/>
+		<type fullname="Business.Gameplay.Battle.CombatService" preserve="all"/>
+		<type fullname="Business.Gameplay.Battle.LuaEffectActivation" preserve="all"/>
+		<type fullname="Business.Gameplay.Battle.LuaEffectApi" preserve="all"/>
+		<type fullname="Business.Gameplay.GAS.Stat.StatType" preserve="all"/>
+		<type fullname="Business.Gameplay.GAS.Stat.StatModifier+ModifierType" preserve="all"/>
+		<type fullname="Business.Gameplay.Battle.BattleDamageKind" preserve="all"/>
 		
 	</assembly>
 

@@ -2,10 +2,10 @@ using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Framework.Gameplay.Abilities;
-using Framework.Gameplay.Abilities.Display;
-using Framework.Gameplay.Abilities.Stat;
-using Framework.Gameplay.Battle;
+using Business.Gameplay.GAS;
+using Business.Gameplay.GAS.Display;
+using Business.Gameplay.GAS.Stat;
+using Business.Gameplay.Battle;
 using UnityEditor;
 using UnityEngine;
 

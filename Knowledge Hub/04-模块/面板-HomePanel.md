@@ -1,12 +1,12 @@
 ---
 tags: [project, ui, homepanel]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-19
 ---
 
 # 面板-HomePanel（主城界面）
 
-代码位置：`Assets/Scripts/CSharp/Bissness/UI/Panels/`——`Control/HomePanel.cs`、`View/HomePanel/`（5 分区）、`Module/HomePanelModel.cs`。MVC 结构 2026-09-20 起重构；新版式在 Home.unity 的 **Canvas/HomePanel** 下（非场景根）。MVC 惯例与共性流程见 [[04-模块/UI-面板总览]]。
+代码位置：`Assets/Scripts/CSharp/Business/UI/Panels/`——`Control/HomePanel.cs`、`View/HomePanel/`（5 分区）、`Module/HomePanelModel.cs`。MVC 结构 2026-09-20 起重构；新版式在 Home.unity 的 **Canvas/HomePanel** 下（非场景根）。MVC 惯例与共性流程见 [[04-模块/UI-面板总览]]。
 
 ## View 分区（5 个）
 

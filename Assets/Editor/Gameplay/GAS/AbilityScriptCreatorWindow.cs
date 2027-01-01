@@ -6,7 +6,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-namespace Framework.Gameplay.Abilities.Editor
+namespace Business.Gameplay.GAS.Editor
 {
     /// <summary>创建能力配置、运行时数据和运行时脚本的编辑器工具。</summary>
     internal sealed partial class AbilityScriptCreatorWindow : EditorWindow

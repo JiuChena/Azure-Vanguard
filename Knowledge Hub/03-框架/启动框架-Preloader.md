@@ -16,7 +16,7 @@ updated: 2026-12-19
 | `Core/Base/Preload/PreloadStepDefinitionSO.cs` | 定义启动步骤的 `RunAsync(Action<float>)` 契约。步骤自行计算局部进度，由启动器换算。 |
 | `Core/Base/Preload/Steps/` | 放只在启动阶段执行的步骤。业务服务仍在其所属目录。 |
 | `Assets/Configurations/Preload/` | 启动步骤的 SO 实例，按 `Preload` 场景的 `Steps` 字段顺序运行。 |
-| `Bissness/UI/Panels/Control/PreloadPanel.cs` | 播放开场动画并通知启动器，按传入的总进度刷新百分比，忽略重复和回退值。 |
+| `Business/UI/Panels/Control/PreloadPanel.cs` | 播放开场动画并通知启动器，按传入的总进度刷新百分比，忽略重复和回退值。 |
 
 上述 C# 路径相对于 `Assets/Scripts/CSharp/`。
 

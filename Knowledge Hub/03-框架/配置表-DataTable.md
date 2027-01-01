@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, configtable, datatable]
 created: 2026-10-14
-updated: 2026-12-13
+updated: 2026-12-19
 ---
 
 # 配置表系统（DataTable）
@@ -62,7 +62,7 @@ updated: 2026-12-13
 | `Assets/Module/Unit/Trinket/` | TrinketTable、EnsembleTable |
 | `Assets/Module/Unit/Weapon/` | WeaponTable、WeaponLevelTable |
 
-行类落在 `Core/Gameplay/Unit/` 与 `Core/Gameplay/Item/`，写法见 [[06-模板/模板-配置表行类]]。
+行类落在 `Business/Gameplay/Unit/` 与 `Business/Gameplay/Item/`，写法见 [[06-模板/模板-配置表行类]]。
 
 ## 关联
 

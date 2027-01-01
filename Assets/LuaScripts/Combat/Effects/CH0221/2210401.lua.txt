@@ -1,6 +1,6 @@
-local api = CS.Framework.Gameplay.Battle.LuaEffectApi
-local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
-local modifier = CS.Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType
+local api = CS.Business.Gameplay.Battle.LuaEffectApi
+local stat = CS.Business.Gameplay.GAS.Stat.StatType
+local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
 return { activate = function(context) context:Apply(context.Source) end, create = function()
     local state = { recipients = {} }
     function state:initialize(instance)

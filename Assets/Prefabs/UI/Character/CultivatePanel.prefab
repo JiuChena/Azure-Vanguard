@@ -583,7 +583,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 3727208142534113084}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -1861,7 +1861,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 6564676159416367628}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -3661,7 +3661,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8794143787595857719}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -6800,7 +6800,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 7297985748858557877}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -7057,7 +7057,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1363837412737630786}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -8875,7 +8875,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 4626452260742116452}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -9366,7 +9366,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 4980302260882323121}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -10161,7 +10161,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1512922220167477644}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -11644,7 +11644,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1117405285131924780}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -14258,7 +14258,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8757240223550592674}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -14582,7 +14582,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2135922282139107067}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -17365,7 +17365,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 4658257918452784616}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -18466,7 +18466,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2415107275426690661}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -21142,7 +21142,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8430013254761778404}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -21862,7 +21862,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 3269067749867273457}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -23633,7 +23633,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1989015260603490778}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -24157,7 +24157,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 615039277571096780}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -25266,7 +25266,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2476016487444142095}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -25563,7 +25563,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5621807762629729700}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -28705,7 +28705,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8722900436918456345}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:
@@ -31068,7 +31068,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 6615593930572159862}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 1
         m_Arguments:

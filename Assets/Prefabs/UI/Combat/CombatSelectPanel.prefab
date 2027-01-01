@@ -1728,7 +1728,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8018999414961760007}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -2096,7 +2096,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8993811346526890766}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -3970,7 +3970,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 884732970850113251}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -5456,7 +5456,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 6295372030556430271}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -5759,7 +5759,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1014186678126441933}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -7916,7 +7916,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 806447269653574607}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:

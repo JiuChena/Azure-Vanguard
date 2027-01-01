@@ -408,7 +408,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 8180718769966613375}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:

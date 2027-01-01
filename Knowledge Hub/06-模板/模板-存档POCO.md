@@ -1,12 +1,12 @@
 ---
 tags: [project, template, save, messagepack]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-19
 ---
 
 # 模板-存档POCO
 
-> 新存档域的数据对象（POCO）+ 管理器骨架。持久化机制见 [[03-框架/数据持久化-BinaryDataManager]]；域全景与"新域落地模板"见 [[04-模块/玩家数据中心]]。先例：`Core/Gameplay/Player/CharacterWarehouseData.cs`。
+> 新存档域的数据对象（POCO）+ 管理器骨架。持久化机制见 [[03-框架/数据持久化-BinaryDataManager]]；域全景与"新域落地模板"见 [[04-模块/玩家数据中心]]。先例：`Business/Gameplay/Player/CharacterWarehouseData.cs`。
 
 ## 数据对象骨架
 
@@ -14,7 +14,7 @@ updated: 2026-10-14
 using System;
 using MessagePack;
 
-namespace Framework.Gameplay.MyDomain
+namespace Business.Gameplay.MyDomain
 {
     /// <summary>XXX 域存档根。[Key] 契约只追加不重排。</summary>
     [Serializable]

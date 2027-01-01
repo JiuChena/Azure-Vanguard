@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Framework.Gameplay.Abilities;
-using Framework.Gameplay.Battle;
+using Business.Gameplay.GAS;
+using Business.Gameplay.Battle;
 using UnityEngine;
 
 /// <summary>

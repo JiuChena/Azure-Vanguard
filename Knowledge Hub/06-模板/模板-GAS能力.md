@@ -13,7 +13,7 @@ updated: 2026-12-19
 ```csharp
 using Core.Base.GAS;
 
-namespace Framework.Gameplay.Abilities
+namespace Business.Gameplay.GAS
 {
     /// <summary>保存当前拥有者的示例数据。</summary>
     public sealed class ExampleAbilityRuntimeData : IAbilityRuntimeData
@@ -47,7 +47,7 @@ namespace Framework.Gameplay.Abilities
 
 ## 检查单
 
-- [ ] SO 继承 `AbilityDefinitionSO`，`CreateRuntime()` 为每个拥有者构造新实例。项目配置资产类放在 `Framework.Gameplay.Abilities.Configuration`。
+- [ ] SO 继承 `AbilityDefinitionSO`，`CreateRuntime()` 为每个拥有者构造新实例。项目配置资产类放在 `Business.Gameplay.GAS.Configuration`。
 - [ ] 将 SO 添加到预制体 `GameplayAbilitySystem` 的配置列表，确认创建和更新顺序。
 - [ ] 数据按同一种类型注册与查询。可选依赖用 `TryGet(out ExampleAbilityRuntimeData data)`，收到后再读取。
 - [ ] 逆序释放时注销本实例，保留被借用数据的实际所有者。

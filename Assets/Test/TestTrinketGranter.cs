@@ -1,6 +1,6 @@
 using System;
 using Core.Base;
-using Framework.Gameplay.Trinket;
+using Business.Gameplay.Trinket;
 using UnityEngine;
 
 /// <summary>

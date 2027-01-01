@@ -1,12 +1,12 @@
 using System;
 using Core.Base;
-using Framework.Gameplay.Battle;
-using Framework.Gameplay.Inventory;
-using Framework.Gameplay.Item;
-using Framework.Gameplay.Player;
-using Framework.Gameplay.Progression;
-using Framework.Gameplay.Trinket;
-using Framework.Gameplay.Unit;
+using Business.Gameplay.Battle;
+using Business.Gameplay.Inventory;
+using Business.Gameplay.Item;
+using Business.Gameplay.Player;
+using Business.Gameplay.Progression;
+using Business.Gameplay.Trinket;
+using Business.Gameplay.Unit;
 using MessagePack;
 
 public static class VerifyMessagePackAot

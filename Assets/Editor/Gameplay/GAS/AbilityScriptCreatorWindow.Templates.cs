@@ -1,5 +1,5 @@
 #if UNITY_EDITOR
-namespace Framework.Gameplay.Abilities.Editor
+namespace Business.Gameplay.GAS.Editor
 {
     internal sealed partial class AbilityScriptCreatorWindow
     {
@@ -10,7 +10,7 @@ namespace Framework.Gameplay.Abilities.Editor
             return $@"using Core.Base.GAS;
 using UnityEngine;
 
-namespace Framework.Gameplay.Abilities.Configuration
+namespace Business.Gameplay.GAS.Configuration
 {{
     /// <summary>保存 {abilityName} 能力的静态配置。</summary>
     [CreateAssetMenu(fileName = ""{assetName}"", menuName = ""Framework/Gameplay/Abilities/{abilityName}"")]
@@ -32,7 +32,7 @@ namespace Framework.Gameplay.Abilities.Configuration
         {
             return $@"using Core.Base.GAS;
 
-namespace Framework.Gameplay.Abilities
+namespace Business.Gameplay.GAS
 {{
     /// <summary>保存 {abilityName} 能力向其他能力公开的运行时数据。</summary>
     public sealed class {abilityName}AbilityRuntimeData : IAbilityRuntimeData
@@ -50,9 +50,9 @@ namespace Framework.Gameplay.Abilities
         private static string BuildAbilityRuntime(string abilityName)
         {
             return $@"using Core.Base.GAS;
-using Framework.Gameplay.Abilities.Configuration;
+using Business.Gameplay.GAS.Configuration;
 
-namespace Framework.Gameplay.Abilities
+namespace Business.Gameplay.GAS
 {{
     /// <summary>执行 {abilityName} 能力的单位独占运行时逻辑。</summary>
     public sealed class {abilityName}AbilityRuntime : AbilityRuntime

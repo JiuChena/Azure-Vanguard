@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
-using Framework.Gameplay.Battle;
-using Framework.Gameplay.Item;
-using Framework.Gameplay.Progression;
-using Framework.Gameplay.Unit;
+using Business.Gameplay.Battle;
+using Business.Gameplay.Item;
+using Business.Gameplay.Progression;
+using Business.Gameplay.Unit;
 using UnityEngine;
 
 namespace Core.Base

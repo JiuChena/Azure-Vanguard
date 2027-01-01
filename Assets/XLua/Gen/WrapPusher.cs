@@ -34,9 +34,9 @@ namespace XLua
 				translator.RegisterPushAndGetAndUpdate<UnityEngine.Ray>(translator.PushUnityEngineRay, translator.Get, translator.UpdateUnityEngineRay);
 				translator.RegisterPushAndGetAndUpdate<UnityEngine.Bounds>(translator.PushUnityEngineBounds, translator.Get, translator.UpdateUnityEngineBounds);
 				translator.RegisterPushAndGetAndUpdate<UnityEngine.Ray2D>(translator.PushUnityEngineRay2D, translator.Get, translator.UpdateUnityEngineRay2D);
-				translator.RegisterPushAndGetAndUpdate<Framework.Gameplay.Abilities.Stat.StatType>(translator.PushFrameworkGameplayAbilitiesStatStatType, translator.Get, translator.UpdateFrameworkGameplayAbilitiesStatStatType);
-				translator.RegisterPushAndGetAndUpdate<Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType>(translator.PushFrameworkGameplayAbilitiesStatStatModifierModifierType, translator.Get, translator.UpdateFrameworkGameplayAbilitiesStatStatModifierModifierType);
-				translator.RegisterPushAndGetAndUpdate<Framework.Gameplay.Battle.BattleDamageKind>(translator.PushFrameworkGameplayBattleBattleDamageKind, translator.Get, translator.UpdateFrameworkGameplayBattleBattleDamageKind);
+				translator.RegisterPushAndGetAndUpdate<Business.Gameplay.GAS.Stat.StatType>(translator.PushBusinessGameplayGASStatStatType, translator.Get, translator.UpdateBusinessGameplayGASStatStatType);
+				translator.RegisterPushAndGetAndUpdate<Business.Gameplay.GAS.Stat.StatModifier.ModifierType>(translator.PushBusinessGameplayGASStatStatModifierModifierType, translator.Get, translator.UpdateBusinessGameplayGASStatStatModifierModifierType);
+				translator.RegisterPushAndGetAndUpdate<Business.Gameplay.Battle.BattleDamageKind>(translator.PushBusinessGameplayBattleBattleDamageKind, translator.Get, translator.UpdateBusinessGameplayBattleBattleDamageKind);
 			
 			}
         }
@@ -573,81 +573,81 @@ namespace XLua
             }
         }
         
-        int FrameworkGameplayAbilitiesStatStatType_TypeID = -1;
-		int FrameworkGameplayAbilitiesStatStatType_EnumRef = -1;
+        int BusinessGameplayGASStatStatType_TypeID = -1;
+		int BusinessGameplayGASStatStatType_EnumRef = -1;
         
-        public void PushFrameworkGameplayAbilitiesStatStatType(RealStatePtr L, Framework.Gameplay.Abilities.Stat.StatType val)
+        public void PushBusinessGameplayGASStatStatType(RealStatePtr L, Business.Gameplay.GAS.Stat.StatType val)
         {
-            if (FrameworkGameplayAbilitiesStatStatType_TypeID == -1)
+            if (BusinessGameplayGASStatStatType_TypeID == -1)
             {
 			    bool is_first;
-                FrameworkGameplayAbilitiesStatStatType_TypeID = getTypeId(L, typeof(Framework.Gameplay.Abilities.Stat.StatType), out is_first);
+                BusinessGameplayGASStatStatType_TypeID = getTypeId(L, typeof(Business.Gameplay.GAS.Stat.StatType), out is_first);
 				
-				if (FrameworkGameplayAbilitiesStatStatType_EnumRef == -1)
+				if (BusinessGameplayGASStatStatType_EnumRef == -1)
 				{
-				    Utils.LoadCSTable(L, typeof(Framework.Gameplay.Abilities.Stat.StatType));
-				    FrameworkGameplayAbilitiesStatStatType_EnumRef = LuaAPI.luaL_ref(L, LuaIndexes.LUA_REGISTRYINDEX);
+				    Utils.LoadCSTable(L, typeof(Business.Gameplay.GAS.Stat.StatType));
+				    BusinessGameplayGASStatStatType_EnumRef = LuaAPI.luaL_ref(L, LuaIndexes.LUA_REGISTRYINDEX);
 				}
 				
             }
 			
-			if (LuaAPI.xlua_tryget_cachedud(L, (int)val, FrameworkGameplayAbilitiesStatStatType_EnumRef) == 1)
+			if (LuaAPI.xlua_tryget_cachedud(L, (int)val, BusinessGameplayGASStatStatType_EnumRef) == 1)
             {
 			    return;
 			}
 			
-            IntPtr buff = LuaAPI.xlua_pushstruct(L, 4, FrameworkGameplayAbilitiesStatStatType_TypeID);
+            IntPtr buff = LuaAPI.xlua_pushstruct(L, 4, BusinessGameplayGASStatStatType_TypeID);
             if (!CopyByValue.Pack(buff, 0, (int)val))
             {
-                throw new Exception("pack fail fail for Framework.Gameplay.Abilities.Stat.StatType ,value="+val);
+                throw new Exception("pack fail fail for Business.Gameplay.GAS.Stat.StatType ,value="+val);
             }
 			
-			LuaAPI.lua_getref(L, FrameworkGameplayAbilitiesStatStatType_EnumRef);
+			LuaAPI.lua_getref(L, BusinessGameplayGASStatStatType_EnumRef);
 			LuaAPI.lua_pushvalue(L, -2);
 			LuaAPI.xlua_rawseti(L, -2, (int)val);
 			LuaAPI.lua_pop(L, 1);
 			
         }
 		
-        public void Get(RealStatePtr L, int index, out Framework.Gameplay.Abilities.Stat.StatType val)
+        public void Get(RealStatePtr L, int index, out Business.Gameplay.GAS.Stat.StatType val)
         {
 		    LuaTypes type = LuaAPI.lua_type(L, index);
             if (type == LuaTypes.LUA_TUSERDATA )
             {
-			    if (LuaAPI.xlua_gettypeid(L, index) != FrameworkGameplayAbilitiesStatStatType_TypeID)
+			    if (LuaAPI.xlua_gettypeid(L, index) != BusinessGameplayGASStatStatType_TypeID)
 				{
-				    throw new Exception("invalid userdata for Framework.Gameplay.Abilities.Stat.StatType");
+				    throw new Exception("invalid userdata for Business.Gameplay.GAS.Stat.StatType");
 				}
 				
                 IntPtr buff = LuaAPI.lua_touserdata(L, index);
 				int e;
                 if (!CopyByValue.UnPack(buff, 0, out e))
                 {
-                    throw new Exception("unpack fail for Framework.Gameplay.Abilities.Stat.StatType");
+                    throw new Exception("unpack fail for Business.Gameplay.GAS.Stat.StatType");
                 }
-				val = (Framework.Gameplay.Abilities.Stat.StatType)e;
+				val = (Business.Gameplay.GAS.Stat.StatType)e;
                 
             }
             else
             {
-                val = (Framework.Gameplay.Abilities.Stat.StatType)objectCasters.GetCaster(typeof(Framework.Gameplay.Abilities.Stat.StatType))(L, index, null);
+                val = (Business.Gameplay.GAS.Stat.StatType)objectCasters.GetCaster(typeof(Business.Gameplay.GAS.Stat.StatType))(L, index, null);
             }
         }
 		
-        public void UpdateFrameworkGameplayAbilitiesStatStatType(RealStatePtr L, int index, Framework.Gameplay.Abilities.Stat.StatType val)
+        public void UpdateBusinessGameplayGASStatStatType(RealStatePtr L, int index, Business.Gameplay.GAS.Stat.StatType val)
         {
 		    
             if (LuaAPI.lua_type(L, index) == LuaTypes.LUA_TUSERDATA)
             {
-			    if (LuaAPI.xlua_gettypeid(L, index) != FrameworkGameplayAbilitiesStatStatType_TypeID)
+			    if (LuaAPI.xlua_gettypeid(L, index) != BusinessGameplayGASStatStatType_TypeID)
 				{
-				    throw new Exception("invalid userdata for Framework.Gameplay.Abilities.Stat.StatType");
+				    throw new Exception("invalid userdata for Business.Gameplay.GAS.Stat.StatType");
 				}
 				
                 IntPtr buff = LuaAPI.lua_touserdata(L, index);
                 if (!CopyByValue.Pack(buff, 0,  (int)val))
                 {
-                    throw new Exception("pack fail for Framework.Gameplay.Abilities.Stat.StatType ,value="+val);
+                    throw new Exception("pack fail for Business.Gameplay.GAS.Stat.StatType ,value="+val);
                 }
             }
 			
@@ -657,81 +657,81 @@ namespace XLua
             }
         }
         
-        int FrameworkGameplayAbilitiesStatStatModifierModifierType_TypeID = -1;
-		int FrameworkGameplayAbilitiesStatStatModifierModifierType_EnumRef = -1;
+        int BusinessGameplayGASStatStatModifierModifierType_TypeID = -1;
+		int BusinessGameplayGASStatStatModifierModifierType_EnumRef = -1;
         
-        public void PushFrameworkGameplayAbilitiesStatStatModifierModifierType(RealStatePtr L, Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType val)
+        public void PushBusinessGameplayGASStatStatModifierModifierType(RealStatePtr L, Business.Gameplay.GAS.Stat.StatModifier.ModifierType val)
         {
-            if (FrameworkGameplayAbilitiesStatStatModifierModifierType_TypeID == -1)
+            if (BusinessGameplayGASStatStatModifierModifierType_TypeID == -1)
             {
 			    bool is_first;
-                FrameworkGameplayAbilitiesStatStatModifierModifierType_TypeID = getTypeId(L, typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType), out is_first);
+                BusinessGameplayGASStatStatModifierModifierType_TypeID = getTypeId(L, typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType), out is_first);
 				
-				if (FrameworkGameplayAbilitiesStatStatModifierModifierType_EnumRef == -1)
+				if (BusinessGameplayGASStatStatModifierModifierType_EnumRef == -1)
 				{
-				    Utils.LoadCSTable(L, typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType));
-				    FrameworkGameplayAbilitiesStatStatModifierModifierType_EnumRef = LuaAPI.luaL_ref(L, LuaIndexes.LUA_REGISTRYINDEX);
+				    Utils.LoadCSTable(L, typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType));
+				    BusinessGameplayGASStatStatModifierModifierType_EnumRef = LuaAPI.luaL_ref(L, LuaIndexes.LUA_REGISTRYINDEX);
 				}
 				
             }
 			
-			if (LuaAPI.xlua_tryget_cachedud(L, (int)val, FrameworkGameplayAbilitiesStatStatModifierModifierType_EnumRef) == 1)
+			if (LuaAPI.xlua_tryget_cachedud(L, (int)val, BusinessGameplayGASStatStatModifierModifierType_EnumRef) == 1)
             {
 			    return;
 			}
 			
-            IntPtr buff = LuaAPI.xlua_pushstruct(L, 4, FrameworkGameplayAbilitiesStatStatModifierModifierType_TypeID);
+            IntPtr buff = LuaAPI.xlua_pushstruct(L, 4, BusinessGameplayGASStatStatModifierModifierType_TypeID);
             if (!CopyByValue.Pack(buff, 0, (int)val))
             {
-                throw new Exception("pack fail fail for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType ,value="+val);
+                throw new Exception("pack fail fail for Business.Gameplay.GAS.Stat.StatModifier.ModifierType ,value="+val);
             }
 			
-			LuaAPI.lua_getref(L, FrameworkGameplayAbilitiesStatStatModifierModifierType_EnumRef);
+			LuaAPI.lua_getref(L, BusinessGameplayGASStatStatModifierModifierType_EnumRef);
 			LuaAPI.lua_pushvalue(L, -2);
 			LuaAPI.xlua_rawseti(L, -2, (int)val);
 			LuaAPI.lua_pop(L, 1);
 			
         }
 		
-        public void Get(RealStatePtr L, int index, out Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType val)
+        public void Get(RealStatePtr L, int index, out Business.Gameplay.GAS.Stat.StatModifier.ModifierType val)
         {
 		    LuaTypes type = LuaAPI.lua_type(L, index);
             if (type == LuaTypes.LUA_TUSERDATA )
             {
-			    if (LuaAPI.xlua_gettypeid(L, index) != FrameworkGameplayAbilitiesStatStatModifierModifierType_TypeID)
+			    if (LuaAPI.xlua_gettypeid(L, index) != BusinessGameplayGASStatStatModifierModifierType_TypeID)
 				{
-				    throw new Exception("invalid userdata for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType");
+				    throw new Exception("invalid userdata for Business.Gameplay.GAS.Stat.StatModifier.ModifierType");
 				}
 				
                 IntPtr buff = LuaAPI.lua_touserdata(L, index);
 				int e;
                 if (!CopyByValue.UnPack(buff, 0, out e))
                 {
-                    throw new Exception("unpack fail for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType");
+                    throw new Exception("unpack fail for Business.Gameplay.GAS.Stat.StatModifier.ModifierType");
                 }
-				val = (Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType)e;
+				val = (Business.Gameplay.GAS.Stat.StatModifier.ModifierType)e;
                 
             }
             else
             {
-                val = (Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType)objectCasters.GetCaster(typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType))(L, index, null);
+                val = (Business.Gameplay.GAS.Stat.StatModifier.ModifierType)objectCasters.GetCaster(typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType))(L, index, null);
             }
         }
 		
-        public void UpdateFrameworkGameplayAbilitiesStatStatModifierModifierType(RealStatePtr L, int index, Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType val)
+        public void UpdateBusinessGameplayGASStatStatModifierModifierType(RealStatePtr L, int index, Business.Gameplay.GAS.Stat.StatModifier.ModifierType val)
         {
 		    
             if (LuaAPI.lua_type(L, index) == LuaTypes.LUA_TUSERDATA)
             {
-			    if (LuaAPI.xlua_gettypeid(L, index) != FrameworkGameplayAbilitiesStatStatModifierModifierType_TypeID)
+			    if (LuaAPI.xlua_gettypeid(L, index) != BusinessGameplayGASStatStatModifierModifierType_TypeID)
 				{
-				    throw new Exception("invalid userdata for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType");
+				    throw new Exception("invalid userdata for Business.Gameplay.GAS.Stat.StatModifier.ModifierType");
 				}
 				
                 IntPtr buff = LuaAPI.lua_touserdata(L, index);
                 if (!CopyByValue.Pack(buff, 0,  (int)val))
                 {
-                    throw new Exception("pack fail for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType ,value="+val);
+                    throw new Exception("pack fail for Business.Gameplay.GAS.Stat.StatModifier.ModifierType ,value="+val);
                 }
             }
 			
@@ -741,81 +741,81 @@ namespace XLua
             }
         }
         
-        int FrameworkGameplayBattleBattleDamageKind_TypeID = -1;
-		int FrameworkGameplayBattleBattleDamageKind_EnumRef = -1;
+        int BusinessGameplayBattleBattleDamageKind_TypeID = -1;
+		int BusinessGameplayBattleBattleDamageKind_EnumRef = -1;
         
-        public void PushFrameworkGameplayBattleBattleDamageKind(RealStatePtr L, Framework.Gameplay.Battle.BattleDamageKind val)
+        public void PushBusinessGameplayBattleBattleDamageKind(RealStatePtr L, Business.Gameplay.Battle.BattleDamageKind val)
         {
-            if (FrameworkGameplayBattleBattleDamageKind_TypeID == -1)
+            if (BusinessGameplayBattleBattleDamageKind_TypeID == -1)
             {
 			    bool is_first;
-                FrameworkGameplayBattleBattleDamageKind_TypeID = getTypeId(L, typeof(Framework.Gameplay.Battle.BattleDamageKind), out is_first);
+                BusinessGameplayBattleBattleDamageKind_TypeID = getTypeId(L, typeof(Business.Gameplay.Battle.BattleDamageKind), out is_first);
 				
-				if (FrameworkGameplayBattleBattleDamageKind_EnumRef == -1)
+				if (BusinessGameplayBattleBattleDamageKind_EnumRef == -1)
 				{
-				    Utils.LoadCSTable(L, typeof(Framework.Gameplay.Battle.BattleDamageKind));
-				    FrameworkGameplayBattleBattleDamageKind_EnumRef = LuaAPI.luaL_ref(L, LuaIndexes.LUA_REGISTRYINDEX);
+				    Utils.LoadCSTable(L, typeof(Business.Gameplay.Battle.BattleDamageKind));
+				    BusinessGameplayBattleBattleDamageKind_EnumRef = LuaAPI.luaL_ref(L, LuaIndexes.LUA_REGISTRYINDEX);
 				}
 				
             }
 			
-			if (LuaAPI.xlua_tryget_cachedud(L, (int)val, FrameworkGameplayBattleBattleDamageKind_EnumRef) == 1)
+			if (LuaAPI.xlua_tryget_cachedud(L, (int)val, BusinessGameplayBattleBattleDamageKind_EnumRef) == 1)
             {
 			    return;
 			}
 			
-            IntPtr buff = LuaAPI.xlua_pushstruct(L, 4, FrameworkGameplayBattleBattleDamageKind_TypeID);
+            IntPtr buff = LuaAPI.xlua_pushstruct(L, 4, BusinessGameplayBattleBattleDamageKind_TypeID);
             if (!CopyByValue.Pack(buff, 0, (int)val))
             {
-                throw new Exception("pack fail fail for Framework.Gameplay.Battle.BattleDamageKind ,value="+val);
+                throw new Exception("pack fail fail for Business.Gameplay.Battle.BattleDamageKind ,value="+val);
             }
 			
-			LuaAPI.lua_getref(L, FrameworkGameplayBattleBattleDamageKind_EnumRef);
+			LuaAPI.lua_getref(L, BusinessGameplayBattleBattleDamageKind_EnumRef);
 			LuaAPI.lua_pushvalue(L, -2);
 			LuaAPI.xlua_rawseti(L, -2, (int)val);
 			LuaAPI.lua_pop(L, 1);
 			
         }
 		
-        public void Get(RealStatePtr L, int index, out Framework.Gameplay.Battle.BattleDamageKind val)
+        public void Get(RealStatePtr L, int index, out Business.Gameplay.Battle.BattleDamageKind val)
         {
 		    LuaTypes type = LuaAPI.lua_type(L, index);
             if (type == LuaTypes.LUA_TUSERDATA )
             {
-			    if (LuaAPI.xlua_gettypeid(L, index) != FrameworkGameplayBattleBattleDamageKind_TypeID)
+			    if (LuaAPI.xlua_gettypeid(L, index) != BusinessGameplayBattleBattleDamageKind_TypeID)
 				{
-				    throw new Exception("invalid userdata for Framework.Gameplay.Battle.BattleDamageKind");
+				    throw new Exception("invalid userdata for Business.Gameplay.Battle.BattleDamageKind");
 				}
 				
                 IntPtr buff = LuaAPI.lua_touserdata(L, index);
 				int e;
                 if (!CopyByValue.UnPack(buff, 0, out e))
                 {
-                    throw new Exception("unpack fail for Framework.Gameplay.Battle.BattleDamageKind");
+                    throw new Exception("unpack fail for Business.Gameplay.Battle.BattleDamageKind");
                 }
-				val = (Framework.Gameplay.Battle.BattleDamageKind)e;
+				val = (Business.Gameplay.Battle.BattleDamageKind)e;
                 
             }
             else
             {
-                val = (Framework.Gameplay.Battle.BattleDamageKind)objectCasters.GetCaster(typeof(Framework.Gameplay.Battle.BattleDamageKind))(L, index, null);
+                val = (Business.Gameplay.Battle.BattleDamageKind)objectCasters.GetCaster(typeof(Business.Gameplay.Battle.BattleDamageKind))(L, index, null);
             }
         }
 		
-        public void UpdateFrameworkGameplayBattleBattleDamageKind(RealStatePtr L, int index, Framework.Gameplay.Battle.BattleDamageKind val)
+        public void UpdateBusinessGameplayBattleBattleDamageKind(RealStatePtr L, int index, Business.Gameplay.Battle.BattleDamageKind val)
         {
 		    
             if (LuaAPI.lua_type(L, index) == LuaTypes.LUA_TUSERDATA)
             {
-			    if (LuaAPI.xlua_gettypeid(L, index) != FrameworkGameplayBattleBattleDamageKind_TypeID)
+			    if (LuaAPI.xlua_gettypeid(L, index) != BusinessGameplayBattleBattleDamageKind_TypeID)
 				{
-				    throw new Exception("invalid userdata for Framework.Gameplay.Battle.BattleDamageKind");
+				    throw new Exception("invalid userdata for Business.Gameplay.Battle.BattleDamageKind");
 				}
 				
                 IntPtr buff = LuaAPI.lua_touserdata(L, index);
                 if (!CopyByValue.Pack(buff, 0,  (int)val))
                 {
-                    throw new Exception("pack fail for Framework.Gameplay.Battle.BattleDamageKind ,value="+val);
+                    throw new Exception("pack fail for Business.Gameplay.Battle.BattleDamageKind ,value="+val);
                 }
             }
 			
@@ -884,22 +884,22 @@ namespace XLua
 				translator.PushUnityEngineRay2D(L, array[index]);
 				return true;
 			}
-			else if (type == typeof(Framework.Gameplay.Abilities.Stat.StatType[]))
+			else if (type == typeof(Business.Gameplay.GAS.Stat.StatType[]))
 			{
-			    Framework.Gameplay.Abilities.Stat.StatType[] array = obj as Framework.Gameplay.Abilities.Stat.StatType[];
-				translator.PushFrameworkGameplayAbilitiesStatStatType(L, array[index]);
+			    Business.Gameplay.GAS.Stat.StatType[] array = obj as Business.Gameplay.GAS.Stat.StatType[];
+				translator.PushBusinessGameplayGASStatStatType(L, array[index]);
 				return true;
 			}
-			else if (type == typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType[]))
+			else if (type == typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType[]))
 			{
-			    Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType[] array = obj as Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType[];
-				translator.PushFrameworkGameplayAbilitiesStatStatModifierModifierType(L, array[index]);
+			    Business.Gameplay.GAS.Stat.StatModifier.ModifierType[] array = obj as Business.Gameplay.GAS.Stat.StatModifier.ModifierType[];
+				translator.PushBusinessGameplayGASStatStatModifierModifierType(L, array[index]);
 				return true;
 			}
-			else if (type == typeof(Framework.Gameplay.Battle.BattleDamageKind[]))
+			else if (type == typeof(Business.Gameplay.Battle.BattleDamageKind[]))
 			{
-			    Framework.Gameplay.Battle.BattleDamageKind[] array = obj as Framework.Gameplay.Battle.BattleDamageKind[];
-				translator.PushFrameworkGameplayBattleBattleDamageKind(L, array[index]);
+			    Business.Gameplay.Battle.BattleDamageKind[] array = obj as Business.Gameplay.Battle.BattleDamageKind[];
+				translator.PushBusinessGameplayBattleBattleDamageKind(L, array[index]);
 				return true;
 			}
             return false;
@@ -956,21 +956,21 @@ namespace XLua
 				translator.Get(L, obj_idx, out array[array_idx]);
 				return true;
 			}
-			else if (type == typeof(Framework.Gameplay.Abilities.Stat.StatType[]))
+			else if (type == typeof(Business.Gameplay.GAS.Stat.StatType[]))
 			{
-			    Framework.Gameplay.Abilities.Stat.StatType[] array = obj as Framework.Gameplay.Abilities.Stat.StatType[];
+			    Business.Gameplay.GAS.Stat.StatType[] array = obj as Business.Gameplay.GAS.Stat.StatType[];
 				translator.Get(L, obj_idx, out array[array_idx]);
 				return true;
 			}
-			else if (type == typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType[]))
+			else if (type == typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType[]))
 			{
-			    Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType[] array = obj as Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType[];
+			    Business.Gameplay.GAS.Stat.StatModifier.ModifierType[] array = obj as Business.Gameplay.GAS.Stat.StatModifier.ModifierType[];
 				translator.Get(L, obj_idx, out array[array_idx]);
 				return true;
 			}
-			else if (type == typeof(Framework.Gameplay.Battle.BattleDamageKind[]))
+			else if (type == typeof(Business.Gameplay.Battle.BattleDamageKind[]))
 			{
-			    Framework.Gameplay.Battle.BattleDamageKind[] array = obj as Framework.Gameplay.Battle.BattleDamageKind[];
+			    Business.Gameplay.Battle.BattleDamageKind[] array = obj as Business.Gameplay.Battle.BattleDamageKind[];
 				translator.Get(L, obj_idx, out array[array_idx]);
 				return true;
 			}

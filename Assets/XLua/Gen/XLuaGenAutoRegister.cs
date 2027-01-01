@@ -22,28 +22,28 @@ namespace XLua.CSObjectWrap
         static void wrapInit0(LuaEnv luaenv, ObjectTranslator translator)
         {
         
-            translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.CombatService), FrameworkGameplayBattleCombatServiceWrap.__Register);
-        
-        
-            translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.LuaEffectActivation), FrameworkGameplayBattleLuaEffectActivationWrap.__Register);
-        
-        
-            translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.LuaEffectApi), FrameworkGameplayBattleLuaEffectApiWrap.__Register);
-        
-        
-            translator.DelayWrapLoader(typeof(Framework.Gameplay.Abilities.Stat.StatType), FrameworkGameplayAbilitiesStatStatTypeWrap.__Register);
-        
-        
-            translator.DelayWrapLoader(typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType), FrameworkGameplayAbilitiesStatStatModifierModifierTypeWrap.__Register);
-        
-        
-            translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.BattleDamageKind), FrameworkGameplayBattleBattleDamageKindWrap.__Register);
-        
-        
             translator.DelayWrapLoader(typeof(Core.Base.EventCenter), CoreBaseEventCenterWrap.__Register);
         
         
             translator.DelayWrapLoader(typeof(Core.Base.ObjectsPool), CoreBaseObjectsPoolWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Business.Gameplay.Battle.CombatService), BusinessGameplayBattleCombatServiceWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Business.Gameplay.Battle.LuaEffectActivation), BusinessGameplayBattleLuaEffectActivationWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Business.Gameplay.Battle.LuaEffectApi), BusinessGameplayBattleLuaEffectApiWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Business.Gameplay.GAS.Stat.StatType), BusinessGameplayGASStatStatTypeWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType), BusinessGameplayGASStatStatModifierModifierTypeWrap.__Register);
+        
+        
+            translator.DelayWrapLoader(typeof(Business.Gameplay.Battle.BattleDamageKind), BusinessGameplayBattleBattleDamageKindWrap.__Register);
         
         
         

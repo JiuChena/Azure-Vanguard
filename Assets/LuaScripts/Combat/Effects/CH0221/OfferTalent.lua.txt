@@ -1,4 +1,4 @@
-local api = CS.Framework.Gameplay.Battle.LuaEffectApi
+local api = CS.Business.Gameplay.Battle.LuaEffectApi
 return { activate = function(context) context:Apply(context.Source) end, create = function()
     return { initialize = function(self, instance)
         local level = api.TalentLevel(instance)

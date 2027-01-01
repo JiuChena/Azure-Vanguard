@@ -1,12 +1,12 @@
 ---
 tags: [project, ui, panels]
 created: 2026-10-14
-updated: 2026-12-13
+updated: 2026-12-19
 ---
 
 # UI 面板总览
 
-代码根：`Assets/Scripts/CSharp/Bissness/UI/`（Control / View / Module / Item / UIPath）。UI 框架机制见 [[03-框架/UI框架-UISystem]]；新面板流程见 [[02-流程SOP/SOP-新加UI面板]]；模板见 [[06-模板/模板-UI-MVC三件套]]。
+代码根：`Assets/Scripts/CSharp/Business/UI/`（Control / View / Module / Item / UIPath）。UI 框架机制见 [[03-框架/UI框架-UISystem]]；新面板流程见 [[02-流程SOP/SOP-新加UI面板]]；模板见 [[06-模板/模板-UI-MVC三件套]]。
 
 ## 面板与打开入口
 

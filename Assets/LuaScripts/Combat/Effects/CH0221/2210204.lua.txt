@@ -1,6 +1,6 @@
-local api = CS.Framework.Gameplay.Battle.LuaEffectApi
-local stat = CS.Framework.Gameplay.Abilities.Stat.StatType
-local activation = CS.Framework.Gameplay.Battle.LuaEffectActivation
+local api = CS.Business.Gameplay.Battle.LuaEffectApi
+local stat = CS.Business.Gameplay.GAS.Stat.StatType
+local activation = CS.Business.Gameplay.Battle.LuaEffectActivation
 return { activate = function(context)
     local source = context.Source
     context:Apply(source)

@@ -1,5 +1,5 @@
 using Core.Base;
-using Framework.Gameplay.Player;
+using Business.Gameplay.Player;
 using UnityEngine;
 
 /// <summary>

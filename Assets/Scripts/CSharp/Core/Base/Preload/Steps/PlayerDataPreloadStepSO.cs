@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
-using Framework.Gameplay.Player;
-using Framework.Gameplay.Progression;
+using Business.Gameplay.Player;
+using Business.Gameplay.Progression;
 using UnityEngine;
 
 namespace Core.Base

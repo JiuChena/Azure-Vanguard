@@ -1350,7 +1350,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1243797266702225629}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -9405,7 +9405,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 7312068714846289419}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -10566,7 +10566,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 4437597539447132784}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -16091,7 +16091,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 3218926482221238188}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -17058,7 +17058,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 4627274164208946290}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:
@@ -22967,7 +22967,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5384963551484715097}
-        m_TargetAssemblyTypeName: ButtonExpand, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ButtonExpand, Assembly-CSharp
         m_MethodName: PlayAudio
         m_Mode: 0
         m_Arguments:

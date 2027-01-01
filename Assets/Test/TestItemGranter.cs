@@ -1,6 +1,6 @@
 using System;
 using Core.Base;
-using Framework.Gameplay.Inventory;
+using Business.Gameplay.Inventory;
 using UnityEngine;
 
 /// <summary>

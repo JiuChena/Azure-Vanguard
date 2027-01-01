@@ -12,13 +12,15 @@ updated: 2026-12-19
 
 - `Core/Base/GAS/` 的 `GameplayAbilitySystem` 按预制体列表创建运行时、转发生命周期、逆序释放。具体能力继承 `AbilityRuntime`，SO 继承 `AbilityDefinitionSO`。
 - 每个拥有者有独立的 `AbilityOwnerContext`。按注册时的泛型类型查找，每种类型一个实例。同实例重复注册无操作，另一实例占用同一类型会抛异常。可选依赖用 `TryGet(out T data)`，必需依赖用 `Get<T>()`。撤销借用时调用 `Unregister(data)`，实例不一致时保留当前数据。
-- `StatSet<TKey,TModifier>` 管理基础值副本、修正列表、按来源撤销和延迟重算。具体属性、计算公式、取整和战斗快照归 `Gameplay/GAS/Stat/`。
-- `IEffectContent<TInstance>` 约定初始化、层数变化、计时和注销。`EffectLifetime<TInstance>` 负责防重入、逆序清理和通知派生类。效果表、叠层规则、目标、属性撤销与 Lua 脚本由 `Gameplay/GAS/Buff/` 和 `Gameplay/Battle/Effects/` 接入。
-- `Core/Base/BetterHSM/` 管理通用状态图。具体状态、角色方案和注册表在 `Core/Gameplay/GAS/BetterHSM/`。
+- `StatSet<TKey,TModifier>` 管理基础值副本、修正列表、按来源撤销和延迟重算。具体属性、计算公式、取整和战斗快照归 `Business/Gameplay/GAS/Stat/`。
+- `IEffectContent<TInstance>` 约定初始化、层数变化、计时和注销。`EffectLifetime<TInstance>` 负责防重入、逆序清理和通知派生类。效果表、叠层规则、目标、属性撤销与 Lua 脚本由 `Business/Gameplay/GAS/Buff/` 和 `Business/Gameplay/Battle/Effects/` 接入。
+- `Core/Base/BetterHSM/` 管理通用状态图。具体状态、角色方案和注册表在 `Business/Gameplay/GAS/BetterHSM/`。
+
+具体能力使用 `Business.Gameplay.GAS` 及子命名空间，单位配置在 `Business.Gameplay.Unit`。Lua 通过 `CS.Business.Gameplay.Battle` 和 `CS.Business.Gameplay.GAS.Stat` 访问已开放的类型。类型路径变化时同步检查效果模块提供的 `CS` 表，并在 Unity 通过 xLua 菜单重新生成桥。
 
 ## 战斗行为链路
 
-`BetterHSMAbilityRuntime` 创建执行器并注册 `BehaviorAbilityRuntimeData`。状态通过拥有者上下文取得该实例，请求播放或停止。单位配置和索引在 `Core/Gameplay/Unit/`，`UnitConfig` 用行为资产名查询 `BehaviorClip` 列表。时间事件与命中回调由 [[03-框架/行为表现-BehaviorEditor]] 执行，具体技能走 Lua。
+`BetterHSMAbilityRuntime` 创建执行器并注册 `BehaviorAbilityRuntimeData`。状态通过拥有者上下文取得该实例，请求播放或停止。单位配置和索引在 `Business/Gameplay/Unit/`，`UnitConfig` 用行为资产名查询 `BehaviorClip` 列表。时间事件与命中回调由 [[03-框架/行为表现-BehaviorEditor]] 执行，具体技能走 Lua。
 
 **新增角色三步**：`BetterHSMRegistrationId` 枚举加值 → `BetterHSMAbilitySchemeCatalog` 加映射 → 写 Registration 静态类；叶子状态带 BehaviorKey，UnitConfig 表对齐键名。
 
@@ -66,7 +68,7 @@ graph.Build(idleState);                                           // 初始状�
 
 单位信息显示面板（屏幕固定面板）的 GAS 能力：把单位属性（攻击/生命/暴击等）+ buff 汇总显示给玩家；敌人与角色显示字段不同，将来其他对象（守点等）可复用。**范围拆分**：本次交付能力层 + 选中逻辑 + View/Control 脚本代码（绑定留空）；面板预制体由用户自制，对接挂账待面板就绪。
 
-代码位置：`Assets/Scripts/CSharp/Core/Gameplay/GAS/Display/`（5 文件）+ 选中 `Core/Gameplay/Battle/BattleSelection.cs`、`Bissness/Combat/CombatSelectionPicker.cs` + 面板脚本 `Bissness/UI/Panels/Control/UnitInfoPanel.cs`、`View/UnitInfoPanel/UnitInfoPanelView.cs`。验证脚本 `AgentScripts/VerifyDisplayAbility.cs`（**DISPLAY-ALL-PASS 39/39**）。能力模板 → [[06-模板/模板-GAS能力]]。
+代码位置：`Assets/Scripts/CSharp/Business/Gameplay/GAS/Display/`（5 文件）+ 选中 `Business/Gameplay/Battle/BattleSelection.cs`、`Business/Combat/CombatSelectionPicker.cs` + 面板脚本 `Business/UI/Panels/Control/UnitInfoPanel.cs`、`View/UnitInfoPanel/UnitInfoPanelView.cs`。验证脚本 `AgentScripts/VerifyDisplayAbility.cs`（**DISPLAY-ALL-PASS 39/39**）。能力模板 → [[06-模板/模板-GAS能力]]。
 
 - **架构 = 统一能力（SO + 单 Runtime），变异放 SO 配置**：`DisplayAbilitySO`（`fieldEntries` 字段条目列表 + `buffSection` 汇总段配置）→ Runtime 遍历条目产显示模型，**不做按种类的代码 Switch**——敌我差异 = 各自 SO 条目不同（角色含 CritRate/CritDmg，敌人不含），同单位喂敌人 SO → 字段集跟随 SO（验证 D 段实证）；基类非 sealed 留 virtual 逃生门；加新显示种类 = 新建一份 SO + 复用面板
 - **显示源/风格双枚举正交**：`DisplaySource`（Stat/CurrentHp/MaxHp/HpPercent/DisplayName/UnitId/Camp/Vital）× `DisplayStyle`（Number/Float/Percent/Text/Bar）纯配置组合，非行为分派；`DisplayFieldEntry` = key + label + source + statType（source==Stat 时有效）+ style
@@ -80,7 +82,7 @@ graph.Build(idleState);                                           // 初始状�
 
 ## 单位效果能力（2026-11-15新链）
 
-`Assets/Scripts/CSharp/Core/Gameplay/GAS/Buff/` 中BuffAbilitySO保持既有GAS装配入口；BuffRuntimeData已替换为单位唯一效果容器，旧IBuff/StatBuff及每条buff自计时模型已移除。具体生命周期与表结构见 [[03-框架/角色成长与效果配置]]。
+`Assets/Scripts/CSharp/Business/Gameplay/GAS/Buff/` 中BuffAbilitySO保持既有GAS装配入口；BuffRuntimeData已替换为单位唯一效果容器，旧IBuff/StatBuff及每条buff自计时模型已移除。具体生命周期与表结构见 [[03-框架/角色成长与效果配置]]。
 
 - Stat能力借用BattleUnitState.StatData；显示与真实结算共用同一实例，不再由UI另建属性副本。
 - CombatEffectService按模拟时钟统一Tick，GAS Buff能力仅借用容器，不重复Tick。暂停战斗即暂停效果。

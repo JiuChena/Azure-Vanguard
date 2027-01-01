@@ -534,7 +534,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 4391081915273848358}
-        m_TargetAssemblyTypeName: ToggleMarkList, Assembly-CSharp
+        m_TargetAssemblyTypeName: Business.UI.ToggleMarkList, Assembly-CSharp
         m_MethodName: ToggleSet
         m_Mode: 6
         m_Arguments:

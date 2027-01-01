@@ -112,5 +112,5 @@ AssetDatabase.Refresh();
 - [ ] UnityEngine / UnityEditor（Editor 类）
 - [ ] UnityEngine.UI / TMPro / UnityEngine.U2D（UI 件）
 - [ ] UnityEditor.AddressableAssets（AddressableAssetSettingsDefaultObject 在父命名空间，非 .Settings）
-- [ ] Core 层类型按声明引用。基础服务用 Core.Base，状态图用 Core.Base.HSM，能力基类用 Core.Base.GAS，InventoryManager 等用 Framework.Gameplay.*，GAS SO 类用 Framework.Gameplay.Abilities.Configuration。
+- [ ] 按声明引用框架与业务类型。基础服务用 Core.Base，状态图用 Core.Base.HSM，能力基类用 Core.Base.GAS，InventoryManager 等用 Business.Gameplay.*，GAS SO 类用 Business.Gameplay.GAS.Configuration。
 - [ ] System.Text（StringBuilder）

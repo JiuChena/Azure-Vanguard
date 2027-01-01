@@ -16,43 +16,43 @@ namespace XLua.CSObjectWrap
 {
     using Utils = XLua.Utils;
     
-    public class FrameworkGameplayAbilitiesStatStatTypeWrap
+    public class BusinessGameplayGASStatStatTypeWrap
     {
 		public static void __Register(RealStatePtr L)
         {
 		    ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-		    Utils.BeginObjectRegister(typeof(Framework.Gameplay.Abilities.Stat.StatType), L, translator, 0, 0, 0, 0);
-			Utils.EndObjectRegister(typeof(Framework.Gameplay.Abilities.Stat.StatType), L, translator, null, null, null, null, null);
+		    Utils.BeginObjectRegister(typeof(Business.Gameplay.GAS.Stat.StatType), L, translator, 0, 0, 0, 0);
+			Utils.EndObjectRegister(typeof(Business.Gameplay.GAS.Stat.StatType), L, translator, null, null, null, null, null);
 			
-			Utils.BeginClassRegister(typeof(Framework.Gameplay.Abilities.Stat.StatType), L, null, 12, 0, 0);
+			Utils.BeginClassRegister(typeof(Business.Gameplay.GAS.Stat.StatType), L, null, 12, 0, 0);
 
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "MaxHp", Framework.Gameplay.Abilities.Stat.StatType.MaxHp);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "MaxHp", Business.Gameplay.GAS.Stat.StatType.MaxHp);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Atk", Framework.Gameplay.Abilities.Stat.StatType.Atk);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Atk", Business.Gameplay.GAS.Stat.StatType.Atk);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Def", Framework.Gameplay.Abilities.Stat.StatType.Def);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Def", Business.Gameplay.GAS.Stat.StatType.Def);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "CritRate", Framework.Gameplay.Abilities.Stat.StatType.CritRate);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "CritRate", Business.Gameplay.GAS.Stat.StatType.CritRate);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "CritDmg", Framework.Gameplay.Abilities.Stat.StatType.CritDmg);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "CritDmg", Business.Gameplay.GAS.Stat.StatType.CritDmg);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "EnergyRecharge", Framework.Gameplay.Abilities.Stat.StatType.EnergyRecharge);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "EnergyRecharge", Business.Gameplay.GAS.Stat.StatType.EnergyRecharge);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "DamageBonus", Framework.Gameplay.Abilities.Stat.StatType.DamageBonus);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "DamageBonus", Business.Gameplay.GAS.Stat.StatType.DamageBonus);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "HealBonus", Framework.Gameplay.Abilities.Stat.StatType.HealBonus);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "HealBonus", Business.Gameplay.GAS.Stat.StatType.HealBonus);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "MoveSpeed", Framework.Gameplay.Abilities.Stat.StatType.MoveSpeed);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "MoveSpeed", Business.Gameplay.GAS.Stat.StatType.MoveSpeed);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "AtkInterval", Framework.Gameplay.Abilities.Stat.StatType.AtkInterval);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "AtkInterval", Business.Gameplay.GAS.Stat.StatType.AtkInterval);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Range", Framework.Gameplay.Abilities.Stat.StatType.Range);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Range", Business.Gameplay.GAS.Stat.StatType.Range);
             
 
 			Utils.RegisterFunc(L, Utils.CLS_IDX, "__CastFrom", __CastFrom);
             
-            Utils.EndClassRegister(typeof(Framework.Gameplay.Abilities.Stat.StatType), L, translator);
+            Utils.EndClassRegister(typeof(Business.Gameplay.GAS.Stat.StatType), L, translator);
         }
 		
 		[MonoPInvokeCallbackAttribute(typeof(LuaCSFunction))]
@@ -62,7 +62,7 @@ namespace XLua.CSObjectWrap
 			LuaTypes lua_type = LuaAPI.lua_type(L, 1);
             if (lua_type == LuaTypes.LUA_TNUMBER)
             {
-                translator.PushFrameworkGameplayAbilitiesStatStatType(L, (Framework.Gameplay.Abilities.Stat.StatType)LuaAPI.xlua_tointeger(L, 1));
+                translator.PushBusinessGameplayGASStatStatType(L, (Business.Gameplay.GAS.Stat.StatType)LuaAPI.xlua_tointeger(L, 1));
             }
 			
             else if(lua_type == LuaTypes.LUA_TSTRING)
@@ -70,85 +70,85 @@ namespace XLua.CSObjectWrap
 
 			    if (LuaAPI.xlua_is_eq_str(L, 1, "MaxHp"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.MaxHp);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.MaxHp);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "Atk"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.Atk);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.Atk);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "Def"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.Def);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.Def);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "CritRate"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.CritRate);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.CritRate);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "CritDmg"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.CritDmg);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.CritDmg);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "EnergyRecharge"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.EnergyRecharge);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.EnergyRecharge);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "DamageBonus"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.DamageBonus);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.DamageBonus);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "HealBonus"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.HealBonus);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.HealBonus);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "MoveSpeed"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.MoveSpeed);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.MoveSpeed);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "AtkInterval"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.AtkInterval);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.AtkInterval);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "Range"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatType(L, Framework.Gameplay.Abilities.Stat.StatType.Range);
+                    translator.PushBusinessGameplayGASStatStatType(L, Business.Gameplay.GAS.Stat.StatType.Range);
                 }
 				else
                 {
-                    return LuaAPI.luaL_error(L, "invalid string for Framework.Gameplay.Abilities.Stat.StatType!");
+                    return LuaAPI.luaL_error(L, "invalid string for Business.Gameplay.GAS.Stat.StatType!");
                 }
 
             }
 			
             else
             {
-                return LuaAPI.luaL_error(L, "invalid lua type for Framework.Gameplay.Abilities.Stat.StatType! Expect number or string, got + " + lua_type);
+                return LuaAPI.luaL_error(L, "invalid lua type for Business.Gameplay.GAS.Stat.StatType! Expect number or string, got + " + lua_type);
             }
 
             return 1;
 		}
 	}
     
-    public class FrameworkGameplayAbilitiesStatStatModifierModifierTypeWrap
+    public class BusinessGameplayGASStatStatModifierModifierTypeWrap
     {
 		public static void __Register(RealStatePtr L)
         {
 		    ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-		    Utils.BeginObjectRegister(typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType), L, translator, 0, 0, 0, 0);
-			Utils.EndObjectRegister(typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType), L, translator, null, null, null, null, null);
+		    Utils.BeginObjectRegister(typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType), L, translator, 0, 0, 0, 0);
+			Utils.EndObjectRegister(typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType), L, translator, null, null, null, null, null);
 			
-			Utils.BeginClassRegister(typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType), L, null, 4, 0, 0);
+			Utils.BeginClassRegister(typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType), L, null, 4, 0, 0);
 
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Flat", Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType.Flat);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Flat", Business.Gameplay.GAS.Stat.StatModifier.ModifierType.Flat);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "PercentAdd", Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType.PercentAdd);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "PercentAdd", Business.Gameplay.GAS.Stat.StatModifier.ModifierType.PercentAdd);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Mul", Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType.Mul);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Mul", Business.Gameplay.GAS.Stat.StatModifier.ModifierType.Mul);
             
 
 			Utils.RegisterFunc(L, Utils.CLS_IDX, "__CastFrom", __CastFrom);
             
-            Utils.EndClassRegister(typeof(Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType), L, translator);
+            Utils.EndClassRegister(typeof(Business.Gameplay.GAS.Stat.StatModifier.ModifierType), L, translator);
         }
 		
 		[MonoPInvokeCallbackAttribute(typeof(LuaCSFunction))]
@@ -158,7 +158,7 @@ namespace XLua.CSObjectWrap
 			LuaTypes lua_type = LuaAPI.lua_type(L, 1);
             if (lua_type == LuaTypes.LUA_TNUMBER)
             {
-                translator.PushFrameworkGameplayAbilitiesStatStatModifierModifierType(L, (Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType)LuaAPI.xlua_tointeger(L, 1));
+                translator.PushBusinessGameplayGASStatStatModifierModifierType(L, (Business.Gameplay.GAS.Stat.StatModifier.ModifierType)LuaAPI.xlua_tointeger(L, 1));
             }
 			
             else if(lua_type == LuaTypes.LUA_TSTRING)
@@ -166,55 +166,55 @@ namespace XLua.CSObjectWrap
 
 			    if (LuaAPI.xlua_is_eq_str(L, 1, "Flat"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatModifierModifierType(L, Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType.Flat);
+                    translator.PushBusinessGameplayGASStatStatModifierModifierType(L, Business.Gameplay.GAS.Stat.StatModifier.ModifierType.Flat);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "PercentAdd"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatModifierModifierType(L, Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType.PercentAdd);
+                    translator.PushBusinessGameplayGASStatStatModifierModifierType(L, Business.Gameplay.GAS.Stat.StatModifier.ModifierType.PercentAdd);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "Mul"))
                 {
-                    translator.PushFrameworkGameplayAbilitiesStatStatModifierModifierType(L, Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType.Mul);
+                    translator.PushBusinessGameplayGASStatStatModifierModifierType(L, Business.Gameplay.GAS.Stat.StatModifier.ModifierType.Mul);
                 }
 				else
                 {
-                    return LuaAPI.luaL_error(L, "invalid string for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType!");
+                    return LuaAPI.luaL_error(L, "invalid string for Business.Gameplay.GAS.Stat.StatModifier.ModifierType!");
                 }
 
             }
 			
             else
             {
-                return LuaAPI.luaL_error(L, "invalid lua type for Framework.Gameplay.Abilities.Stat.StatModifier.ModifierType! Expect number or string, got + " + lua_type);
+                return LuaAPI.luaL_error(L, "invalid lua type for Business.Gameplay.GAS.Stat.StatModifier.ModifierType! Expect number or string, got + " + lua_type);
             }
 
             return 1;
 		}
 	}
     
-    public class FrameworkGameplayBattleBattleDamageKindWrap
+    public class BusinessGameplayBattleBattleDamageKindWrap
     {
 		public static void __Register(RealStatePtr L)
         {
 		    ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-		    Utils.BeginObjectRegister(typeof(Framework.Gameplay.Battle.BattleDamageKind), L, translator, 0, 0, 0, 0);
-			Utils.EndObjectRegister(typeof(Framework.Gameplay.Battle.BattleDamageKind), L, translator, null, null, null, null, null);
+		    Utils.BeginObjectRegister(typeof(Business.Gameplay.Battle.BattleDamageKind), L, translator, 0, 0, 0, 0);
+			Utils.EndObjectRegister(typeof(Business.Gameplay.Battle.BattleDamageKind), L, translator, null, null, null, null, null);
 			
-			Utils.BeginClassRegister(typeof(Framework.Gameplay.Battle.BattleDamageKind), L, null, 5, 0, 0);
+			Utils.BeginClassRegister(typeof(Business.Gameplay.Battle.BattleDamageKind), L, null, 5, 0, 0);
 
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "NormalAttack", Framework.Gameplay.Battle.BattleDamageKind.NormalAttack);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "NormalAttack", Business.Gameplay.Battle.BattleDamageKind.NormalAttack);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Skill", Framework.Gameplay.Battle.BattleDamageKind.Skill);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Skill", Business.Gameplay.Battle.BattleDamageKind.Skill);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "FollowUp", Framework.Gameplay.Battle.BattleDamageKind.FollowUp);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "FollowUp", Business.Gameplay.Battle.BattleDamageKind.FollowUp);
             
-            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Other", Framework.Gameplay.Battle.BattleDamageKind.Other);
+            Utils.RegisterObject(L, translator, Utils.CLS_IDX, "Other", Business.Gameplay.Battle.BattleDamageKind.Other);
             
 
 			Utils.RegisterFunc(L, Utils.CLS_IDX, "__CastFrom", __CastFrom);
             
-            Utils.EndClassRegister(typeof(Framework.Gameplay.Battle.BattleDamageKind), L, translator);
+            Utils.EndClassRegister(typeof(Business.Gameplay.Battle.BattleDamageKind), L, translator);
         }
 		
 		[MonoPInvokeCallbackAttribute(typeof(LuaCSFunction))]
@@ -224,7 +224,7 @@ namespace XLua.CSObjectWrap
 			LuaTypes lua_type = LuaAPI.lua_type(L, 1);
             if (lua_type == LuaTypes.LUA_TNUMBER)
             {
-                translator.PushFrameworkGameplayBattleBattleDamageKind(L, (Framework.Gameplay.Battle.BattleDamageKind)LuaAPI.xlua_tointeger(L, 1));
+                translator.PushBusinessGameplayBattleBattleDamageKind(L, (Business.Gameplay.Battle.BattleDamageKind)LuaAPI.xlua_tointeger(L, 1));
             }
 			
             else if(lua_type == LuaTypes.LUA_TSTRING)
@@ -232,30 +232,30 @@ namespace XLua.CSObjectWrap
 
 			    if (LuaAPI.xlua_is_eq_str(L, 1, "NormalAttack"))
                 {
-                    translator.PushFrameworkGameplayBattleBattleDamageKind(L, Framework.Gameplay.Battle.BattleDamageKind.NormalAttack);
+                    translator.PushBusinessGameplayBattleBattleDamageKind(L, Business.Gameplay.Battle.BattleDamageKind.NormalAttack);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "Skill"))
                 {
-                    translator.PushFrameworkGameplayBattleBattleDamageKind(L, Framework.Gameplay.Battle.BattleDamageKind.Skill);
+                    translator.PushBusinessGameplayBattleBattleDamageKind(L, Business.Gameplay.Battle.BattleDamageKind.Skill);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "FollowUp"))
                 {
-                    translator.PushFrameworkGameplayBattleBattleDamageKind(L, Framework.Gameplay.Battle.BattleDamageKind.FollowUp);
+                    translator.PushBusinessGameplayBattleBattleDamageKind(L, Business.Gameplay.Battle.BattleDamageKind.FollowUp);
                 }
 				else if (LuaAPI.xlua_is_eq_str(L, 1, "Other"))
                 {
-                    translator.PushFrameworkGameplayBattleBattleDamageKind(L, Framework.Gameplay.Battle.BattleDamageKind.Other);
+                    translator.PushBusinessGameplayBattleBattleDamageKind(L, Business.Gameplay.Battle.BattleDamageKind.Other);
                 }
 				else
                 {
-                    return LuaAPI.luaL_error(L, "invalid string for Framework.Gameplay.Battle.BattleDamageKind!");
+                    return LuaAPI.luaL_error(L, "invalid string for Business.Gameplay.Battle.BattleDamageKind!");
                 }
 
             }
 			
             else
             {
-                return LuaAPI.luaL_error(L, "invalid lua type for Framework.Gameplay.Battle.BattleDamageKind! Expect number or string, got + " + lua_type);
+                return LuaAPI.luaL_error(L, "invalid lua type for Business.Gameplay.Battle.BattleDamageKind! Expect number or string, got + " + lua_type);
             }
 
             return 1;

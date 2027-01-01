@@ -1,13 +1,13 @@
 ---
 tags: [project, template, ui, mvc]
 created: 2026-10-14
-updated: 2026-12-13
+updated: 2026-12-19
 ---
 
 # 模板-UI-MVC三件套
 
-> 新 UI 面板的代码骨架。流程见 [[02-流程SOP/SOP-新加UI面板]]；先例实现：`Bissness/UI/Panels/` 下 CharacterListPanel（简）/ CultivatePanel（繁）/ HomePanel（中）。
-> 命名空间惯例：Bissness 层类型全局；Core 层类型挂 `Framework.*`（引用先 grep `^namespace`）。
+> 新 UI 面板的代码骨架。流程见 [[02-流程SOP/SOP-新加UI面板]]；先例实现：`Business/UI/Panels/` 下 CharacterListPanel（简）/ CultivatePanel（繁）/ HomePanel（中）。
+> 面板、视图、模型和列表项均使用 `Business.UI`，基础面板类型引用 `Core.Base`。
 
 ## View（纯引用分区）
 
@@ -17,21 +17,24 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-/// <summary>状态栏分区引用。只存引用与写入，不含逻辑。</summary>
-public class MyPanel_Status : MonoBehaviour
+namespace Business.UI
 {
-    [SerializeField] private TMP_Text moneyText;
-    [SerializeField] private TMP_Text staminaText;
-    [SerializeField] private Button moneyAddButton;
-    [SerializeField] private Button settingsButton;
+    /// <summary>状态栏分区引用。只存引用与写入，不含逻辑。</summary>
+    public class MyPanel_Status : MonoBehaviour
+    {
+        [SerializeField] private TMP_Text moneyText;
+        [SerializeField] private TMP_Text staminaText;
+        [SerializeField] private Button moneyAddButton;
+        [SerializeField] private Button settingsButton;
 
-    public TMP_Text MoneyText => moneyText;
-    public TMP_Text StaminaText => staminaText;
-    public Button MoneyAddButton => moneyAddButton;
-    public Button SettingsButton => settingsButton;
+        public TMP_Text MoneyText => moneyText;
+        public TMP_Text StaminaText => staminaText;
+        public Button MoneyAddButton => moneyAddButton;
+        public Button SettingsButton => settingsButton;
 
-    /// <summary>只做文本/显隐写入。</summary>
-    public void SetMoney(long value) => moneyText.SetText("{0}", value);
+        /// <summary>只做文本/显隐写入。</summary>
+        public void SetMoney(long value) => moneyText.SetText("{0}", value);
+    }
 }
 ```
 
@@ -41,18 +44,21 @@ public class MyPanel_Status : MonoBehaviour
 
 ```csharp
 // Module/MyPanelModel.cs
-/// <summary>展示数据。Control 的唯一数据来源；数据源接入后只改这里。</summary>
-public class MyPanelModel
+namespace Business.UI
 {
-    public long Money { get; set; }
+    /// <summary>展示数据。Control 的唯一数据来源；数据源接入后只改这里。</summary>
+    public class MyPanelModel
+    {
+        public long Money { get; set; }
 
-    public string LevelText => $"Lv.{Level}";
-    public int Level { get; set; } = 1;
+        public string LevelText => $"Lv.{Level}";
+        public int Level { get; set; } = 1;
 
-    // 计算属性放这里，Control 不做算术
-    public float ExpProgress => MaxExp <= 0 ? 0f : (float)Exp / MaxExp;
-    public int Exp { get; set; }
-    public int MaxExp { get; set; } = 1;
+        // 计算属性放这里，Control 不做算术
+        public float ExpProgress => MaxExp <= 0 ? 0f : (float)Exp / MaxExp;
+        public int Exp { get; set; }
+        public int MaxExp { get; set; } = 1;
+    }
 }
 ```
 
@@ -62,62 +68,65 @@ public class MyPanelModel
 // Control/MyPanel.cs
 using System;
 using Core.Base;
-using Framework.Gameplay.Inventory;   // Core 层类型：先 grep ^namespace 确认
+using Business.Gameplay.Inventory;   // 引用背包业务
 using UnityEngine;
 
-/// <summary>XXX 面板。MVC 惯例见知识库 06-模板。</summary>
-public class MyPanel : PanelBase
+namespace Business.UI
 {
-    [SerializeField] private MyPanel_Status status;   // View 分区引用
-    [SerializeField] private string moneyItemId;
-    private readonly MyPanelModel model = new MyPanelModel();
-
-    #region 生命周期
-    protected override void ComponentInit()
+    /// <summary>XXX 面板。MVC 惯例见知识库 06-模板。</summary>
+    public class MyPanel : PanelBase
     {
-        RefreshStatus();
-    }
+        [SerializeField] private MyPanel_Status status;   // View 分区引用
+        [SerializeField] private string moneyItemId;
+        private readonly MyPanelModel model = new MyPanelModel();
 
-    protected override void EventInit()
-    {
-        status.MoneyAddButton.onClick.AddListener(OnMoneyAddClick);
-        EventCenter.Instance.Register(EventNames.BagUpdated, RefreshStatus);
-    }
-    #endregion
+        #region 生命周期
+        protected override void ComponentInit()
+        {
+            RefreshStatus();
+        }
 
-    #region 数据绑定（Bind 双路径）
-    /// <summary>OpenPanel 回调或已开面板补挂都走这里。</summary>
-    public void Bind(string unitId)
-    {
-        // Start 前仅记录参数，InitAsync 再取数
-    }
+        protected override void EventInit()
+        {
+            status.MoneyAddButton.onClick.AddListener(OnMoneyAddClick);
+            EventCenter.Instance.Register(EventNames.BagUpdated, RefreshStatus);
+        }
+        #endregion
 
-    private async void InitAsync()
-    {
-        // await 服务层数据 → 填 model → 刷新 View
-        // 异步回包竞态：回包时校验绑定 id 未改绑再写 UI
-    }
-    #endregion
+        #region 数据绑定（Bind 双路径）
+        /// <summary>OpenPanel 回调或已开面板补挂都走这里。</summary>
+        public void Bind(string unitId)
+        {
+            // Start 前仅记录参数，InitAsync 再取数
+        }
 
-    #region 刷新
-    private void RefreshStatus()
-    {
-        model.Money = InventoryManager.Instance.GetCount(moneyItemId);
-        status.SetMoney(model.Money);
-        // 玩家可见文本和正式配置文案默认英文。
-    }
-    #endregion
+        private async void InitAsync()
+        {
+            // await 服务层数据 → 填 model → 刷新 View
+            // 异步回包竞态：回包时校验绑定 id 未改绑再写 UI
+        }
+        #endregion
 
-    private void OnMoneyAddClick()
-    {
-        // 调试期添加模式 / 正式走服务端请求
-    }
+        #region 刷新
+        private void RefreshStatus()
+        {
+            model.Money = InventoryManager.Instance.GetCount(moneyItemId);
+            status.SetMoney(model.Money);
+            // 玩家可见文本和正式配置文案默认英文。
+        }
+        #endregion
 
-    protected override void OnDestroy()
-    {
-        EventCenter.Instance.Unregister(EventNames.BagUpdated, RefreshStatus);
-        status.MoneyAddButton.onClick.RemoveListener(OnMoneyAddClick);
-        base.OnDestroy();   // base 释放 ResourceScope
+        private void OnMoneyAddClick()
+        {
+            // 调试期添加模式 / 正式走服务端请求
+        }
+
+        protected override void OnDestroy()
+        {
+            EventCenter.Instance.Unregister(EventNames.BagUpdated, RefreshStatus);
+            status.MoneyAddButton.onClick.RemoveListener(OnMoneyAddClick);
+            base.OnDestroy();   // base 释放 ResourceScope
+        }
     }
 }
 ```
@@ -127,27 +136,30 @@ public class MyPanel : PanelBase
 在 Inspector 给面板的 `itemPrefab` 字段拖入独立预制体，`content` 内保留布局。使用方式见 [[03-框架/对象池-ObjectsPool]]。
 
 ```csharp
-public class MyListItem : MonoBehaviour
+namespace Business.UI
 {
-    [SerializeField] private TMP_Text nameText;
-    [SerializeField] private Button detailButton;
-    private UnityAction openDetail;
-
-    public string BoundId { get; private set; }
-
-    public void Bind(string id, string name, Action<string> showDetail)
+    public class MyListItem : MonoBehaviour
     {
-        BoundId = id;
-        nameText.SetText(name);
-        openDetail = () => showDetail(id);
-        detailButton.onClick.AddListener(openDetail);
-    }
+        [SerializeField] private TMP_Text nameText;
+        [SerializeField] private Button detailButton;
+        private UnityAction openDetail;
 
-    public void Unbind()
-    {
-        if (openDetail != null) detailButton.onClick.RemoveListener(openDetail);
-        openDetail = null;
-        BoundId = null;
+        public string BoundId { get; private set; }
+
+        public void Bind(string id, string name, Action<string> showDetail)
+        {
+            BoundId = id;
+            nameText.SetText(name);
+            openDetail = () => showDetail(id);
+            detailButton.onClick.AddListener(openDetail);
+        }
+
+        public void Unbind()
+        {
+            if (openDetail != null) detailButton.onClick.RemoveListener(openDetail);
+            openDetail = null;
+            BoundId = null;
+        }
     }
 }
 ```
@@ -196,7 +208,7 @@ Item 脚本使用 `System`、`TMPro`、`UnityEngine`、`UnityEngine.Events` 和 
 
 本节与 [[_规范/项目检验清单]] 的 A04、A05 配合使用。
 
-- [ ] **using 按命名空间全量过**：每个用到的类型列 namespace（UnityEngine.UI / TMPro / UnityEngine.U2D / UnityEditor.AddressableAssets / Framework.Gameplay.*）；Core 层类型先 grep `^namespace`
+- [ ] **using 按命名空间全量过**：每个用到的类型列 namespace（UnityEngine.UI / TMPro / UnityEngine.U2D / UnityEditor.AddressableAssets / Business.Gameplay.*）；Core 层类型先 grep `^namespace`
 - [ ] View 零逻辑；Control 不做算术（计算属性在 Model）
 - [ ] 玩家可见文本和配置文案默认英文，显式指定内容遵照约定。
 - [ ] 事件注册/反注册成对（EventInit ↔ OnDestroy；组件 OnEnable ↔ OnDisable）

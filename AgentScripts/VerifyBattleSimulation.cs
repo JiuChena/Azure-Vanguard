@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Framework.Gameplay.Abilities.BetterHSM.Combat;
-using Framework.Gameplay.Battle;
-using Framework.Gameplay.Unit;
+using Business.Gameplay.GAS.BetterHSM.Combat;
+using Business.Gameplay.Battle;
+using Business.Gameplay.Unit;
 using UnityEditor;
 using UnityEngine;
 

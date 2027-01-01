@@ -1,4 +1,4 @@
-local effects = CS.Framework.Gameplay.Battle.LuaEffectApi
+local effects = CS.Business.Gameplay.Battle.LuaEffectApi
 
 return {
     skillBuff = function(self, ctx)

@@ -1,7 +1,7 @@
 ---
 tags: [project, sop, item, config-table]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-19
 ---
 
 # SOP-新加物品与配表
@@ -44,7 +44,7 @@ updated: 2026-10-14
 
 ## 步骤 3：行类核对（🤖）
 
-- 行类：`Core/Gameplay/Item/ItemRow.cs`（`Framework.Gameplay.Item`）
+- 行类：`Business/Gameplay/Item/ItemRow.cs`（`Business.Gameplay.Item`）
 - **map 格式加列不破坏契约**：Excel 加列而行类没加字段 → 反序列化只忽略该 key，无需改代码
 - 只有**新列需要运行时读**时才给 ItemRow 加属性：新属性必须标 `[Key("列名")]`（map 格式）或 `[IgnoreMember]`（计算属性）；**[MessagePackObject] 类型所有 public 成员必须标 [Key] 或 [IgnoreMember]**，漏标反序列化抛异常
 - 行类写法模板：[[06-模板/模板-配置表行类]]

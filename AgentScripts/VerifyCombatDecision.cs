@@ -4,11 +4,11 @@ using System.Collections.Generic;
 using System.Reflection;
 using BehaviorEditor;
 using Core.Base.HSM;
-using Framework.Gameplay.Abilities;
-using Framework.Gameplay.Abilities.BetterHSM.Combat;
-using Framework.Gameplay.Abilities.Configuration;
-using Framework.Gameplay.Battle;
-using Framework.Gameplay.Unit;
+using Business.Gameplay.GAS;
+using Business.Gameplay.GAS.BetterHSM.Combat;
+using Business.Gameplay.GAS.Configuration;
+using Business.Gameplay.Battle;
+using Business.Gameplay.Unit;
 using UnityEngine;
 
 /// <summary>

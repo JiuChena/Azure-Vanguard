@@ -85,7 +85,7 @@ public static class VerifyBehaviorUnitPicker
             MethodInfo collect = collection.GetMethod("Collect", Members);
             IList collected = (IList)collect.Invoke(null, new object[] { fixture, null });
             check(collected.Count == 2 && collected.Contains(idle) && collected.Contains(idleClip), "配置数组引用收集、重复去重、自循环终止");
-            var config = ScriptableObject.CreateInstance<Framework.Gameplay.Abilities.UnitConfig>();
+            var config = ScriptableObject.CreateInstance<Business.Gameplay.Unit.UnitConfig>();
             temporary.Add(config);
             config.BehaviorClips.Add(idleClip);
             check(((IList)collect.Invoke(null, new object[] { config, null })).Contains(idleClip), "项目 UnitConfig 行为列表 SO 引用可收集");
