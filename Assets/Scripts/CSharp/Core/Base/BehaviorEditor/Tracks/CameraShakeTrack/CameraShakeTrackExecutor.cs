@@ -12,6 +12,10 @@ namespace BehaviorEditor
         private static CinemachineBasicMultiChannelPerlin target;
         private static float originalAmplitude;
         private static float originalFrequency;
+        // 同一运行期的镜头共用一份轻震配置，手工指定的配置始终优先。
+        private static NoiseSettings fallbackProfile;
+        private static bool borrowedProfile;
+        private static readonly List<CinemachineComponentBase> pipeline = new List<CinemachineComponentBase>();
 
         // 当前播放独有的采样结果，振幅为零表示未参与震屏。
         private readonly CameraShakeTrackData data;
@@ -67,17 +71,52 @@ namespace BehaviorEditor
             ApplyStrongest();
         }
 
-        /// <summary>仅使用主相机当前驱动的虚拟相机上已经配置好的噪声组件。</summary>
-        /// <returns>缺少任一环节时返回空，不创建组件或改动相机位置。</returns>
+        /// <summary>首次震屏时为当前虚拟相机补齐噪声组件，之后复用同一实例。</summary>
+        /// <returns>没有可用镜头、组件被禁用或噪声阶段由其他组件占用时返回空。</returns>
         private static CinemachineBasicMultiChannelPerlin ResolveNoise()
         {
+            if (!Application.isPlaying) return null;
             Camera camera = Camera.main;
             if (!camera || !camera.TryGetComponent(out CinemachineBrain brain) || !brain.isActiveAndEnabled ||
                 brain.ActiveVirtualCamera is not CinemachineVirtualCamera vcam || !vcam || !vcam.isActiveAndEnabled)
                 return null;
 
             var noise = vcam.GetCinemachineComponent<CinemachineBasicMultiChannelPerlin>();
-            return noise && noise.isActiveAndEnabled && noise.IsValid ? noise : null;
+            if (noise) return noise.isActiveAndEnabled ? noise : null;
+
+            // Cinemachine 的管线查询会过滤禁用项，直接添加又会删除同阶段的旧组件。
+            var owner = vcam.GetComponentOwner();
+            if (!owner || !owner.gameObject.activeInHierarchy) return null;
+            owner.GetComponents(pipeline);
+            bool occupied = pipeline.Exists(component => component && component.Stage == CinemachineCore.Stage.Noise);
+            pipeline.Clear();
+            if (occupied) return null;
+
+            noise = vcam.AddCinemachineComponent<CinemachineBasicMultiChannelPerlin>();
+            if (!noise) return null;
+            noise.m_AmplitudeGain = 0f;
+            noise.m_NoiseProfile = GetFallbackProfile();
+            return noise;
+        }
+
+        /// <summary>创建轻微的位置噪声，不改变镜头旋转或前后距离。</summary>
+        /// <returns>运行期共享的默认噪声配置。</returns>
+        private static NoiseSettings GetFallbackProfile()
+        {
+            if (fallbackProfile) return fallbackProfile;
+            fallbackProfile = ScriptableObject.CreateInstance<NoiseSettings>();
+            fallbackProfile.name = "BE Light Shake";
+            fallbackProfile.hideFlags = HideFlags.DontSave;
+            fallbackProfile.PositionNoise = new[]
+            {
+                new NoiseSettings.TransformNoiseParams
+                {
+                    X = new NoiseSettings.NoiseParams { Amplitude = 0.38f, Frequency = 17f },
+                    Y = new NoiseSettings.NoiseParams { Amplitude = 0.55f, Frequency = 22f }
+                }
+            };
+            Application.quitting += ResetPlayback;
+            return fallbackProfile;
         }
 
         /// <summary>切镜或最后一段结束时先归还旧镜头，再接管当前镜头。</summary>
@@ -90,9 +129,12 @@ namespace BehaviorEditor
                 {
                     target.m_AmplitudeGain = originalAmplitude;
                     target.m_FrequencyGain = originalFrequency;
+                    if (borrowedProfile && target.m_NoiseProfile == fallbackProfile)
+                        target.m_NoiseProfile = null;
                 }
 
                 target = next;
+                borrowedProfile = false;
                 if (target)
                 {
                     originalAmplitude = target.m_AmplitudeGain;
@@ -100,6 +142,12 @@ namespace BehaviorEditor
                 }
             }
             if (!target) return;
+            // 已有组件可能只选了噪声类型。仅在片段期间借用配置，避免还原非零增益后持续震动。
+            if (!target.m_NoiseProfile)
+            {
+                target.m_NoiseProfile = GetFallbackProfile();
+                borrowedProfile = true;
+            }
 
             var strongest = active[0];
             for (int i = 1; i < active.Count; i++)
@@ -114,6 +162,9 @@ namespace BehaviorEditor
         {
             active.Clear();
             ApplyStrongest();
+            Application.quitting -= ResetPlayback;
+            if (fallbackProfile) Object.Destroy(fallbackProfile);
+            fallbackProfile = null;
         }
     }
 }

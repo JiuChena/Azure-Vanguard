@@ -123,9 +123,9 @@ return {
 ### 可选震屏轨道
 
 1. 在需要冲击反馈的 Timeline 上添加 `BehaviorTimelineCameraShakeTrack`，创建片段并对齐出力帧。无需绑定相机。通过 BE 重新导出同名 BehaviorClip，运行时随行为时间采样。
-2. 在主相机 CinemachineBrain 当前使用的 CinemachineVirtualCamera 上选择 Noise 的 Basic Multi Channel Perlin，指定 Noise Profile，静止时将 Amplitude Gain 设为 0。缺少、禁用或未配置时跳过，不自动添加。方向和各轴基础强度由 Profile 控制。
+2. 首个有效片段通过主相机的 CinemachineBrain 找到当前 CinemachineVirtualCamera。Noise 阶段空闲时自动添加 Basic Multi Channel Perlin，使用仅含横纵位移的轻震配置，静止振幅为 0。后续复用组件。已有配置优先，已有组件缺配置时只在震屏期间借用默认配置。没有可用镜头、组件被禁用或 Noise 阶段另有占用时跳过。
 3. 片段默认 0.2 秒，振幅增益 0.08，频率倍率 1。Envelope 横轴为片段归一化进度，最终增益限制在 0 至 0.15。多段同时生效取最强一段的振幅与频率，退出或切镜时归还原值。
-4. 目前仅 CH0209 的 EX 在 1.3 至 1.5 秒使用一次，后续命中不重复触发。正式场景尚未配置噪声组件。见[验证记录](<../../production/qa/evidence/2026-12-19-be-camera-shake.md>)。
+4. 目前仅 CH0209 的 EX 在 1.3 至 1.5 秒使用一次，后续命中不重复触发。无需预先修改场景。见[自动配置验证](<../../production/qa/evidence/2026-12-19-be-shake-auto-noise.md>)。
 
 ### CH0209 战斗表现
 
