@@ -31,12 +31,8 @@ namespace Business.UI
         [SerializeField] private UnitStatPanel unitStatPanel;
 
         [Header("Focus Camera（聚焦相机）")]
-        [Tooltip("战场点击选中单位时把 Follow/LookAt 赋给单位视图的虚拟相机（CinemachineVirtualCamera，" +
-            "SetupUnitStatPanel 接线）：虚拟相机数值不动，只赋这两个目标；清选中归 null 回默认视角")]
-        [SerializeField] private Cinemachine.CinemachineVirtualCamera focusCamera;
-
-        // 聚焦相机上次已赋目标视图（选中变更才重新赋值，避免每帧写 Cinemachine）
-        private GameObject lastFocusTarget;
+        [Tooltip("详情相机只跟随单位位置，镜头方向和屏幕构图由预制体设置。")]
+        [SerializeField] private CinemachineVirtualCamera focusCamera;
 
         [Header("Drag Ground（拖放落点）")]
         [Tooltip("放置落点检测层（拖动射线只与这些层求交取真实地面/高台顶面；空 = 退回 y=0 平面）")]
@@ -147,19 +143,14 @@ namespace Business.UI
             RefreshSlots(mgr, mgr.DeployRoster);
         }
 
-        /// <summary>
-        /// Tracks the selected unit while the details page is open and clears both targets on close.
-        /// </summary>
+        /// <summary>详情镜头跟随单位根节点的位置，保持固定视角，不随角色转身。</summary>
         private void UpdateFocusCamera()
         {
             if (focusCamera == null) return;
             GameObject selectedView = unitStatPanel != null && unitStatPanel.IsOpen
                 ? BattleSelection.Current?.SelectedView : null;
             Transform target = selectedView != null ? selectedView.transform : null;
-            if (selectedView == lastFocusTarget && focusCamera.Follow == target && focusCamera.LookAt == target) return;
-            lastFocusTarget = selectedView;
-            focusCamera.Follow = target;
-            focusCamera.LookAt = target;
+            if (focusCamera.Follow != target) focusCamera.Follow = target;
         }
 
         public override void HidePanel()

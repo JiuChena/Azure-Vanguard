@@ -6936,7 +6936,6 @@ GameObject:
   m_Component:
   - component: {fileID: 4486227120389418150}
   - component: {fileID: 4246314280172372220}
-  - component: {fileID: 8421330735278087141}
   - component: {fileID: 8280145419077908826}
   m_Layer: 0
   m_Name: cm
@@ -6972,33 +6971,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ac0b09e7857660247b1477e93731de29, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!114 &8421330735278087141
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3288330485526736195}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4044717213e31446939f7bd49c896ea, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_TrackedObjectOffset: {x: 0, y: 0.57, z: 0}
-  m_LookaheadTime: 0
-  m_LookaheadSmoothing: 0
-  m_LookaheadIgnoreY: 0
-  m_HorizontalDamping: 0.12
-  m_VerticalDamping: 0.12
-  m_ScreenX: 0.205
-  m_ScreenY: 0.51
-  m_DeadZoneWidth: 0
-  m_DeadZoneHeight: 0
-  m_SoftZoneWidth: 0.8
-  m_SoftZoneHeight: 0.8
-  m_BiasX: 0
-  m_BiasY: 0
-  m_CenterOnActivate: 1
 --- !u!114 &8280145419077908826
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7008,19 +6980,30 @@ MonoBehaviour:
   m_GameObject: {fileID: 3288330485526736195}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fa7155796051b734daa718462081dc5f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_BindingMode: 1
-  m_FollowOffset: {x: 1.56, y: 1.13, z: 0.74}
-  m_XDamping: 0.16
-  m_YDamping: 0.16
-  m_ZDamping: 0.16
-  m_AngularDampingMode: 0
-  m_PitchDamping: 0
-  m_YawDamping: 0.65
-  m_RollDamping: 0
-  m_AngularDamping: 0
+  m_Script: {fileID: 11500000, guid: 6ad980451443d70438faac0bc6c235a0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  m_TrackedObjectOffset: {x: 0, y: 0, z: 0}
+  m_LookaheadTime: 0
+  m_LookaheadSmoothing: 0
+  m_LookaheadIgnoreY: 0
+  m_XDamping: 0.12
+  m_YDamping: 0.12
+  m_ZDamping: 0.12
+  m_TargetMovementOnly: 1
+  m_ScreenX: 0.207
+  m_ScreenY: 0.868
+  m_CameraDistance: 3.81
+  m_DeadZoneWidth: 0
+  m_DeadZoneHeight: 0
+  m_DeadZoneDepth: 0
+  m_UnlimitedSoftZone: 0
+  m_SoftZoneWidth: 0.8
+  m_SoftZoneHeight: 0.8
+  m_BiasX: 0
+  m_BiasY: 0
+  m_CenterOnActivate: 1
+  m_GroupFramingMode: 3
 --- !u!1 &3316332684963550640
 GameObject:
   m_ObjectHideFlags: 0
@@ -7439,14 +7422,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3661116689824359437}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.027377011, y: 0.9673001, z: -0.22221375, w: -0.119172595}
+  m_LocalRotation: {x: -0.1770454, y: 0.6845837, z: -0.1770454, w: -0.6845837}
   m_LocalPosition: {x: 1073.6606, y: 713.31213, z: -9949.378}
   m_LocalScale: {x: 108.000015, y: 108.000015, z: 108.000015}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4486227120389418150}
   m_Father: {fileID: 1738717399500986091}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 29, y: 270, z: 0}
 --- !u!114 &290759521458433278
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7468,9 +7451,9 @@ MonoBehaviour:
   m_LookAt: {fileID: 0}
   m_Follow: {fileID: 0}
   m_Lens:
-    FieldOfView: 46
+    FieldOfView: 23
     OrthographicSize: 5
-    NearClipPlane: 0.3
+    NearClipPlane: 2.43
     FarClipPlane: 1000
     Dutch: 0
     ModeOverride: 0
