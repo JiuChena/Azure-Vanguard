@@ -18,7 +18,7 @@ updated: 2026-12-13
 
 ```
 <模块>/Excel/*.xlsx（策划源头，位于Assets/Module，git管理）
-  │ Tools/ExcelTableExporter（dotnet 9 独立控制台工具）
+  │ Unity 顶栏 Tools/Export Excel Tables → Tools/ExcelTableExporter（.NET 9）
   ├─→ <模块>/ConfigTables/<表名>.bytes   运行时格式（MessagePack map 格式）
   └─→ <模块>/ConfigTables/<表名>.json    调试副本（工具直接生成带字段名）
         ↓ Addressables 组 ConfigTables，地址 ConfigTables/<表名>，标签 DataTable

@@ -20,7 +20,7 @@ updated: 2026-11-15
 
 ```
 Assets/Module/<模块>/Excel/*.xlsx   ← 唯一真源（git 管理，手改这里）
-  │ dotnet run --project Tools/ExcelTableExporter        （无参=全量导出）
+  │ Unity 菜单 Tools/Export Excel Tables → Tools/ExcelTableExporter
   ├─→ Assets/Module/<模块>/ConfigTables/<表名>.bytes      运行时格式
   └─→ Assets/Module/<模块>/ConfigTables/<表名>.json       调试副本
         ↓ Addressables 组 ConfigTables（地址 ConfigTables/<表名>，标签 DataTable）
@@ -33,7 +33,7 @@ Assets/Module/<模块>/Excel/*.xlsx   ← 唯一真源（git 管理，手改这�
 
 1. 手改 xlsx 对应单元格（**不直接改 json/bytes**——它们是产物，下次导出被覆盖）
 2. 对所有修改页签执行本篇“Excel保存前格式收尾”：列宽/行高自适应、全部左对齐、所有框线，检查数值精度并保存。
-3. `dotnet run --project Tools/ExcelTableExporter`（无参全量覆盖所有正式目录对，含Growth目录全部工作簿）
+3. 保存 Excel，退出 Play Mode，在 Unity 顶栏点击 `Tools/Export Excel Tables`。从编辑器进度栏查看任务，在 Console 查看导出表数及错误。成功后自动刷新资源并请求重新编译，等编译结束再进游戏。
 4. 在 Play Mode 验证正式地址和读取结果。编辑态同步测试可直接读取导出的 .bytes。
 
 ### B. 批量插行
@@ -80,7 +80,8 @@ rows.json 按表头字段名/类型行写单元格；**主键幂等跳过**（�
 ## 导出工具细则（Tools/ExcelTableExporter）
 
 - ClosedXML 读 xlsx；直接引用 `Assets/Plugins/MessagePack/Runtime/MessagePack.dll`（两端零版本漂移）
-- 先检查整批表的主键、必填项、类型和输出路径，错误定位到单元格坐标。整批通过后才开始写入，发布出错时会尝试恢复已替换的旧产物。批处理脚本将导出器退出码传回调用方。
+- Unity 菜单和命令行共用 .NET 9 导出器。编辑器需要能从 PATH 启动 dotnet。命令行在工程根目录执行 `dotnet run --project Tools/ExcelTableExporter`，手动刷新资源和重编译。
+- 先检查整批表的主键、必填项、类型和输出路径，错误定位到单元格坐标。整批通过后才开始写入，发布出错时会尝试恢复已替换的旧产物。导出器返回非零退出码时，菜单在 Console 报错，不主动刷新或请求编译。
 - 序列化：MessagePack map 格式按列名匹配（工具端不需要知道 C# 行类）；信封 `{version, tableName, rows}`
 - **加列不破坏契约**：Excel 加列而行类没加字段 → 运行时反序列化忽略该 key
 
