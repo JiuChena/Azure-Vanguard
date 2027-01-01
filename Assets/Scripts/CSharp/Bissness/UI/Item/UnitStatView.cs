@@ -27,7 +27,7 @@ public sealed class UnitStatView : MonoBehaviour
     private float hudHeight;
     // 当前单位的效果容器，随血条绑定订阅，归还血条时解除。
     private BuffRuntimeData boundEffects;
-    private ResourceScope resourceScope;
+    private StatPanel owner;
     internal string PoolName { get; set; }
     private string iconPoolName;
     internal const string EffectIconPoolSuffix = "_EffectIcon";
@@ -60,11 +60,11 @@ public sealed class UnitStatView : MonoBehaviour
 
     /// <summary>绑定效果容器，补齐绑定时已存在的效果，后续由注册与注销通知驱动。</summary>
     /// <param name="effects">该血条当前显示的单位效果容器。</param>
-    /// <param name="scope">血条所属面板的资源作用域。</param>
-    internal void BindEffects(BuffRuntimeData effects, ResourceScope scope)
+    /// <param name="panel">血条所属的面板，同一场战斗的血条共用该面板内的图标。</param>
+    internal void BindEffects(BuffRuntimeData effects, StatPanel panel)
     {
         if (effectContent == null || effectIconPrefab == null) return;
-        resourceScope = scope;
+        owner = panel;
         iconPoolName = PoolName + EffectIconPoolSuffix;
         boundEffects = effects;
         effects.EffectRegistered += AddEffectIcon;
@@ -148,7 +148,7 @@ public sealed class UnitStatView : MonoBehaviour
         }
         foreach (Image icon in icons.Values) RecycleIcon(icon);
         icons.Clear();
-        resourceScope = null;
+        owner = null;
     }
 
     /// <summary>异步加载图标，并在绑定未变化时显示。</summary>
@@ -158,8 +158,9 @@ public sealed class UnitStatView : MonoBehaviour
     /// <param name="version">请求发起时的血条绑定版本。</param>
     private async void LoadIcon(EffectInstance effect, Image icon, string address, int version)
     {
-        Sprite sprite = await IconLibrary.GetAsync(address, resourceScope);
-        if (this == null || icon == null || sprite == null || version != iconVersion || !effect.IsRegistered
+        if (owner == null) return;
+        Sprite sprite = await owner.LoadSpriteAsync(address);
+        if (this == null || owner == null || icon == null || sprite == null || version != iconVersion || !effect.IsRegistered
             || !icons.TryGetValue(effect, out Image current) || current != icon) return;
         icon.sprite = sprite;
         icon.gameObject.SetActive(true);

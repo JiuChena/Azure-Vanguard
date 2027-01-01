@@ -13,9 +13,6 @@ namespace Core.Gear
     /// <summary>统一将 Addressables 资源申请绑定到所属资源组。</summary>
     public static class AssetGroupService
     {
-        // 事件名 → 涉及的原生操作及本轮是否有成功加载的操作释放，仅用于归零通知。
-        private static readonly Dictionary<string, (List<AsyncOperationHandle> Operations, bool ReleasedAsset)> releaseEvents = new();
-
         #region 资源申请
 
         /// <summary>按唯一地址加载资源，并把本次申请的 Unity 引用交给资源组。</summary>
@@ -87,12 +84,6 @@ namespace Core.Gear
             bool registered = false;
             try
             {
-                // 在等待前登记释放事件，让仍在途的同名操作也参与归零判断。
-                string identity = string.IsNullOrEmpty(location?.InternalId) ? key : location.InternalId;
-                string name = string.IsNullOrEmpty(location?.PrimaryKey) ? identity : location.PrimaryKey;
-                ObserveRelease(handle, EventNames.ResourceReleased(BuildResourceKey<T>(identity)));
-                ObserveRelease(handle, EventNames.ResourceReleased(name));
-
                 await handle.Task;
                 scope.ThrowIfDisposed();
                 if (handle.Status != AsyncOperationStatus.Succeeded || handle.Result == null)
@@ -108,54 +99,6 @@ namespace Core.Gear
                 if (!registered) Addressables.Release(handle);
             }
         }
-
-        #endregion
-
-        #region 释放通知
-
-        /// <summary>为某个释放事件登记涉及的原生操作，相等的句柄只登记一次。</summary>
-        /// <param name="handle">用于观察 Unity 归零的有效操作句柄。</param>
-        /// <param name="eventName">精确资源键或资源地址对应的事件名。</param>
-        private static void ObserveRelease(AsyncOperationHandle handle, string eventName)
-        {
-            if (!releaseEvents.TryGetValue(eventName, out var entry))
-            {
-                entry = (new List<AsyncOperationHandle>(1), false);
-                releaseEvents.Add(eventName, entry);
-            }
-
-            // 使用原生操作的相等判定，位置名不同的句柄也可能指向同一个操作。
-            foreach (AsyncOperationHandle operation in entry.Operations)
-                if (operation.Equals(handle)) return;
-            entry.Operations.Add(handle);
-            handle.Destroyed += destroyed => PublishReleaseAsync(destroyed, eventName);
-        }
-
-        /// <summary>等 Unity 完成销毁，再在该事件名下最后一个操作退出时广播。</summary>
-        /// <param name="handle">当前引用归零的操作句柄。</param>
-        /// <param name="eventName">这次操作对应的释放事件名。</param>
-        private static async void PublishReleaseAsync(AsyncOperationHandle handle, string eventName)
-        {
-            bool loaded = handle.Status == AsyncOperationStatus.Succeeded && handle.Result is Object asset && asset != null;
-            // Destroyed 发生在 Unity 从内部缓存移除当前操作之前。
-            await Task.Yield();
-
-            var entry = releaseEvents[eventName];
-            entry.Operations.RemoveAll(operation => operation.Equals(handle));
-            if (entry.Operations.Count != 0)
-            {
-                releaseEvents[eventName] = (entry.Operations, entry.ReleasedAsset || loaded);
-                return;
-            }
-
-            releaseEvents.Remove(eventName);
-            if (entry.ReleasedAsset || loaded) EventCenter.Instance.SetEventTrigger(eventName);
-        }
-
-        /// <summary>构建供资源依赖使用的精确事件键。</summary>
-        /// <param name="key">直接加载的地址或标签定位得到的内部路径。</param>
-        /// <returns>包含 Unity 资源类型的键。</returns>
-        internal static string BuildResourceKey<T>(string key) where T : Object => typeof(T).FullName + "::" + key;
 
         #endregion
     }

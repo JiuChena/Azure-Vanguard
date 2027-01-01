@@ -95,9 +95,9 @@ ID命名示例（运行时不根据数字推导，必须填写主表显式槽位
 
 - 命名：`CHAvatar_<变体>_<unitId>.png`（Small 252×204 / Collection 404×456 / SpecialPopup / PlayerAvatar）
 - 登记：按变体入 Addressables 组 **Sprite-Character-Avatar-{Small,Collection,SpecialPopup,PlayerAvatar}**（用户重组后盘上真名），地址 = 文件名去扩展
-- 加载：代码统一走 `IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId)`（png 子资源走「名[名]」子地址语法；缓存 + 并发去重 + Persistent Lease，失败返回 null 保留默认图）
+- 面板按控件尺寸选择头像。小头像用 `LoadSpriteAsync($"CHAvatar_Small_{unitId}")`，收藏立绘用 `CHAvatar_Collection_<unitId>`。刷新时复用面板内的任务，回包前核对绑定。
 - 池化单元格异步回包必须校验 `cell.unitId` 未改绑（防串图）
-- 武器图标（2026-10-08 实装）：同一套通道，命名 `CHWeapon_<unitId>`，组 **Sprite-Character-Weapon-Icon**；加载走 `IconLibrary.GetAsync($"CHWeapon_{unitId}")`
+- 武器图标命名 `CHWeapon_<unitId>`，组 **Sprite-Character-Weapon-Icon**。面板调用 `LoadSpriteAsync($"CHWeapon_{unitId}")`。
 
 | 用途 | 命名 / 规格 | 状态 |
 |---|---|---|
@@ -123,5 +123,5 @@ ID命名示例（运行时不根据数字推导，必须填写主表显式槽位
 ## 版本记录
 
 - **v1（2026-10-08）**：首版，自 CH0209 第二角色接入全过程提炼。含：TableRowInserter 工具、Configuration-UnitConfig 组名纠正、pages 下标即页号语义、图片需求表规则（图一律用户操作）。
-- **v1.1（2026-10-08）**：步骤 3 补老档补授口径；步骤 5 重写为单图 Addressables 约定（CHAvatar_<变体>_<unitId> + 变体分组 + IconLibrary，弃图集），预挂武器图标同通道。
+- **v1.1（2026-10-08）**：步骤 3 补老档补授口径；步骤 5 重写为单图 Addressables 约定（CHAvatar_<变体>_<unitId> + 变体分组，弃图集），预挂武器图标同通道。
 - **v1.2（2026-10-14）**：迁移入 02-流程SOP 目录，链接指向新知识库结构。

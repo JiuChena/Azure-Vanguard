@@ -77,7 +77,7 @@ public sealed class StatPanel : PanelBase
             view.transform.localScale = Vector3.one;
             view.transform.SetAsLastSibling();
             units.Add(unit, view);
-            view.BindEffects(effects, ResourceScope);
+            view.BindEffects(effects, this);
         }
 
         view.Refresh(unit, target, hudHeight, specialHp);

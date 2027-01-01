@@ -198,8 +198,8 @@ public class HomePanel : PanelBase
     /// <returns>异步任务。</returns>
     private async Task RefreshPlayerAvatarAsync(string avatarName)
     {
-        Sprite avatar = await IconLibrary.GetAsync(avatarName);
-        if (avatar == null || playerDisplay == null) return;
+        Sprite avatar = await LoadSpriteAsync(avatarName);
+        if (this == null || avatar == null || playerDisplay == null) return;
         if (model != null && model.PlayerInfo != null && model.PlayerInfo.avatarName != avatarName) return;
         if (playerDisplay.avatarImg != null) playerDisplay.avatarImg.sprite = avatar;
     }
@@ -227,7 +227,7 @@ public class HomePanel : PanelBase
             rarityBg.sprite = rarityBgs[rarity - 1];
         }
 
-        //角色图标：单图按需，取不到保留默认图（槽位节点未搭建，TODO 接角色数据后改传 unitId 走 CharacterAvatarKey）
+        // 展示位使用业务传入的图片地址。
         Image chIcon = slot.Find("CHIcon")?.GetComponent<Image>();
         if (chIcon != null) _ = FillSlotIconAsync(chIcon, chIconName);
     }
@@ -238,10 +238,10 @@ public class HomePanel : PanelBase
     /// <param name="chIcon">展示图标的 Image 组件。</param>
     /// <param name="iconName">图标资源名。</param>
     /// <returns>异步任务。</returns>
-    private static async Task FillSlotIconAsync(Image chIcon, string iconName)
+    private async Task FillSlotIconAsync(Image chIcon, string iconName)
     {
-        Sprite icon = await IconLibrary.GetAsync(iconName);
-        if (icon == null || chIcon == null) return;
+        Sprite icon = await LoadSpriteAsync(iconName);
+        if (this == null || icon == null || chIcon == null) return;
         chIcon.sprite = icon;
     }
 

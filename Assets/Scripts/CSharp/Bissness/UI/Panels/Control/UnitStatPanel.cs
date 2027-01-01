@@ -39,17 +39,15 @@ public class UnitStatPanel : MonoBehaviour
     // Tag 图集加载任务（去重：同一次刷新只发一次加载）；失败清任务下次刷新重试
     private Task<SpriteAtlas> tagAtlasTask;
 
-    // Tag 图集由详情组件持有，销毁时关闭此组。
-    private readonly ResourceScope tagAtlasScope = new ResourceScope("UnitStatTagAtlas");
-
     // Tracks whether the details page owns the current open interaction.
     private bool open;
 
     private const string DetailsPauseSource = nameof(UnitStatPanel) + ".Details";
     private int pausedBattleSession;
 
-    // 已渲染技能的选中单位 id（技能/头像仅在单位变化时刷新一次；null = 未刷新过）
-    private string lastUnitId;
+    // 单位实例与刷新批次共同区分重开、切回同一角色和同编号敌人。
+    private BattleUnitState selectedUnit;
+    private int selectionVersion;
 
     // Warehouse level of the selected character. Other units use a plain name.
     private int selectedCharacterLevel;
@@ -130,7 +128,7 @@ public class UnitStatPanel : MonoBehaviour
             pool.Clear(EffectPool);
             pool.Clear(TagPool);
         }
-        tagAtlasScope.Dispose();
+        tagAtlasTask = null;
     }
 
     #endregion
@@ -155,7 +153,6 @@ public class UnitStatPanel : MonoBehaviour
         if (CombatSelectionPicker.TryPick(out BattleUnitState unit, out GameObject picked))
         {
             selection.Select(unit, picked);
-            RefreshSelection();
         }
         else if (CombatSelectionPicker.IsWorldClick())
         {
@@ -202,9 +199,8 @@ public class UnitStatPanel : MonoBehaviour
             SuppressHud();
             pausedBattleSession = CombatService.Instance.RequestPause(DetailsPauseSource);
         }
-        lastUnitId = null;
+        selectedUnit = null;
         SynchronizeTabs();
-        RefreshSelection();
         RefreshReadout();
     }
 
@@ -213,7 +209,8 @@ public class UnitStatPanel : MonoBehaviour
     {
         if (!open) return;
         open = false;
-        lastUnitId = null;
+        selectionVersion++;
+        selectedUnit = null;
         lastEffectSignature = null;
         ClearEffectRows();
         ClearTagContent();
@@ -299,6 +296,7 @@ public class UnitStatPanel : MonoBehaviour
         if (selection == null || !selection.HasSelection) return;
         BattleUnitState unit = selection.SelectedUnit;
         if (unit == null) return;
+        if (selectedUnit != unit) RefreshSelection(unit);
 
         // Effect 页（buff 行）独立于 Display 键（Buff 能力只等 BattleUnit+Stat 双键，可能先就绪）
         RefreshEffectPage();
@@ -403,7 +401,7 @@ public class UnitStatPanel : MonoBehaviour
                 continue;
             }
             effectRows.Add(row);
-
+            SetIcon(row.buffIcon, null);
             bool found = EffectDataLibrary.TryGet(buff.EffectId, out EffectRow effectRow);
             WriteText(row.buffName, found ? $"{effectRow.Name} ×{buff.Stacks}" : $"#{buff.EffectId}");
             WriteText(row.buffDesc, found ? effectRow.Desc : string.Empty);
@@ -429,12 +427,10 @@ public class UnitStatPanel : MonoBehaviour
     // 效果图标随战斗面板释放，旧绑定的异步回包直接丢弃。
     private async void LoadEffectIconAsync(EffectItemView row, string icon, int version)
     {
-        if (string.IsNullOrEmpty(icon) || row.buffIcon == null) return;
-        Sprite sprite = await IconLibrary.GetAsync(icon, owner?.ResourceScope);
-        if (this != null && row != null && sprite != null && row.buffIcon != null && effectRowsVersion == version)
-        {
-            row.buffIcon.sprite = sprite;
-        }
+        if (owner == null || string.IsNullOrEmpty(icon) || row.buffIcon == null) return;
+        Sprite sprite = await owner.LoadSpriteAsync(icon);
+        if (this != null && open && row != null && effectRowsVersion == version)
+            SetIcon(row.buffIcon, sprite);
     }
 
     // 字段行：按模型条目序写标签/值；超出面板行数隐藏；Modified 行数值高亮
@@ -464,47 +460,32 @@ public class UnitStatPanel : MonoBehaviour
         }
     }
 
-    // 技能 + 头像：选中单位变化时刷新一次（技能表 + 仓库技能等级；敌人 v1 隐藏全部技能行）
-    private async void RefreshSelection()
+    /// <summary>切换单位时先撤掉上一单位的全部表现，再分别加载角色专属内容。</summary>
+    private async void RefreshSelection(BattleUnitState unit)
     {
-        BattleSelection selection = BattleSelection.Current;
-        if (selection == null || !selection.HasSelection) return;
-        BattleUnitState unit = selection.SelectedUnit;
-        if (unit == null || unit.UnitId == lastUnitId) return;
-        lastUnitId = unit.UnitId;
-
-        // Resolve the level on selection change instead of looking up the warehouse each frame.
+        selectedUnit = unit;
+        int version = ++selectionVersion;
         selectedCharacterLevel = 0;
-        if (unit.Camp == BattleCamp.Character)
-        {
-            selectedCharacterLevel = CharacterWarehouseManager.Instance.TryGetEntry(unit.UnitId, out CharacterEntry entry)
-                ? Mathf.Max(1, entry.level)
-                : 1;
-        }
+        lastEffectSignature = null;
+        ClearEffectRows();
+        ClearTagContent();
+        SetIcon(view.AvatarImage, null);
+        SetIcon(view.ArchetypeIcon, null);
+        WriteText(view.ArchetypeText, string.Empty);
+        HideAllSkillRows();
 
-        // 头像：角色走 IconLibrary（地址 CHAvatar_Small_<unitId>）；敌人 v1 无头像保留默认图
-        if (view.AvatarImage != null && unit.Camp == BattleCamp.Character)
-        {
-            Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unit.UnitId);
-            if (avatar != null && view.AvatarImage != null && lastUnitId == unit.UnitId)
-            {
-                view.AvatarImage.sprite = avatar;
-            }
-        }
+        bool isCharacter = unit.Camp == BattleCamp.Character;
+        view.ArchetypeRoot.SetActive(isCharacter);
+        view.TagsRoot.SetActive(isCharacter);
+        if (!isCharacter || owner == null) return;
 
-        // 定位 + 标签：静态角色表数据，单位变化时刷新一次（敌人 v1 无角色表行：整块隐藏 + 清空标签）
-        RefreshArchetypeAndTags(unit);
-
+        selectedCharacterLevel = CharacterWarehouseManager.Instance.TryGetEntry(unit.UnitId, out CharacterEntry entry)
+            ? Mathf.Max(1, entry.level) : 1;
+        _ = FillSelectionIconAsync(view.AvatarImage, $"CHAvatar_Small_{unit.UnitId}", version);
+        _ = RefreshArchetypeAndTagsAsync(unit.UnitId, version);
         if (view.SkillRows == null || view.SkillRows.Length == 0) return;
-
-        if (unit.Camp != BattleCamp.Character)
-        {
-            HideAllSkillRows();
-            return;
-        }
-
         await SkillDataLibrary.EnsureLoadedAsync();
-        if (lastUnitId != unit.UnitId) return;
+        if (!IsCurrent(version)) return;
         for (int i = 0; i < view.SkillRows.Length; i++)
         {
             UnitStatPanelView.SkillRowBinding row = view.SkillRows[i];
@@ -523,16 +504,19 @@ public class UnitStatPanel : MonoBehaviour
             string desc = SkillDataLibrary.FormatDesc(skillRow, level);
             WriteText(row.SkillDescription, desc ?? string.Empty);
             if (row.RowRoot != null && !row.RowRoot.activeSelf) row.RowRoot.SetActive(true);
-            LoadSkillIconAsync(row, skillRow.Icon, unit.UnitId);
+            _ = FillSelectionIconAsync(row.SkillIcon, skillRow.Icon, version);
         }
     }
 
     private void HideAllSkillRows()
     {
+        if (view.SkillRows == null) return;
         for (int i = 0; i < view.SkillRows.Length; i++)
         {
             UnitStatPanelView.SkillRowBinding row = view.SkillRows[i];
-            if (row != null && row.RowRoot != null && row.RowRoot.activeSelf) row.RowRoot.SetActive(false);
+            if (row == null) continue;
+            SetIcon(row.SkillIcon, null);
+            if (row.RowRoot != null && row.RowRoot.activeSelf) row.RowRoot.SetActive(false);
         }
     }
 
@@ -549,34 +533,28 @@ public class UnitStatPanel : MonoBehaviour
         };
     }
 
-    // 技能图标异步加载（失败保留默认图）；回包时已切单位则丢弃
-    private async void LoadSkillIconAsync(UnitStatPanelView.SkillRowBinding row, string icon, string unitId)
+    /// <summary>关板、重开或换人时丢弃旧的异步结果。</summary>
+    private bool IsCurrent(int version) =>
+        this != null && open && selectionVersion == version && owner != null && owner.ResourceScope != null
+        && !owner.ResourceScope.IsDisposed && BattleSelection.Current?.SelectedUnit == selectedUnit;
+
+    /// <summary>无图时禁用图片，避免显示预制体样图或白块。</summary>
+    private static void SetIcon(Image image, Sprite sprite)
     {
-        if (string.IsNullOrEmpty(icon) || row.SkillIcon == null) return;
-        Sprite sprite = await IconLibrary.GetAsync(icon);
-        if (sprite != null && row.SkillIcon != null && lastUnitId == unitId)
-        {
-            row.SkillIcon.sprite = sprite;
-        }
+        if (image == null) return;
+        image.sprite = sprite;
+        image.enabled = sprite != null;
     }
 
-    // 定位 + 标签刷新：敌人 v1 无 CharacterTable 行 → 隐藏定位节点并清空标签容器；
-    // 角色 → 激活节点 + 异步查表刷文本/图标/标签（切单位按 lastUnitId 弃写）。
-    private void RefreshArchetypeAndTags(BattleUnitState unit)
+    private async Task FillSelectionIconAsync(Image image, string address, int version)
     {
-        bool isCharacter = unit.Camp == BattleCamp.Character;
-        if (view.ArchetypeRoot.activeSelf != isCharacter) view.ArchetypeRoot.SetActive(isCharacter);
-        if (view.TagsRoot.activeSelf != isCharacter) view.TagsRoot.SetActive(isCharacter);
-        if (!isCharacter)
-        {
-            ClearTagContent();
-            return;
-        }
-        _ = RefreshArchetypeAndTagsAsync(unit.UnitId);
+        if (image == null || string.IsNullOrEmpty(address)) return;
+        Sprite sprite = await owner.LoadSpriteAsync(address);
+        if (IsCurrent(version)) SetIcon(image, sprite);
     }
 
-    // 异步：查角色表取行（ConfigLoader 命中缓存短路）→ 定位文本 + 图标 + 标签池化
-    private async Task RefreshArchetypeAndTagsAsync(string unitId)
+    /// <summary>定位与标签共用战斗面板组内的图集，按当前选中批次填写。</summary>
+    private async Task RefreshArchetypeAndTagsAsync(string unitId, int version)
     {
         DataTable<CharacterRow, string> table;
         try
@@ -588,45 +566,21 @@ public class UnitStatPanel : MonoBehaviour
             Debug.LogException(e);
             return;
         }
-        if (table == null || lastUnitId != unitId) return;
+        if (table == null || !IsCurrent(version)) return;
         if (!table.TryGet(unitId, out CharacterRow row)) return;
 
         string archetype = !string.IsNullOrEmpty(row.Archetype) ? row.Archetype : row.Profession;
         WriteText(view.ArchetypeText, archetype ?? string.Empty);
-        _ = UpdateArchetypeIconAsync(view.ArchetypeIcon, archetype, unitId);
-        _ = RefreshTagsAsync(view.TagContent, row.TagList, unitId);
-    }
-
-    // 异步：定位图标（Tag 图集 Tag_Small_* 切片）；切单位/图集未就绪弃写
-    private async Task UpdateArchetypeIconAsync(Image icon, string archetype, string unitId)
-    {
-        if (icon == null) return;
-        SpriteAtlas atlas = await EnsureTagAtlasAsync();
-        if (lastUnitId != unitId || atlas == null) return;
+        var request = tagAtlasTask ??= owner.ResourceScope.TryLoadAssetAsync<SpriteAtlas>(TagAtlasAddress);
+        SpriteAtlas atlas = await request;
+        if (atlas == null && tagAtlasTask == request) tagAtlasTask = null;
+        if (atlas == null || !IsCurrent(version)) return;
 
         string spriteName = GetArchetypeSpriteName(archetype);
-        Sprite sprite = atlas.GetSprite(spriteName);
-        if (sprite != null)
-        {
-            icon.sprite = sprite;
-            icon.gameObject.SetActive(true);
-        }
-        else
-        {
-            Debug.LogWarning($"[UnitStatPanel] 未在 Tag 图集中找到 Archetype 图标：{spriteName}（archetype={archetype}）");
-        }
-    }
-
-    // 角色标签池化刷新（ObjectsPool 复用）：tagImage = 图集切片 Tag_<标签名>，方括号附带属性
-    // 首键（如 Feeling_0）作心情 emoji 切片名；图缺失隐藏对应 Image；切单位竞态按 unitId 弃写。
-    private async Task RefreshTagsAsync(RectTransform content, CharacterTagDecl[] tags, string unitId)
-    {
-        if (content == null) return;
-        ClearTagContent();
-        if (chTagPrefab == null || tags == null || tags.Length == 0) return;
-
-        SpriteAtlas atlas = await EnsureTagAtlasAsync();
-        if (lastUnitId != unitId || atlas == null) return;
+        SetIcon(view.ArchetypeIcon, owner.GetAtlasSprite(atlas, spriteName));
+        RectTransform content = view.TagContent;
+        CharacterTagDecl[] tags = row.TagList;
+        if (content == null || chTagPrefab == null || tags == null) return;
 
         foreach (CharacterTagDecl tag in tags)
         {
@@ -639,7 +593,7 @@ public class UnitStatPanel : MonoBehaviour
             if (cell == null) continue;
 
             string emoji = tag.Extras != null && tag.Extras.Length > 0 ? tag.Extras[0] : null;
-            cell.BindSprites(atlas, $"Tag_{tag.Name}", emoji);
+            cell.BindSprites(owner.GetAtlasSprite(atlas, $"Tag_{tag.Name}"), owner.GetAtlasSprite(atlas, emoji));
         }
     }
 
@@ -686,16 +640,6 @@ public class UnitStatPanel : MonoBehaviour
                 return "Tag_Small_DPS";
         }
     }
-
-    // Tag 图集加载（任务去重）：失败清任务，下次刷新重试
-    private async Task<SpriteAtlas> EnsureTagAtlasAsync()
-    {
-        if (tagAtlasTask == null) tagAtlasTask = tagAtlasScope.TryLoadAssetAsync<SpriteAtlas>(TagAtlasAddress);
-        SpriteAtlas atlas = await tagAtlasTask;
-        if (atlas == null) tagAtlasTask = null;
-        return atlas;
-    }
-
 
     #endregion
 

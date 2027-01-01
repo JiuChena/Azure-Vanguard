@@ -46,7 +46,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 3. **池化刷新**：动态列表执行 [[_规范/项目规范#动态列表接入细则]]，实际调用见 [[03-框架/对象池-ObjectsPool]]。
 4. **Bind 双路径**：`OpenPanel` 回调 + 已开时 `GetPanel` 探测直呼补挂（OpenPanel 重名去重会吞回调）
 5. **异步回包竞态**：回包时校验单元格绑定 id 未改绑（池化复用防串数据）
-6. **图标加载**：统一 IconLibrary（[[03-框架/资源加载-AddressableManager]]），取不到保留场景默认图
+6. **图标加载**。面板通过 `LoadSpriteAsync` 复用单图请求，图集切片由 `GetAtlasSprite` 管理。详见 [[03-框架/资源加载-AddressableManager]]。
 7. **文本英文**：面向玩家的文案与项目配置默认英文。明确指定或用户自行配置的内容沿用其约定。
 8. **接线**：配置序列化引用，导入后回读检查。动态列表逐个核对空容器和独立模板，见 [[02-流程SOP/SOP-新加UI面板]]。
 
@@ -96,7 +96,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 主城 `studentsButton` 通过 `OpenPanel<CharacterListPanel>(UIPath.CHARACTERLISTPANEL, UILayer.Mid, 2, rebackPanel: this)` 打开角色列表。列表项点击进入 [[04-模块/面板-CultivatePanel]]。
 
 - **MVC**：`Control/CharacterListPanel.cs`（PanelBase）+ `View/CharacterList/CHListView.cs`（挂 CHList 页根：scrollContent + sortType）+ `View/CharacterList/CHListItem.cs`（列表项卡片纯引用：rarityBg/iconImg/nameText/levelText）；列表项预制体 `CHListItem.prefab`（215×245，按 Content 格子尺寸生成，字体取面板 Title）
-- **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（ConfigLoader 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色列表用 `IconLibrary.GetCharacterAvatarAsync(VariantCollection, unitId, ResourceScope)`，战备底栏和编队编辑的小头像使用 `VariantSmall`。
+- **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（ConfigLoader 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色列表用 `CHAvatar_Collection_<unitId>`，战备底栏和编队编辑的小头像使用 `CHAvatar_Small_<unitId>`。
 - **行为**。排序下拉框支持 Default、Rarity、Level。角色获取及成长广播驱动列表刷新，销毁时退订。返回按钮绑定 `Reback`。
 - **池化刷新**：见"共性运作流程"第 3 条（本面板是先例出处）
 - **点击入口**。`OpenCultivate(unitId)` 复用已打开的养成面板，或在 `UILayer.Top, 4` 打开新实例并绑定角色。

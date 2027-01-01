@@ -52,8 +52,6 @@ public sealed class TeamEditPanel : PanelBase
     // 名单重绑批次，防止旧头像回包写进复用的条目。
     private int rosterVersion;
     private readonly List<string> rosterIds = new List<string>();
-    // 图标地址到本面板内的加载任务；同一资源只在面板作用域登记一次租约。
-    private readonly Dictionary<string, Task<Sprite>> iconLoads = new Dictionary<string, Task<Sprite>>(StringComparer.Ordinal);
     private string inspectedId;
     private int slotVersion;
     private DataTable<CharacterRow, string> characterTable;
@@ -107,12 +105,7 @@ public sealed class TeamEditPanel : PanelBase
     {
         ReturnRoster();
         ObjectsPool.Existing?.Clear(RosterPool);
-        // GetSprite 返回独立的 Sprite 副本。销毁这些副本，原图集及单图租约仍由基类作用域释放。
-        foreach (Sprite sprite in roleSprites.Values)
-            if (sprite != null) Destroy(sprite);
-        roleSprites.Clear();
         roleAtlas = null;
-        iconLoads.Clear();
         base.OnDestroy();
     }
 
@@ -243,26 +236,25 @@ public sealed class TeamEditPanel : PanelBase
         CharacterWarehouseManager.Instance.TryGetEntry(unitId, out CharacterEntry entry);
         level.GetComponent<TMP_Text>().SetText($"Lv.{entry.level}");
         rarity.Find("Text (TMP)").GetComponent<TMP_Text>().SetText(row.Rarity.ToString());
-        _ = FillImageAsync(avatar, IconLibrary.CharacterAvatarKey(IconLibrary.VariantSmall, unitId),
-            isCurrent);
+        _ = FillImageAsync(avatar, $"CHAvatar_Small_{unitId}", isCurrent);
         _ = FillRoleAsync(role, row.Archetype, isCurrent);
     }
 
     private Task<UnityEngine.U2D.SpriteAtlas> roleAtlas;
-    private readonly Dictionary<string, Sprite> roleSprites = new Dictionary<string, Sprite>();
 
     private async Task FillRoleAsync(Image image, string archetype, Func<bool> isCurrent)
     {
         try
         {
             if (closing || ResourceScope == null) return;
-            roleAtlas ??= ResourceScope.TryLoadAssetAsync<UnityEngine.U2D.SpriteAtlas>("Tag");
-            var atlas = await roleAtlas;
+            var request = roleAtlas ??= ResourceScope.TryLoadAssetAsync<UnityEngine.U2D.SpriteAtlas>("Tag");
+            var atlas = await request;
+            if (atlas == null && roleAtlas == request) roleAtlas = null;
             if (atlas == null || this == null || closing || image == null || ResourceScope == null || ResourceScope.IsDisposed
                 || !isCurrent()) return;
             string key = string.IsNullOrWhiteSpace(archetype) ? "DPS" : archetype.Trim();
             if (!key.StartsWith("Tag_Small_", StringComparison.OrdinalIgnoreCase)) key = $"Tag_Small_{key}";
-            if (!roleSprites.TryGetValue(key, out Sprite sprite)) roleSprites[key] = sprite = atlas.GetSprite(key);
+            Sprite sprite = GetAtlasSprite(atlas, key);
             image.sprite = sprite;
             image.enabled = sprite != null;
         }
@@ -305,7 +297,7 @@ public sealed class TeamEditPanel : PanelBase
         }
     }
 
-    /// <summary>用面板作用域加载图标，同址复用租约，过期的回包不写入界面。</summary>
+    /// <summary>复用面板内的图标请求，过期的回包不写入界面。</summary>
     /// <param name="image">接收图标的目标组件。</param>
     /// <param name="key">图标的 Addressables 地址。</param>
     /// <param name="isCurrent">当前视图是否仍需要该图标。</param>
@@ -316,15 +308,8 @@ public sealed class TeamEditPanel : PanelBase
         if (closing || scope == null || scope.IsDisposed) return;
         try
         {
-            if (!iconLoads.TryGetValue(key, out Task<Sprite> load))
-                iconLoads[key] = load = IconLibrary.GetAsync(key, scope);
-            Sprite sprite = await load;
-            if (this == null || closing || scope.IsDisposed) return;
-
-            // 失败不长期缓存，后续刷新仍可重试。
-            if (sprite == null && iconLoads.TryGetValue(key, out Task<Sprite> cached) && cached == load)
-                iconLoads.Remove(key);
-            if (image == null || !isCurrent()) return;
+            Sprite sprite = await LoadSpriteAsync(key);
+            if (this == null || closing || scope.IsDisposed || image == null || !isCurrent()) return;
             image.sprite = sprite;
             image.enabled = sprite != null;
         }
@@ -345,8 +330,7 @@ public sealed class TeamEditPanel : PanelBase
         rarityText?.SetText(row.Rarity.ToString());
         archetypeText?.SetText(row.Archetype ?? row.Profession ?? string.Empty);
         // 左上详情与名单、底部槽位共用预制体原配的 Small 头像比例。
-        _ = FillImageAsync(portrait, IconLibrary.CharacterAvatarKey(IconLibrary.VariantSmall, unitId),
-            () => inspectedId == unitId);
+        _ = FillImageAsync(portrait, $"CHAvatar_Small_{unitId}", () => inspectedId == unitId);
         _ = LoadMemberCardsAsync(entry);
     }
 

@@ -106,13 +106,8 @@ public class CultivatePanel : PanelBase
     private string statHasTemplate;
     private string weaponHasTemplate;
 
-    //消耗图标缓存：itemId → sprite（IconLibrary 失败不入缓存，下次重试）
-    private readonly Dictionary<string, Sprite> costIconCache = new Dictionary<string, Sprite>();
-
-    //技能图标缓存：CharacterSkillRow.icon 地址 → sprite（Sprite-Character-Skill-Icon 组；失败不入缓存，下次重试）
-    private readonly Dictionary<string, Sprite> skillIconCache = new Dictionary<string, Sprite>();
-
-    //标签图集加载任务（去重并发；成功后常驻复用，失败清空下次刷新重试）
+    // 同一面板内复用图集请求，只有最新的一次角色刷新可以创建标签。
+    private int tagVersion;
     private Task<SpriteAtlas> tagAtlasTask;
 
     //突破材料充足/不足文案色（用户拍板：深绿 008E0C / 深红 8E0000）
@@ -430,7 +425,7 @@ public class CultivatePanel : PanelBase
     /// <summary>异步填充左列单元格头像；回包时单元格已改绑其他角色（池化复用）则丢弃结果。</summary>
     private async Task FillBarAvatarAsync(CultivateCharacterItem cell, string unitId)
     {
-        Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, ResourceScope);
+        Sprite avatar = await LoadSpriteAsync($"CHAvatar_Small_{unitId}");
         if (this == null || closing || avatar == null || cell == null || cell.unitId != unitId) return;
         if (cell.icon != null) cell.icon.sprite = avatar;
     }
@@ -665,13 +660,13 @@ public class CultivatePanel : PanelBase
         SpriteAtlas atlas = await EnsureTagAtlasAsync();
 
         // 校验面板数据与角色一致性
-        if (!model.HasData || model.UnitId != unitId || atlas == null) return;
+        if (this == null || closing || !model.HasData || model.UnitId != unitId || atlas == null) return;
 
         // 更新白值属性图标
         if (baseIcon != null)
         {
             string baseSpriteName = GetWeaponBaseStatSpriteName(baseStatType);
-            Sprite baseSprite = atlas.GetSprite(baseSpriteName) ?? (baseSpriteName == "Tag_Defender" ? atlas.GetSprite("Tag_Small_Defence") : null);
+            Sprite baseSprite = GetAtlasSprite(atlas, baseSpriteName) ?? (baseSpriteName == "Tag_Defender" ? GetAtlasSprite(atlas, "Tag_Small_Defence") : null);
             if (baseSprite != null)
             {
                 baseIcon.sprite = baseSprite;
@@ -687,7 +682,7 @@ public class CultivatePanel : PanelBase
         if (mainIcon != null)
         {
             string mainSpriteName = GetWeaponMainStatSpriteName(mainStatType);
-            Sprite mainSprite = atlas.GetSprite(mainSpriteName) ?? (mainSpriteName == "Tag_Defender" ? atlas.GetSprite("Tag_Small_Defence") : (mainSpriteName == "Tag_Healer" ? atlas.GetSprite("Tag_Small_Heal") : null));
+            Sprite mainSprite = GetAtlasSprite(atlas, mainSpriteName) ?? (mainSpriteName == "Tag_Defender" ? GetAtlasSprite(atlas, "Tag_Small_Defence") : (mainSpriteName == "Tag_Healer" ? GetAtlasSprite(atlas, "Tag_Small_Heal") : null));
             if (mainSprite != null)
             {
                 mainIcon.sprite = mainSprite;
@@ -800,8 +795,8 @@ public class CultivatePanel : PanelBase
     /// <summary>异步填充武器图标；回包时已切角则丢弃结果。</summary>
     private async Task FillWeaponIconAsync(Image icon, string unitId)
     {
-        Sprite iconSprite = await IconLibrary.GetAsync($"CHWeapon_{unitId}", ResourceScope);
-        if (iconSprite == null || icon == null || model.UnitId != unitId) return;
+        Sprite iconSprite = await LoadSpriteAsync($"CHWeapon_{unitId}");
+        if (this == null || closing || iconSprite == null || icon == null || model.UnitId != unitId) return;
         icon.sprite = iconSprite;
     }
 
@@ -957,8 +952,8 @@ public class CultivatePanel : PanelBase
     private async Task FillTrinketIconAsync(TrinketSlotView slot, ulong instanceId, string iconAddress)
     {
         if (string.IsNullOrEmpty(iconAddress)) return;
-        Sprite sprite = await IconLibrary.GetAsync(iconAddress, ResourceScope);
-        if (sprite == null || slot == null || slot.instanceId != instanceId) return;
+        Sprite sprite = await LoadSpriteAsync(iconAddress);
+        if (this == null || closing || sprite == null || slot == null || slot.instanceId != instanceId) return;
         slot.iconImg.sprite = sprite;
     }
 
@@ -1122,15 +1117,8 @@ public class CultivatePanel : PanelBase
     private async Task FillSkillIconAsync(Image target, string address, string unitId, int slotIndex, bool isDetail = false)
     {
         if (target == null || string.IsNullOrEmpty(address)) return;
-        if (skillIconCache.TryGetValue(address, out Sprite cached))
-        {
-            target.sprite = cached;
-            return;
-        }
-
-        Sprite sprite = await IconLibrary.GetAsync(address, ResourceScope);
-        if (sprite == null) return;
-        skillIconCache[address] = sprite;
+        Sprite sprite = await LoadSpriteAsync(address);
+        if (this == null || closing || sprite == null) return;
 
         //回包竞态校验：已切角或该格已换行则丢弃；详情图标另要求选中格未变
         if (target == null || !model.HasData || model.UnitId != unitId
@@ -1550,7 +1538,7 @@ public class CultivatePanel : PanelBase
     private async Task FillTrinketBagIconAsync(TrinketBagItemView cell, string itemId, string iconAddress)
     {
         if (string.IsNullOrEmpty(iconAddress)) return;
-        Sprite sprite = await IconLibrary.GetAsync(iconAddress, ResourceScope);
+        Sprite sprite = await LoadSpriteAsync(iconAddress);
         if (this == null || closing || sprite == null || cell == null || cell.boundItemId != itemId) return;
         cell.iconImg.sprite = sprite;
     }
@@ -1609,8 +1597,8 @@ public class CultivatePanel : PanelBase
 
         if (trinketBag.msgIcon != null && !string.IsNullOrEmpty(row.Icon))
         {
-            Sprite sprite = await IconLibrary.GetAsync(row.Icon, ResourceScope);
-            if (sprite == null || trinketBag == null || trinketMsgBoundItemId != itemId) return;
+            Sprite sprite = await LoadSpriteAsync(row.Icon);
+            if (this == null || closing || sprite == null || trinketBag == null || trinketMsgBoundItemId != itemId) return;
             trinketBag.msgIcon.sprite = sprite;
         }
     }
@@ -2156,17 +2144,10 @@ public class CultivatePanel : PanelBase
     private async Task FillCostIconAsync(CostItemView item, string itemId)
     {
         if (itemTable == null) return;
-        if (costIconCache.TryGetValue(itemId, out Sprite cached))
-        {
-            if (item != null && item.itemId == itemId && item.iconImg != null) item.iconImg.sprite = cached;
-            return;
-        }
-
         // 无图标配置或未登记 Addressables：保留默认图，下次重试
         if (!itemTable.TryGet(itemId, out ItemRow row) || string.IsNullOrEmpty(row.Icon)) return;
-        Sprite sprite = await IconLibrary.GetAsync(row.Icon, ResourceScope);
+        Sprite sprite = await LoadSpriteAsync(row.Icon);
         if (this == null || closing || sprite == null) return;
-        costIconCache[itemId] = sprite;
 
         if (item == null || item.itemId != itemId || item.iconImg == null) return;
         item.iconImg.sprite = sprite;
@@ -2283,12 +2264,12 @@ public class CultivatePanel : PanelBase
     /// <summary>
     /// 角色标签刷新（ObjectsPool 池化复用）：tagImage = 标签图（图集切片 Tag_&lt;标签名&gt;），
     /// 方括号附带属性首键（如 Feeling_0）作心情 emoji sprite 名（同图集切片），图缺失隐藏对应 Image；
-    /// 图集先一次常驻载入，之后 GetSprite 纯同步查名；切角竞态按 unitId 失效，await 回来后若已切角
-    /// 直接弃写（新刷新已接管容器，绝不二次入池）。
+    /// 切换角色或再次刷新时丢弃旧批次，防止同一批标签重复出现。
     /// </summary>
     private async Task RefreshTagsAsync(RectTransform content, CharacterTagDecl[] tags, string unitId)
     {
         if (closing || content == null) return;
+        int version = ++tagVersion;
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             Transform child = content.GetChild(i);
@@ -2299,7 +2280,7 @@ public class CultivatePanel : PanelBase
         if (chTagPrefab == null || tags == null || tags.Length == 0) return;
 
         SpriteAtlas atlas = await EnsureTagAtlasAsync();
-        if (this == null || closing || !model.HasData || model.Row.Id != unitId) return;
+        if (this == null || closing || version != tagVersion || !model.HasData || model.Row.Id != unitId) return;
         if (atlas == null) return; //图集载入失败（已记日志），格子已清空即本帧表现
 
         foreach (CharacterTagDecl tag in tags)
@@ -2313,7 +2294,7 @@ public class CultivatePanel : PanelBase
             if (cell == null) continue; // 预制体漏挂视图时跳过
 
             string emoji = tag.Extras != null && tag.Extras.Length > 0 ? tag.Extras[0] : null;
-            cell.BindSprites(atlas, $"Tag_{tag.Name}", emoji);
+            cell.BindSprites(GetAtlasSprite(atlas, $"Tag_{tag.Name}"), GetAtlasSprite(atlas, emoji));
         }
     }
 
@@ -2334,11 +2315,11 @@ public class CultivatePanel : PanelBase
         SpriteAtlas atlas = await EnsureTagAtlasAsync();
 
         // 校验面板数据与角色一致性
-        if (!model.HasData || model.Row.Id != unitId || atlas == null) return;
+        if (this == null || closing || !model.HasData || model.Row.Id != unitId || atlas == null) return;
 
         // 解析对应的切片名称
         string spriteName = GetArchetypeSpriteName(archetype);
-        Sprite sprite = atlas.GetSprite(spriteName);
+        Sprite sprite = GetAtlasSprite(atlas, spriteName);
 
         // 赋值并显示图标
         if (sprite != null)
@@ -2395,9 +2376,9 @@ public class CultivatePanel : PanelBase
     private async Task<SpriteAtlas> EnsureTagAtlasAsync()
     {
         if (closing || ResourceScope == null || ResourceScope.IsDisposed) return null;
-        tagAtlasTask ??= ResourceScope.TryLoadAssetAsync<SpriteAtlas>(tagAtlasAddress);
-        SpriteAtlas atlas = await tagAtlasTask;
-        if (atlas == null) tagAtlasTask = null;
+        var request = tagAtlasTask ??= ResourceScope.TryLoadAssetAsync<SpriteAtlas>(tagAtlasAddress);
+        SpriteAtlas atlas = await request;
+        if (atlas == null && tagAtlasTask == request) tagAtlasTask = null;
         return atlas;
     }
 

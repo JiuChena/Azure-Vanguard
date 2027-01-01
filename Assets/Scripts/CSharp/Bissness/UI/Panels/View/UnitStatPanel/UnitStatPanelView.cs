@@ -23,7 +23,7 @@ public class UnitStatPanelView : MonoBehaviour
     [Tooltip("Mask on HelathFillContainer that clips the sliced health fill.")]
     [SerializeField] private RectMask2D hpMask;
 
-    [Tooltip("单位头像（UnitAvatar；敌人 v1 保留默认图）")]
+    [Tooltip("单位头像，敌人无头像时隐藏")]
     [SerializeField] private Image avatarImage;
 
     [Header("Tab 页")]

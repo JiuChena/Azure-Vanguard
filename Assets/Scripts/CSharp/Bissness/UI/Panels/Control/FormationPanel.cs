@@ -96,7 +96,6 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         previewCards = new (GameObject, GameObject, Image, TMP_Text, TMP_Text, Image, string)[FormationTeamData.TeamSlotCount / 2];
     // 定位图集由面板组持有，所有卡片复用同一次加载。
     private Task<SpriteAtlas> roleAtlasTask;
-    private readonly Dictionary<string, Sprite> roleSprites = new Dictionary<string, Sprite>();
 
     //当前是否显示左页（true=左页 false=右页）
     private bool isLeftPage = true;
@@ -198,11 +197,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     protected override void OnDestroy()
     {
         ReleaseAllSlotModels();
-        foreach (Sprite sprite in roleSprites.Values)
-        {
-            if (sprite != null) Destroy(sprite);
-        }
-        roleSprites.Clear();
+        roleAtlasTask = null;
         if (editToggleGroup != null) editToggleGroup.SelectionChanged -= OnEditSelectionChanged;
         ObjectsPool.Existing?.Clear(EditItemPool);
         base.OnDestroy();
@@ -693,7 +688,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
         {
             string unitId = i < slots.Length ? slots[i] : null;
             iconTasks[i] = string.IsNullOrEmpty(unitId)
-                ? Task.FromResult(emptySlotSprite) : IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, scope);
+                ? Task.FromResult(emptySlotSprite) : LoadSpriteAsync($"CHAvatar_Small_{unitId}");
         }
         try
         {
@@ -741,7 +736,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
 
         try
         {
-            var portrait = IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantCollection, entry.unitId, scope);
+            var portrait = LoadSpriteAsync($"CHAvatar_Collection_{entry.unitId}");
             var skills = SkillDataLibrary.EnsureLoadedAsync();
             var weapons = ConfigLoader.Instance.LoadTableAsync<WeaponRow, string>("WeaponTable");
             var trinkets = ConfigLoader.Instance.LoadTableAsync<TrinketRow, string>("TrinketTable");
@@ -825,8 +820,8 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     /// <summary>异步填充列表项头像；回包时列表项已改绑其他角色（池化复用）则丢弃结果。</summary>
     private async Task FillEditAvatarAsync(TeamEditItemView cell, string unitId)
     {
-        Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantCollection, unitId, ResourceScope);
-        if (avatar == null || cell == null || cell.unitId != unitId) return;
+        Sprite avatar = await LoadSpriteAsync($"CHAvatar_Collection_{unitId}");
+        if (this == null || avatar == null || cell == null || cell.unitId != unitId) return;
         if (cell.iconImg != null) cell.iconImg.sprite = avatar;
     }
 
@@ -910,7 +905,7 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     /// <summary>加载当前的预览头像，仅在角色绑定未变化时应用结果。</summary>
     private async Task FillOtherTeamAvatarAsync(int index, string unitId)
     {
-        Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantSmall, unitId, ResourceScope);
+        Sprite avatar = await LoadSpriteAsync($"CHAvatar_Small_{unitId}");
         if (this == null || previewCards[index].unitId != unitId || previewCards[index].avatar == null) return;
         previewCards[index].avatar.sprite = avatar;
         previewCards[index].avatar.enabled = avatar != null;
@@ -921,17 +916,14 @@ public class FormationPanel : PanelBase, IBeginDragHandler, IDragHandler, IEndDr
     {
         ResourceScope scope = ResourceScope;
         if (scope == null || scope.IsDisposed) return;
-        roleAtlasTask ??= scope.TryLoadAssetAsync<SpriteAtlas>("Tag");
-        SpriteAtlas atlas = await roleAtlasTask;
+        var request = roleAtlasTask ??= scope.TryLoadAssetAsync<SpriteAtlas>("Tag");
+        SpriteAtlas atlas = await request;
+        if (atlas == null && roleAtlasTask == request) roleAtlasTask = null;
         if (this == null || scope.IsDisposed || atlas == null || previewCards[index].unitId != unitId) return;
 
         string role = string.IsNullOrWhiteSpace(archetype) ? "DPS" : archetype.Trim();
         string spriteName = role.StartsWith("Tag_Small_", StringComparison.OrdinalIgnoreCase) ? role : $"Tag_Small_{role}";
-        if (!roleSprites.TryGetValue(spriteName, out Sprite sprite))
-        {
-            sprite = atlas.GetSprite(spriteName);
-            roleSprites.Add(spriteName, sprite);
-        }
+        Sprite sprite = GetAtlasSprite(atlas, spriteName);
         Image icon = previewCards[index].role;
         if (icon == null) return;
         icon.sprite = sprite;

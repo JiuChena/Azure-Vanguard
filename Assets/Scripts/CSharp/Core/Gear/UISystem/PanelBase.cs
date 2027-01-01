@@ -1,5 +1,7 @@
 ﻿using UnityEngine;
-
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine.U2D;
 using UnityEngine.UI;
 
 namespace Core.Gear
@@ -46,6 +48,38 @@ namespace Core.Gear
         /// </summary>
         public ResourceScope ResourceScope { get; internal set; }
 
+        // 单图由资源组持有，图集生成的切片由本面板持有。用到时再创建字典。
+        private Dictionary<string, Task<Sprite>> spriteLoads;
+        private Dictionary<(SpriteAtlas atlas, string name), Sprite> atlasSprites;
+
+        /// <summary>在本面板内复用同名的单图请求，加载失败后允许刷新重试。</summary>
+        /// <param name="spriteName">业务选定的图片地址，子资源名与地址相同。</param>
+        /// <returns>当前面板资源组持有的图片，组已关闭或加载失败时为空。</returns>
+        internal Task<Sprite> LoadSpriteAsync(string spriteName)
+        {
+            if (this == null || ResourceScope == null || ResourceScope.IsDisposed || string.IsNullOrWhiteSpace(spriteName))
+                return Task.FromResult<Sprite>(null);
+            spriteLoads ??= new Dictionary<string, Task<Sprite>>();
+            if (spriteLoads.TryGetValue(spriteName, out var load)
+                && (!load.IsCompleted || (load.IsCompletedSuccessfully && load.Result != null))) return load;
+
+            return spriteLoads[spriteName] = ResourceScope.TryLoadAssetAsync<Sprite>($"{spriteName}[{spriteName}]");
+        }
+
+        /// <summary>复用图集生成的切片，使用方只借用，不单独销毁。</summary>
+        /// <param name="atlas">本面板加载的图集。</param>
+        /// <param name="spriteName">切片名。</param>
+        /// <returns>随面板销毁的切片，找不到时为空。</returns>
+        internal Sprite GetAtlasSprite(SpriteAtlas atlas, string spriteName)
+        {
+            if (this == null || ResourceScope == null || ResourceScope.IsDisposed || atlas == null
+                || string.IsNullOrEmpty(spriteName)) return null;
+            atlasSprites ??= new Dictionary<(SpriteAtlas, string), Sprite>();
+            if (!atlasSprites.TryGetValue((atlas, spriteName), out Sprite sprite))
+                atlasSprites[(atlas, spriteName)] = sprite = atlas.GetSprite(spriteName);
+            return sprite;
+        }
+
         /// <summary>
         /// 面板在 PanelManager 中注册的名字（即 OpenPanel 的 panelName），由管理器在打开时注入。
         /// </summary>
@@ -73,6 +107,13 @@ namespace Core.Gear
         /// </summary>
         protected virtual void OnDestroy()
         {
+            spriteLoads = null;
+            if (atlasSprites != null)
+            {
+                foreach (Sprite sprite in atlasSprites.Values)
+                    if (sprite != null) Destroy(sprite);
+                atlasSprites = null;
+            }
             if (ResourceScope == null) return;
 
             ResourceScope.Dispose();

@@ -59,7 +59,7 @@ graph.Build(idleState);                                           // 初始状�
 - **Addressables**：组 **Configuration-UnitConfig**，地址 = unitId；新角色资产在 SetupUnitConfigsAddressables 的 NameMap 追加显示名即可全套落地
 - **当前数据链**：CharacterRow→IConfigTableRow&lt;string&gt;；CharacterEntry [Key(0)] unitId保持string，基础快照追加Key11，旧数组档缺失字段时按需重建。Level表主键int；Breakthrough表主键characterId字符串，UnlockNodeTable及节点业务已退役。两面板与Model按unitId查询。
 - **名字准绳**：UI 显示角色名以 **SO.Name 为准**（列表页 PreloadNamesAsync 批量预热；养成页解析进 model.UnitName），加载失败/空值回退表行 Name
-- **头像**：图集 sprite 名 = 单位 ID（CH0221 已打包进 CharacterListPanel.spriteatlasv2）；后续新角色头像走单图 IconLibrary 通道（[[02-流程SOP/SOP-新加角色]] 步骤 5）
+- **头像**由界面按角色 ID 选择对应规格的单图，加载约定见 [[02-流程SOP/SOP-新加角色]] 步骤 5。
 
 ## 显示能力 DisplayAbility（2026-10-22 交付）
 

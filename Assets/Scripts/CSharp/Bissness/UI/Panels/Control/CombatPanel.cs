@@ -294,8 +294,7 @@ public class CombatPanel : PanelBase
         if (cachedSlotIcon[slotIndex] == unitId) return;
         cachedSlotIcon[slotIndex] = unitId;
 
-        Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(
-            IconLibrary.VariantCollection, unitId, ResourceScope);
+        Sprite avatar = await LoadSpriteAsync($"CHAvatar_Collection_{unitId}");
         if (avatar == null || view == null || view.slotIconImages[slotIndex] == null) return;
         if (cachedSlotIcon[slotIndex] != unitId) return;
         view.slotIconImages[slotIndex].sprite = avatar;

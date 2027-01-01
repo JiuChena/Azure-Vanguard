@@ -24,7 +24,7 @@ updated: 2026-12-13
 - **Bind 双路径**：OpenPanel 回调（Start 前仅记录，InitAsync 按此选中）；面板已开时 `GetPanel` 探测后直呼补挂（OpenPanel 重名去重会吞回调）
 - **角色与武器成长**。喂养页暂存选中的经验材料，确认后由养成服务统一扣耗和结算。达到阶段上限后按配置显示突破消耗。成功通知在两个数据域都保存后发布。
 - **换装**。选择饰品格与背包款式后只调用 `TrinketManager.SwapTrinketAtSlot`。收到 `TrinketUpdated` 时刷新在穿列表、背包和七项属性，保留当前模型、选中角色和喂养暂存。见 [[04-模块/饰品系统]]。
-- **角色名**。使用 `CharacterTable` 的 `Name`。武器图标和饰品图标走 `IconLibrary`。
+- **角色名**。使用 `CharacterTable` 的 `Name`。武器图标和饰品图标通过 `LoadSpriteAsync` 按面板复用，属性与标签切片由面板统一销毁。
 
 ## 接线（AgentScripts 幂等）
 

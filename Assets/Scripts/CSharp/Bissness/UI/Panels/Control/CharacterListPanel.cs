@@ -221,7 +221,7 @@ public class CharacterListPanel : PanelBase
     /// <summary>异步填充单元格头像；回包时单元格已改绑其他角色（池化复用）则丢弃结果。</summary>
     private async Task FillAvatarAsync(CHListItem cell, string unitId)
     {
-        Sprite avatar = await IconLibrary.GetCharacterAvatarAsync(IconLibrary.VariantCollection, unitId, ResourceScope);
+        Sprite avatar = await LoadSpriteAsync($"CHAvatar_Collection_{unitId}");
         if (this == null || closing || avatar == null || cell == null || cell.unitId != unitId) return;
         if (cell.iconImg != null) cell.iconImg.sprite = avatar;
     }

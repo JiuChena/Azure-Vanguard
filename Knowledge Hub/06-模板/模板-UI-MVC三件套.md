@@ -202,7 +202,7 @@ Item 脚本使用 `System`、`TMPro`、`UnityEngine`、`UnityEngine.Events` 和 
 - [ ] 事件注册/反注册成对（EventInit ↔ OnDestroy；组件 OnEnable ↔ OnDisable）
 - [ ] 动态 Item 独立预制体、内容区无占位、取用和释放走公共池，保留控件原有事件。
 - [ ] Bind 双路径（OpenPanel 回调 + GetPanel 探测补挂）
-- [ ] 图标走 IconLibrary，取不到保留默认图；异步回包校验 cell.unitId 未改绑
+- [ ] 单图按面板复用 `LoadSpriteAsync`，图集切片使用 `GetAtlasSprite`。异步回包校验条目绑定，回池清除旧图。
 - [ ] ResourceScope 传面板自己的 scope；不传时 Lease 手动 Dispose
 - [ ] 热路径零分配（OnUpdate 不 new / 不 GetComponent / 不 Find；文本刷新做时间戳比较）
 - [ ] 预制体引用已回读，节点由序列化引用持有。

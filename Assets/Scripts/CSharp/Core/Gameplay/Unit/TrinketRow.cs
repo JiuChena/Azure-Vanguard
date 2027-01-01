@@ -72,7 +72,7 @@ namespace Framework.Gameplay.Unit
         [Key("subStat3Value")]
         public float SubStat3Value;
 
-        // 图标地址（png 文件名，IconLibrary 单图通道；品质共享图标）
+        // 图标地址（png 文件名，同品质共享图标）
         [Key("icon")]
         public string Icon;
 

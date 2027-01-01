@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.U2D;
 using UnityEngine.UI;
 
 public class CHTagView : MonoBehaviour, Core.Gear.IPoolPrewarm
@@ -10,36 +9,22 @@ public class CHTagView : MonoBehaviour, Core.Gear.IPoolPrewarm
     public Image tagImage;
     public Image emojiImage;
 
-    private Sprite tagSprite;
-    private Sprite emojiSprite;
-
-    public void BindSprites(SpriteAtlas atlas, string tagName, string emojiName)
+    /// <summary>借用所属面板的图集切片，条目回池只清绑定。</summary>
+    /// <param name="tagSprite">标签切片。</param>
+    /// <param name="emojiSprite">可选的心情图标。</param>
+    public void BindSprites(Sprite tagSprite, Sprite emojiSprite)
     {
-        ClearSprites();
         if (tagImage != null)
         {
-            tagSprite = atlas.GetSprite(tagName);
             tagImage.sprite = tagSprite;
             tagImage.enabled = tagSprite != null;
         }
         if (emojiImage != null)
         {
-            emojiSprite = string.IsNullOrEmpty(emojiName) ? null : atlas.GetSprite(emojiName);
             emojiImage.sprite = emojiSprite;
             emojiImage.enabled = emojiSprite != null;
         }
     }
 
-    public void ClearSprites()
-    {
-        if (tagImage != null) tagImage.sprite = null;
-        if (emojiImage != null) emojiImage.sprite = null;
-        // GetSprite 返回独立实例，归还条目时同时释放。
-        if (tagSprite != null) Destroy(tagSprite);
-        if (emojiSprite != null) Destroy(emojiSprite);
-        tagSprite = null;
-        emojiSprite = null;
-    }
-
-    private void OnDestroy() => ClearSprites();
+    public void ClearSprites() => BindSprites(null, null);
 }
