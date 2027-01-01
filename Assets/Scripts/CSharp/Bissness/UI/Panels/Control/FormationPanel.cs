@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Battle;
 using Framework.Gameplay.Player;
 using Framework.Gameplay.Progression;

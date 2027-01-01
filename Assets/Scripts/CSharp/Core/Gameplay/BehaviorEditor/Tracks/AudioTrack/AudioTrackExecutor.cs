@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
-using AudioType = Core.Gear.AudioType;
+using AudioType = Core.Base.AudioType;
 
 namespace BehaviorEditor
 {

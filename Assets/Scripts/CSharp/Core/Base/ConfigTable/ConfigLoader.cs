@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 从 Addressables 读取配置表，按需构建并缓存主键索引。

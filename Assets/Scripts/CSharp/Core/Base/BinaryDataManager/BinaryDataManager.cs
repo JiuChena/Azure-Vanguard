@@ -1,7 +1,7 @@
 using System.IO;
 using UnityEngine;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 区分未找到文件、读取成功和无法安全恢复三种结果。

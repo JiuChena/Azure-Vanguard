@@ -1,5 +1,5 @@
 using System.Collections;
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Events;
@@ -45,7 +45,7 @@ public abstract class InteractionFeedback : MonoBehaviour
 
     public virtual void PlayAudio()
     {
-        if (audioClip != null) AudioManager.Instance.AudioPlay(audioClip, Core.Gear.AudioType.Sound, null);
+        if (audioClip != null) AudioManager.Instance.AudioPlay(audioClip, Core.Base.AudioType.Sound, null);
     }
 
     /// <summary>播放常态动画，必要时打断尚未结束的按下动画。</summary>

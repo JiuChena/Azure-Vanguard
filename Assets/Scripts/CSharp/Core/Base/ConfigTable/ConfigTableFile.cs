@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using MessagePack;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 配置表二进制文件根对象：Excel 导出工具写出与运行时反序列化共用的信封结构。

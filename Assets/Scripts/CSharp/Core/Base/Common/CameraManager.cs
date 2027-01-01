@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 全局相机管理器：以 CameraType 为键统一持有相机，支持 Inspector 预配置与运行时动态注册注销。

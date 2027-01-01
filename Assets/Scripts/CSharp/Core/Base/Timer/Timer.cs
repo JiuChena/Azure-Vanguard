@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>使用 Unity 的缩放和非缩放时钟调度定时回调。</summary>
     public class Timer : MonoBehaviour

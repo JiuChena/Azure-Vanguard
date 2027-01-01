@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
 
 /// <summary>Provides the prefab component for Lua-backed activity panels.</summary>

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Core.Gear;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;

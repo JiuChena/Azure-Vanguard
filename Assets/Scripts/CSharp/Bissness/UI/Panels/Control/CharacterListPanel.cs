@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Player;
 using Framework.Gameplay.Unit;
 using TMPro;
@@ -55,7 +55,7 @@ public class CharacterListPanel : PanelBase
             chListView.sortType.SetValueWithoutNotify(0);
             chListView.sortType.onValueChanged.AddListener(mode =>
             {
-                if (sortChangeClip != null) AudioManager.Instance.AudioPlay(sortChangeClip, Core.Gear.AudioType.Sound, null);
+                if (sortChangeClip != null) AudioManager.Instance.AudioPlay(sortChangeClip, Core.Base.AudioType.Sound, null);
                 sortMode = mode;
                 RefreshList();
             });

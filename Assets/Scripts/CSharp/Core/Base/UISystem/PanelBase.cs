@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using UnityEngine.U2D;
 using UnityEngine.UI;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// UI 面板抽象基类。生命周期：EventInit（Awake）→ ComponentInit（Start）→ OnUpdate（Update）。

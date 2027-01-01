@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cinemachine;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Battle;
 using UnityEngine;
 using UnityEngine.Events;

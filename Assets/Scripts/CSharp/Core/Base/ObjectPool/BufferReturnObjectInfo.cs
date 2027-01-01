@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 延迟回池的缓冲数据。

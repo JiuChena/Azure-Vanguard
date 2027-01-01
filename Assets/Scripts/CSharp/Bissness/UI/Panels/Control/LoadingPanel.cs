@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
 
 /// <summary>Plays a loading transition around a submitted asynchronous operation.</summary>

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
 
 namespace Framework.Gameplay.Inventory

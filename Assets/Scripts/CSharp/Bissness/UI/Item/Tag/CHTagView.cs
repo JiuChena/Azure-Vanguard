@@ -1,10 +1,10 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-public class CHTagView : MonoBehaviour, Core.Gear.IPoolPrewarm
+public class CHTagView : MonoBehaviour, Core.Base.IPoolPrewarm
 {
     internal const string PoolName = nameof(CultivatePanel) + "_TagItem";
-    string Core.Gear.IPoolPrewarm.PrewarmPoolName => PoolName;
+    string Core.Base.IPoolPrewarm.PrewarmPoolName => PoolName;
 
     public Image tagImage;
     public Image emojiImage;

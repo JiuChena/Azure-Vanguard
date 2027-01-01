@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 配置表行约定：提供主键访问，供 <see cref="DataTable{TRow,TKey}"/> 建立索引。

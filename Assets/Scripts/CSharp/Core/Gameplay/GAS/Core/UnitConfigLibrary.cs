@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
 
 namespace Framework.Gameplay.Abilities

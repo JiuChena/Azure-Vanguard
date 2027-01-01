@@ -1,5 +1,4 @@
 using System;
-using Core.Gear;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Scripting.APIUpdating;

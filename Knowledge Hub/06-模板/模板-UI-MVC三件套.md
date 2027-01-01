@@ -61,7 +61,7 @@ public class MyPanelModel
 ```csharp
 // Control/MyPanel.cs
 using System;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Inventory;   // Core 层类型：先 grep ^namespace 确认
 using UnityEngine;
 

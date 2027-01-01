@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base;
 using System.Collections.Generic;
 using MessagePack;
 

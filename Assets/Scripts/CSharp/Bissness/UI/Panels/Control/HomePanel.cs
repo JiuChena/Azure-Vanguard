@@ -1,5 +1,5 @@
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Inventory;
 using Framework.Gameplay.Item;
 using Framework.Gameplay.Player;

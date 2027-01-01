@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using BehaviorEditor;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Abilities.Buff;
 using Framework.Gameplay.Abilities.Stat;

@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 集中管理面板生命周期与 Canvas 排序。

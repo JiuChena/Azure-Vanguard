@@ -112,5 +112,5 @@ AssetDatabase.Refresh();
 - [ ] UnityEngine / UnityEditor（Editor 类）
 - [ ] UnityEngine.UI / TMPro / UnityEngine.U2D（UI 件）
 - [ ] UnityEditor.AddressableAssets（AddressableAssetSettingsDefaultObject 在父命名空间，非 .Settings）
-- [ ] Core 层类型：先 grep `^namespace`——InventoryManager 等 Framework.Gameplay.*；BetterHSM 族 Core.Gear；GAS SO 类 Framework.Gameplay.Abilities.Configuration
+- [ ] Core 层类型按声明引用。基础服务用 Core.Base，BetterHSM 与 Interaction 用 Core.Gear，InventoryManager 等用 Framework.Gameplay.*，GAS SO 类用 Framework.Gameplay.Abilities.Configuration。
 - [ ] System.Text（StringBuilder）

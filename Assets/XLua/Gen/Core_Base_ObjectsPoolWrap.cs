@@ -15,12 +15,12 @@ using System.Collections.Generic;
 namespace XLua.CSObjectWrap
 {
     using Utils = XLua.Utils;
-    public class CoreGearObjectsPoolWrap 
+    public class CoreBaseObjectsPoolWrap 
     {
         public static void __Register(RealStatePtr L)
         {
 			ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-			System.Type type = typeof(Core.Gear.ObjectsPool);
+			System.Type type = typeof(Core.Base.ObjectsPool);
 			Utils.BeginObjectRegister(type, L, translator, 0, 6, 0, 0);
 			
 			Utils.RegisterFunc(L, Utils.METHOD_IDX, "Get", _m_Get);
@@ -57,7 +57,7 @@ namespace XLua.CSObjectWrap
 				if(LuaAPI.lua_gettop(L) == 1)
 				{
 					
-					var gen_ret = new Core.Gear.ObjectsPool();
+					var gen_ret = new Core.Base.ObjectsPool();
 					translator.Push(L, gen_ret);
                     
 					return 1;
@@ -67,7 +67,7 @@ namespace XLua.CSObjectWrap
 			catch(System.Exception gen_e) {
 				return LuaAPI.luaL_error(L, "c# exception:" + gen_e);
 			}
-            return LuaAPI.luaL_error(L, "invalid arguments to Core.Gear.ObjectsPool constructor!");
+            return LuaAPI.luaL_error(L, "invalid arguments to Core.Base.ObjectsPool constructor!");
             
         }
         
@@ -86,7 +86,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.ObjectsPool gen_to_be_invoked = (Core.Gear.ObjectsPool)translator.FastGetCSObj(L, 1);
+                Core.Base.ObjectsPool gen_to_be_invoked = (Core.Base.ObjectsPool)translator.FastGetCSObj(L, 1);
             
             
 			    int gen_param_count = LuaAPI.lua_gettop(L);
@@ -150,7 +150,7 @@ namespace XLua.CSObjectWrap
                 return LuaAPI.luaL_error(L, "c# exception:" + gen_e);
             }
             
-            return LuaAPI.luaL_error(L, "invalid arguments to Core.Gear.ObjectsPool.Get!");
+            return LuaAPI.luaL_error(L, "invalid arguments to Core.Base.ObjectsPool.Get!");
             
         }
         
@@ -162,7 +162,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.ObjectsPool gen_to_be_invoked = (Core.Gear.ObjectsPool)translator.FastGetCSObj(L, 1);
+                Core.Base.ObjectsPool gen_to_be_invoked = (Core.Base.ObjectsPool)translator.FastGetCSObj(L, 1);
             
             
 			    int gen_param_count = LuaAPI.lua_gettop(L);
@@ -208,7 +208,7 @@ namespace XLua.CSObjectWrap
                 return LuaAPI.luaL_error(L, "c# exception:" + gen_e);
             }
             
-            return LuaAPI.luaL_error(L, "invalid arguments to Core.Gear.ObjectsPool.Put!");
+            return LuaAPI.luaL_error(L, "invalid arguments to Core.Base.ObjectsPool.Put!");
             
         }
         
@@ -220,7 +220,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.ObjectsPool gen_to_be_invoked = (Core.Gear.ObjectsPool)translator.FastGetCSObj(L, 1);
+                Core.Base.ObjectsPool gen_to_be_invoked = (Core.Base.ObjectsPool)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -250,7 +250,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.ObjectsPool gen_to_be_invoked = (Core.Gear.ObjectsPool)translator.FastGetCSObj(L, 1);
+                Core.Base.ObjectsPool gen_to_be_invoked = (Core.Base.ObjectsPool)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -280,7 +280,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.ObjectsPool gen_to_be_invoked = (Core.Gear.ObjectsPool)translator.FastGetCSObj(L, 1);
+                Core.Base.ObjectsPool gen_to_be_invoked = (Core.Base.ObjectsPool)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -308,7 +308,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.ObjectsPool gen_to_be_invoked = (Core.Gear.ObjectsPool)translator.FastGetCSObj(L, 1);
+                Core.Base.ObjectsPool gen_to_be_invoked = (Core.Base.ObjectsPool)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -335,7 +335,7 @@ namespace XLua.CSObjectWrap
         {
 		    try {
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-			    translator.Push(L, Core.Gear.ObjectsPool.Instance);
+			    translator.Push(L, Core.Base.ObjectsPool.Instance);
             } catch(System.Exception gen_e) {
                 return LuaAPI.luaL_error(L, "c# exception:" + gen_e);
             }

@@ -15,12 +15,12 @@ using System.Collections.Generic;
 namespace XLua.CSObjectWrap
 {
     using Utils = XLua.Utils;
-    public class CoreGearEventCenterWrap 
+    public class CoreBaseEventCenterWrap 
     {
         public static void __Register(RealStatePtr L)
         {
 			ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-			System.Type type = typeof(Core.Gear.EventCenter);
+			System.Type type = typeof(Core.Base.EventCenter);
 			Utils.BeginObjectRegister(type, L, translator, 0, 4, 0, 0);
 			
 			Utils.RegisterFunc(L, Utils.METHOD_IDX, "Register", _m_Register);
@@ -49,7 +49,7 @@ namespace XLua.CSObjectWrap
         [MonoPInvokeCallbackAttribute(typeof(LuaCSFunction))]
         static int __CreateInstance(RealStatePtr L)
         {
-            return LuaAPI.luaL_error(L, "Core.Gear.EventCenter does not have a constructor!");
+            return LuaAPI.luaL_error(L, "Core.Base.EventCenter does not have a constructor!");
         }
         
 		
@@ -67,7 +67,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.EventCenter gen_to_be_invoked = (Core.Gear.EventCenter)translator.FastGetCSObj(L, 1);
+                Core.Base.EventCenter gen_to_be_invoked = (Core.Base.EventCenter)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -96,7 +96,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.EventCenter gen_to_be_invoked = (Core.Gear.EventCenter)translator.FastGetCSObj(L, 1);
+                Core.Base.EventCenter gen_to_be_invoked = (Core.Base.EventCenter)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -125,7 +125,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.EventCenter gen_to_be_invoked = (Core.Gear.EventCenter)translator.FastGetCSObj(L, 1);
+                Core.Base.EventCenter gen_to_be_invoked = (Core.Base.EventCenter)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -153,7 +153,7 @@ namespace XLua.CSObjectWrap
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
             
             
-                Core.Gear.EventCenter gen_to_be_invoked = (Core.Gear.EventCenter)translator.FastGetCSObj(L, 1);
+                Core.Base.EventCenter gen_to_be_invoked = (Core.Base.EventCenter)translator.FastGetCSObj(L, 1);
             
             
                 
@@ -180,7 +180,7 @@ namespace XLua.CSObjectWrap
         {
 		    try {
                 ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
-			    translator.Push(L, Core.Gear.EventCenter.Instance);
+			    translator.Push(L, Core.Base.EventCenter.Instance);
             } catch(System.Exception gen_e) {
                 return LuaAPI.luaL_error(L, "c# exception:" + gen_e);
             }

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine.Events;
 
-namespace Core.Gear
+namespace Core.Base
 {
 #if UNITY_EDITOR
     // 仅供 xLua 生成事件订阅和对象池回调的委托桥，业务名称由脚本自行定义。

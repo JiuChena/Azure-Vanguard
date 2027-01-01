@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Player;
 using UnityEngine;

@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>一次注册对应一个定时任务，由注册方持有并按需取消。</summary>
     public sealed class TimerEvent

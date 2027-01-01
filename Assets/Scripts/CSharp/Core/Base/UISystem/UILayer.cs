@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 各 UI 大层级的 Canvas 排序基值。

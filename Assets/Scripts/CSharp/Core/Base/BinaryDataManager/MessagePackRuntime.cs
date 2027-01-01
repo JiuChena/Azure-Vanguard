@@ -4,7 +4,7 @@ using MessagePack.Resolvers;
 using MessagePack.Unity;
 using UnityEngine;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// MessagePack 运行时封装，统一项目序列化选项并安全处理反序列化异常。

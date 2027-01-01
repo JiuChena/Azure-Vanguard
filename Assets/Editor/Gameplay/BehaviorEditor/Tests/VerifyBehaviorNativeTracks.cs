@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using BehaviorEditor;
-using Core.Gear;
+using Core.Base;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;

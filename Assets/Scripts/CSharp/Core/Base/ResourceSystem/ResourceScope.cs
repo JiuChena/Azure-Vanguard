@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>持有一组 Addressables 引用，并在所属生命周期结束时一起归还。</summary>
     public sealed class ResourceScope : IDisposable

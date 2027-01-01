@@ -1,5 +1,5 @@
 using System;
-using Core.Gear;
+using Core.Base;
 
 namespace Framework.Gameplay.Battle
 {

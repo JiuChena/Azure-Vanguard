@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>由预热条目的业务组件提供默认池名，预加载器无需维护业务键表。</summary>
     public interface IPoolPrewarm

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using XLua;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>将 GameObject 的 Unity 生命周期转发给挂载的 Lua 脚本。</summary>
     [AddComponentMenu("Framework/Lua Behaviour")]

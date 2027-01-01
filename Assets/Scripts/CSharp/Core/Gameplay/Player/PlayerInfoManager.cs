@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base;
 using UnityEngine;
 
 namespace Framework.Gameplay.Player

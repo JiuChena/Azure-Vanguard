@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 
 namespace Framework.Gameplay.Unit
 {

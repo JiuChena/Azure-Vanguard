@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 场景名称常量表，所有 SceneManager 加载调用统一引用，消除裸字符串拼写错误。

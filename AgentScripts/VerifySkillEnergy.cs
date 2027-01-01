@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using BehaviorEditor;
 using Core.Gear;
+using Core.Base;
 using UnityEditor;
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Abilities.Buff;

@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;

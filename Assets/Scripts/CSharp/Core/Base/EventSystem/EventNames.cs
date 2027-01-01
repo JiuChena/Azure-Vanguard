@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 既有跨模块协议的公共名称。可热更新的业务事件由所属 C# 或 Lua 模块自行声明。

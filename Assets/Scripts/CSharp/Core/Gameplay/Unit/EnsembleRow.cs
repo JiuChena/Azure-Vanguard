@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Core.Gear;
+using Core.Base;
 using MessagePack;
 
 namespace Framework.Gameplay.Unit

@@ -10,7 +10,7 @@ using MessagePack;
 namespace ExcelTableExporter
 {
     /// <summary>
-    /// 导出信封：与运行时 Core.Gear.ConfigTableFile&lt;TRow&gt; 按 [Key] 列名一一对应。
+    /// 导出信封：与运行时 Core.Base.ConfigTableFile&lt;TRow&gt; 按 [Key] 列名一一对应。
     /// 必须是带属性的强类型——若用 Dictionary&lt;string,object&gt; 做信封，rows 会以 object 静态类型
     /// 落进 DynamicObjectTypeFallbackResolver 的反射字段序列化，写出无法反序列化的结构。
     /// </summary>

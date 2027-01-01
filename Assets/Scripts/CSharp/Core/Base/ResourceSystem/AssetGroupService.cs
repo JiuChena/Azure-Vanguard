@@ -8,7 +8,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using Object = UnityEngine.Object;
 
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>统一将 Addressables 资源申请绑定到所属资源组。</summary>
     public static class AssetGroupService

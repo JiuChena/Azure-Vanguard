@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base
 {
     /// <summary>
     /// 相机类型键：注册与查询相机时使用的枚举键，按项目需要在此扩充取值。

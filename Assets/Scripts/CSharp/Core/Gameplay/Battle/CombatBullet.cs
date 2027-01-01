@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Abilities;
 using UnityEngine;
 

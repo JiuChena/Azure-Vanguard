@@ -1,5 +1,5 @@
 using System;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Battle;
 using Framework.Gameplay.Inventory;
 using Framework.Gameplay.Item;

@@ -23,7 +23,7 @@ C# 支持无参、一参和二参。发布、订阅和退订的参数类型必�
 同一次广播按注册顺序同步执行监听快照。监听者报错时记录事件名、回调和异常堆栈，并继续通知其他监听者。派发时的注册和退订从下一次发布起生效。快照在监听变更时更新，发布时直接复用。
 
 ```lua
-local events = CS.Core.Gear.EventCenter.Instance
+local events = CS.Core.Base.EventCenter.Instance
 local key = "Activity.Shop.Refresh"
 local function refresh() redrawShop() end
 events:Register(key, refresh)

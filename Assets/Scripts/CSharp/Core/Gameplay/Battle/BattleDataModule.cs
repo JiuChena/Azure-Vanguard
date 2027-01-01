@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Player;
 using Framework.Gameplay.Progression;
 using Framework.Gameplay.Unit;

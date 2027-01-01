@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base;
 using Framework.Gameplay.Inventory;
 using TMPro;
 using UnityEngine;

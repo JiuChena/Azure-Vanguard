@@ -40,10 +40,10 @@ namespace XLua.CSObjectWrap
             translator.DelayWrapLoader(typeof(Framework.Gameplay.Battle.BattleDamageKind), FrameworkGameplayBattleBattleDamageKindWrap.__Register);
         
         
-            translator.DelayWrapLoader(typeof(Core.Gear.EventCenter), CoreGearEventCenterWrap.__Register);
+            translator.DelayWrapLoader(typeof(Core.Base.EventCenter), CoreBaseEventCenterWrap.__Register);
         
         
-            translator.DelayWrapLoader(typeof(Core.Gear.ObjectsPool), CoreGearObjectsPoolWrap.__Register);
+            translator.DelayWrapLoader(typeof(Core.Base.ObjectsPool), CoreBaseObjectsPoolWrap.__Register);
         
         
         
