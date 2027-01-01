@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-/// <summary>显示启动开场动画与加载进度，并在总进度达到完成时关闭。</summary>
+/// <summary>显示启动开场动画和启动器传入的总进度。</summary>
 public class PreloadPanel : PanelBase
 {
     // 用于标题遮板溶解的材质，面板会写入其溶解度属性。
@@ -20,8 +20,8 @@ public class PreloadPanel : PanelBase
     [SerializeField, Tooltip("显示启动总进度的文本，范围为 0% 到 100%。")]
     private TMP_Text processText;
 
-    // 记录是否已请求关闭，防止完成事件重复触发关闭流程。
-    private bool loadFinished;
+    // 仅在整数百分比增加时刷新文本。
+    private int displayedPercent = -1;
 
     // 记录本次显示的开场动画是否已播放完成。
     private bool displayAnimDone;
@@ -53,11 +53,8 @@ public class PreloadPanel : PanelBase
 
     #region 面板初始化与更新
 
-    /// <summary>订阅启动进度汇总器广播的总进度事件。</summary>
-    protected override void EventInit()
-    {
-        EventCenter.Instance.Register<float>(EventNames.PreloadProgressChanged, OnLoadProgressChanged);
-    }
+    /// <summary>启动进度由启动器直接传入，无需订阅全局事件。</summary>
+    protected override void EventInit() { }
 
     /// <summary>初始化遮板材质的溶解度。</summary>
     protected override void ComponentInit()
@@ -96,6 +93,8 @@ public class PreloadPanel : PanelBase
     /// <summary>重置开场动画的完成判定，开场由 Animator 默认状态自动播放。</summary>
     public override void DisplayPanel()
     {
+        displayedPercent = -1;
+        SetProgress(0f);
         displayAnimDone = false;
         displayStateCaptured = false;
     }
@@ -124,36 +123,19 @@ public class PreloadPanel : PanelBase
 
     #endregion
 
-    #region 面板退出
+    #region 启动进度
 
-    /// <summary>保持启动面板由加载进度驱动关闭，忽略回退请求。</summary>
+    /// <summary>启动器确认大厅场景激活后关闭面板，忽略回退请求。</summary>
     public override void Reback() { }
 
-    /// <summary>
-    /// 销毁时取消进度订阅，解除事件中心对面板回调的引用。
-    /// </summary>
-    protected override void OnDestroy()
-    {
-        EventCenter.Instance.Unregister<float>(EventNames.PreloadProgressChanged, OnLoadProgressChanged);
-        base.OnDestroy();
-    }
-
-    /// <summary>
-    /// 刷新总进度文本，进度达到 100% 时请求关闭启动面板。
-    /// </summary>
+    /// <summary>刷新总进度文本，忽略重复或回退的百分比。</summary>
     /// <param name="progress">预热与场景加载加权后的进度，范围为 0 到 1。</param>
-    private void OnLoadProgressChanged(float progress)
+    internal void SetProgress(float progress)
     {
-        // 将汇总进度转成整数百分比显示。
-        if (processText != null)
-            processText.text = $"Loading: {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100)}%";
-
-        // 由面板管理器执行退出流程，场景加载完成后由启动服务打开大厅面板。
-        if (progress >= 1f && !loadFinished)
-        {
-            loadFinished = true;
-            PanelManager.Instance.ClosePanel(this);
-        }
+        int percent = Mathf.RoundToInt(Mathf.Clamp01(progress) * 100f);
+        if (percent <= displayedPercent) return;
+        displayedPercent = percent;
+        if (processText != null) processText.text = $"Loading: {percent}%";
     }
 
     #endregion

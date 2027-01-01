@@ -17,11 +17,8 @@ public sealed class PreloaderService : MonoBehaviour
     [SerializeField, Min(0), Tooltip("打开启动面板前执行的步骤数。有效范围为 0 到列表长度。")]
     private int stepsBeforePanel = 2;
 
-    // 进度汇总器中大厅场景加载阶段的标识。
-    private const string StageScene = "scene";
-
-    // 进度汇总器中面板显示期间执行启动步骤的阶段标识。
-    private const string StageWarmup = "warmup";
+    // 面板显示期间的预热占前 20%，剩余进度由大厅场景加载推进。
+    private const float WarmupWeight = 0.2f;
 
     #region 启动流程
 
@@ -32,20 +29,13 @@ public sealed class PreloaderService : MonoBehaviour
     {
         try
         {
-            // 先让地址资源和消息工具可用，再执行依赖它们的步骤。
+            // 先初始化地址资源，再执行依赖它的步骤。
             await InitializeAddressablesAsync();
-            MessageTool.Init();
 
             // 完成面板打开前的步骤，再启用全局提示面板。
             int panelStep = Mathf.Clamp(stepsBeforePanel, 0, steps.Length);
             await RunStepsAsync(0, panelStep);
             PanelManager.Instance.OpenPanel<NoticePanel>(UIPath.NOTICEPANEL, UILayer.System, 2);
-
-            // 在打开启动面板前配置预热与场景加载的进度权重。
-            LoadProgressHub progress = LoadProgressHub.Instance;
-            progress.Reset();
-            progress.Register(StageScene, 0.8f);
-            progress.Register(StageWarmup, 0.2f);
 
             PreloadPanel panel = await PanelManager.Instance.OpenPanelAsync<PreloadPanel>(
                 UIPath.PRELOADERPANEL, UILayer.Top, 3);
@@ -55,9 +45,12 @@ public sealed class PreloaderService : MonoBehaviour
             var displayFinished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             panel.AddDisplayFinishedListener(() => displayFinished.TrySetResult(true));
             await Task.WhenAll(displayFinished.Task, RunStepsAsync(panelStep, steps.Length,
-                value => progress.Report(StageWarmup, value)));
+                value =>
+                {
+                    if (panel != null) panel.SetProgress(value * WarmupWeight);
+                }));
 
-            await LoadHomeSceneAsync(progress);
+            await LoadHomeSceneAsync(panel);
         }
         catch (Exception exception)
         {
@@ -115,16 +108,16 @@ public sealed class PreloaderService : MonoBehaviour
     #region 场景进度与大厅交接
 
     /// <summary>加载大厅并上报场景进度，场景激活后打开大厅面板。</summary>
-    /// <param name="progress">启动进度汇总器。</param>
+    /// <param name="panel">跨场景保留的启动面板，由启动器直接刷新进度。</param>
     /// <returns>大厅场景激活并提交开板请求后完成的任务。</returns>
-    private static async Task LoadHomeSceneAsync(LoadProgressHub progress)
+    private static async Task LoadHomeSceneAsync(PreloadPanel panel)
     {
         AsyncOperation operation = SceneManager.LoadSceneAsync(SceneNames.Home);
         if (operation == null) throw new InvalidOperationException("无法发起大厅场景加载。");
 
         while (!operation.isDone)
         {
-            progress.Report(StageScene, operation.progress);
+            if (panel != null) panel.SetProgress(Mathf.Lerp(WarmupWeight, 1f, operation.progress));
             await Task.Yield();
         }
 
@@ -132,7 +125,11 @@ public sealed class PreloaderService : MonoBehaviour
             throw new InvalidOperationException("大厅场景未激活。");
 
         // 引导场景卸载后，由独立于组件的异步流程完成大厅交接。
-        progress.Complete(StageScene);
+        if (panel != null)
+        {
+            panel.SetProgress(1f);
+            PanelManager.Instance.ClosePanel(panel);
+        }
         PanelManager.Instance.OpenPanel<HomePanel>(UIPath.HOMEPANEL, UILayer.Bot, 1);
     }
 
