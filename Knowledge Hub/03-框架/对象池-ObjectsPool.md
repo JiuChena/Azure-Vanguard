@@ -6,7 +6,7 @@ updated: 2026-12-13
 
 # 对象池（ObjectsPool）
 
-代码位置为 `Assets/Scripts/CSharp/Core/Gear/ObjectPool/ObjectsPool.cs`。动态 UI 列表的适用范围见 [[_规范/项目规范#动态列表接入细则]]。
+代码位置为 `Assets/Scripts/CSharp/Core/Base/ObjectPool/ObjectsPool.cs`。动态 UI 列表的适用范围见 [[_规范/项目规范#动态列表接入细则]]。
 
 ## 池名与资源归属
 

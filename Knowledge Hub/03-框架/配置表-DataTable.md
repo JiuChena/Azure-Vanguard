@@ -6,7 +6,7 @@ updated: 2026-12-13
 
 # 配置表系统（DataTable）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/ConfigTable/`。运行时读表代码放在模块根目录，Unity 导表菜单放在模块内的 `Editor/ExcelTableExportMenu.cs`，仅参与编辑器编译。操作流程见 [[02-流程SOP/SOP-数据表流水线]] 与 [[02-流程SOP/SOP-新加物品与配表]]。
+代码位置：`Assets/Scripts/CSharp/Core/Base/ConfigTable/`。运行时读表代码放在模块根目录，Unity 导表菜单放在模块内的 `Editor/ExcelTableExportMenu.cs`，仅参与编辑器编译。操作流程见 [[02-流程SOP/SOP-数据表流水线]] 与 [[02-流程SOP/SOP-新加物品与配表]]。
 
 ## 数据两分法
 
@@ -30,7 +30,7 @@ updated: 2026-12-13
 - **序列化格式**：map 格式按列名匹配（工具端不需要知道 C# 行类，免共享程序集）；信封 `{version, tableName, rows}`，`version` 是迁移抓手；**加列不破坏契约**——Excel 加列后运行时行类没加字段时反序列化只忽略该 key
 - **表地址新规**：模块表放 `Assets/Module/<模块>/Excel/`（源）→ 同级 `ConfigTables/`（产物）；Addressables 逻辑地址统一 `ConfigTables/<表名>`
 
-## 运行时（Core.Gear/ConfigTable/）
+## 运行时（Core/Base/ConfigTable/）
 
 | 文件 | 职责 |
 |------|------|

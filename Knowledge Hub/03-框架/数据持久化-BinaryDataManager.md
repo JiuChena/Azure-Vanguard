@@ -6,7 +6,7 @@ updated: 2026-12-19
 
 # 数据持久化（BinaryDataManager）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/BinaryDataManager/`——`BinaryDataManager.cs` + `MessagePackRuntime.cs`。MessagePack 二进制存档，写入 `Application.persistentDataPath/Data/<子目录>/<文件名>.bin`。
+代码位置：`Assets/Scripts/CSharp/Core/Base/BinaryDataManager/`——`BinaryDataManager.cs` + `MessagePackRuntime.cs`。MessagePack 二进制存档，写入 `Application.persistentDataPath/Data/<子目录>/<文件名>.bin`。
 
 ## 数据层约定（MessagePack）
 

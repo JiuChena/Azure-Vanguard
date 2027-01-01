@@ -6,7 +6,7 @@ updated: 2026-12-19
 
 # 资源加载（AssetGroupService）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/ResourceSystem/`——`AssetGroupService.cs` / `ResourceScope.cs`。Addressables 1.22.3。
+代码位置：`Assets/Scripts/CSharp/Core/Base/ResourceSystem/`——`AssetGroupService.cs` / `ResourceScope.cs`。Addressables 1.22.3。
 
 ## 原生句柄与资源组
 | 接口 | 用法 |

@@ -6,7 +6,7 @@ updated: 2026-12-19
 
 # 事件系统（EventCenter）
 
-代码位置为 `Assets/Scripts/CSharp/Core/Gear/EventSystem/EventCenter.cs`。`EventNames` 保留现有的跨模块公共协议。新增业务事件由所属 C# 或 Lua 模块就近声明名字，并与订阅方约定参数。见 [[_规范/项目规范#Lua 热更新与业务 key]]。
+代码位置为 `Assets/Scripts/CSharp/Core/Base/EventSystem/EventCenter.cs`。`EventNames` 保留现有的跨模块公共协议。新增业务事件由所属 C# 或 Lua 模块就近声明名字，并与订阅方约定参数。见 [[_规范/项目规范#Lua 热更新与业务 key]]。
 
 ## API 与用法
 

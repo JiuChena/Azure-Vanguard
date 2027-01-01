@@ -6,15 +6,15 @@ updated: 2026-12-19
 
 # 启动框架（Preloader）
 
-`Assets/Scenes/Preload.unity` 是项目启动场景。它挂载 `Core/Preload/PreloaderService.cs`，由该组件初始化公共依赖、按顺序运行启动步骤、汇总进度并进入大厅。
+`Assets/Scenes/Preload.unity` 是项目启动场景。它挂载 `Core/Base/Preload/PreloaderService.cs`，由该组件初始化公共依赖、按顺序运行启动步骤、汇总进度并进入大厅。
 
 ## 文件与职责
 
 | 位置 | 职责 |
 | --- | --- |
-| `Core/Preload/PreloaderService.cs` | 初始化 Addressables，执行启动步骤，协调开场动画，直接更新启动面板进度并完成大厅交接。 |
-| `Core/Preload/PreloadStepDefinitionSO.cs` | 定义启动步骤的 `RunAsync(Action<float>)` 契约。步骤自行计算局部进度，由启动器换算。 |
-| `Core/Preload/Steps/` | 放只在启动阶段执行的步骤。业务服务仍在其所属目录。 |
+| `Core/Base/Preload/PreloaderService.cs` | 初始化 Addressables，执行启动步骤，协调开场动画，直接更新启动面板进度并完成大厅交接。 |
+| `Core/Base/Preload/PreloadStepDefinitionSO.cs` | 定义启动步骤的 `RunAsync(Action<float>)` 契约。步骤自行计算局部进度，由启动器换算。 |
+| `Core/Base/Preload/Steps/` | 放只在启动阶段执行的步骤。业务服务仍在其所属目录。 |
 | `Assets/Configurations/Preload/` | 启动步骤的 SO 实例，按 `Preload` 场景的 `Steps` 字段顺序运行。 |
 | `Bissness/UI/Panels/Control/PreloadPanel.cs` | 播放开场动画并通知启动器，按传入的总进度刷新百分比，忽略重复和回退值。 |
 

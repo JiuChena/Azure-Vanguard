@@ -52,7 +52,7 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 
 ## Preload 启动流程
 
-启动脚本和步骤位于 `Core/Preload/`，职责与目录见 [[03-框架/启动框架-Preloader]]。
+启动脚本和步骤位于 `Core/Base/Preload/`，职责与目录见 [[03-框架/启动框架-Preloader]]。
 
 `Preload` 场景的 `PreloaderService` 初始化 Addressables，从 `Steps` 依次取出 `PreloadStepDefinitionSO` 资产，调用各自的 `RunAsync` 并等待当前步骤完成。SO 保存该步骤的配置，运行期间直接调用现有业务接口。
 

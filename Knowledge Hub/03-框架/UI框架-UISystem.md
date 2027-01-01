@@ -6,7 +6,7 @@ updated: 2026-12-13
 
 # UI 框架（UISystem）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gear/UISystem/`——`PanelManager.cs` / `PanelBase.cs` / `UILayer.cs`。业务面板的 MVC 写法见 [[06-模板/模板-UI-MVC三件套]] 与 [[02-流程SOP/SOP-新加UI面板]]；现有面板清单见 [[04-模块/UI-面板总览]]。
+代码位置：`Assets/Scripts/CSharp/Core/Base/UISystem/`——`PanelManager.cs` / `PanelBase.cs` / `UILayer.cs`。业务面板的 MVC 写法见 [[06-模板/模板-UI-MVC三件套]] 与 [[02-流程SOP/SOP-新加UI面板]]；现有面板清单见 [[04-模块/UI-面板总览]]。
 
 ## UILayer 层级
 
