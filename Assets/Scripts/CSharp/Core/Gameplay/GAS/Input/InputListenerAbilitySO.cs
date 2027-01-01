@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System.Collections.Generic;
 using Framework.Gameplay.Abilities.Input;
 using UnityEngine;

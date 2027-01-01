@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Battle;
 using UnityEngine;
 
@@ -62,9 +63,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         public void PlayBehavior(string behaviorKey)
         {
             // 状态不直接依赖 BE 能力：未挂载时视为表现层缺失，仅提示不中断逻辑。
-            if (!_ownerContext.TryGet(
-                    AbilityRuntimeDataType.Behavior,
-                    out BehaviorAbilityRuntimeData behaviorData))
+            if (!_ownerContext.TryGet(out BehaviorAbilityRuntimeData behaviorData))
             {
                 Debug.LogWarning($"[Combat HSM] 未挂载 BE 行为能力，忽略播放请求 '{behaviorKey}'", _ownerContext.Owner);
                 return;
@@ -78,9 +77,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// </summary>
         public void StopBehavior()
         {
-            if (_ownerContext.TryGet(
-                    AbilityRuntimeDataType.Behavior,
-                    out BehaviorAbilityRuntimeData behaviorData))
+            if (_ownerContext.TryGet(out BehaviorAbilityRuntimeData behaviorData))
             {
                 behaviorData.Stop();
             }
@@ -88,18 +85,18 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
 
         /// <summary>当前 BE 行为是否播放中；BE 未挂载时恒 false（分段状态完成度 gate 立即放行，表现缺失不卡逻辑）。</summary>
         public bool IsBehaviorPlaying =>
-            _ownerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData playingData)
+            _ownerContext.TryGet(out BehaviorAbilityRuntimeData playingData)
             && playingData.IsPlaying;
 
         /// <summary>当前 BE 行为归一化进度 0~1；BE 未挂载时恒 1（Loop 段视为已完成轮）。</summary>
         public float BehaviorNormalizedTime =>
-            _ownerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData normalizedData)
+            _ownerContext.TryGet(out BehaviorAbilityRuntimeData normalizedData)
                 ? normalizedData.NormalizedTime
                 : 1f;
 
         /// <summary>当前 BE 行为配置时长（秒）；BE 未挂载时恒 0（Loop 段表现缺失兜底判据）。</summary>
         public float BehaviorDuration =>
-            _ownerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData durationData)
+            _ownerContext.TryGet(out BehaviorAbilityRuntimeData durationData)
                 ? durationData.Duration
                 : 0f;
 
@@ -110,8 +107,8 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// <returns>结算成功时返回 true；拒绝时不扣能量、不启动冷却。</returns>
         public bool StartSkillCast(SkillSlot slot)
         {
-            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)) return false;
-            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)) return false;
+            if (!_ownerContext.TryGet(out BattleUnitRuntimeData unitData)) return false;
+            if (!_ownerContext.TryGet(out BattleWorldRuntimeData worldData)) return false;
 
             BattleUnitState unit = unitData.Unit;
             int skillId = slot switch
@@ -139,11 +136,11 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// </summary>
         public void AcquireAttackTarget()
         {
-            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)
+            if (!_ownerContext.TryGet(out BattleUnitRuntimeData unitData)
                 || unitData.Unit == null) return;
             // 敌人目标由 EnemyMeleeIntentStrategy 维护，不走角色索敌链路
             if (unitData.Unit.Camp != BattleCamp.Character) return;
-            if (!_ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)
+            if (!_ownerContext.TryGet(out BattleWorldRuntimeData worldData)
                 || worldData.Controller == null) return;
 
             // 表 target 不是 single_target（self/team/AoE）→ 本招式不需要单目标，清掉目标
@@ -160,7 +157,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// <summary>清空当前动作目标（攻击/技能结束；目标死亡/出表时由控制器统一调用）。</summary>
         public void ClearCombatTarget()
         {
-            if (_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)
+            if (_ownerContext.TryGet(out BattleUnitRuntimeData unitData)
                 && unitData.Unit != null)
             {
                 unitData.Unit.ClearCombatTarget();
@@ -170,7 +167,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// <summary>天赋态进入时消耗一次性请求（避免播完后再次进入）。</summary>
         public void ConsumeTalentRequest()
         {
-            if (_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)
+            if (_ownerContext.TryGet(out BattleUnitRuntimeData unitData)
                 && unitData.Unit != null)
             {
                 BattleUnitState unit = unitData.Unit;
@@ -182,7 +179,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
         /// <summary>技能态结束清除释放锁定（效果执行器只在该技能播放窗口读 CastingSkillId）。</summary>
         public void StopCastingSkill()
         {
-            if (_ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData)
+            if (_ownerContext.TryGet(out BattleUnitRuntimeData unitData)
                 && unitData.Unit != null)
             {
                 unitData.Unit.CastingSkillId = 0;

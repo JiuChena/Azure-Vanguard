@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Battle;
 using UnityEngine;

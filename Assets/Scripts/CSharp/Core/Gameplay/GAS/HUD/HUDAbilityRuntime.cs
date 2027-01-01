@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Abilities.Buff;
 using Framework.Gameplay.Abilities.Configuration;
 using Framework.Gameplay.Battle;
@@ -9,7 +10,6 @@ namespace Framework.Gameplay.Abilities
     {
         private readonly HUDAbilitySO _configuration;
         private HUDAbilityRuntimeData _runtimeData;
-        private const AbilityRuntimeDataType RuntimeDataType = AbilityRuntimeDataType.HUD;
 
         /// <summary>保存单位 HUD 的配置引用。</summary>
         /// <param name="configuration">HUD 能力配置资产。</param>
@@ -26,7 +26,7 @@ namespace Framework.Gameplay.Abilities
             if (ownerContext == null || ownerContext.Owner == null) return;
 
             _runtimeData = new HUDAbilityRuntimeData();
-            OwnerContext.Register(RuntimeDataType, _runtimeData);
+            OwnerContext.Register(_runtimeData);
         }
 
         /// <summary>在普通帧移动与效果容器注册之后刷新 HUD。</summary>
@@ -37,8 +37,8 @@ namespace Framework.Gameplay.Abilities
 
             StatPanel panel = StatPanel.Current;
             if (panel == null
-                || !OwnerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unit)
-                || !OwnerContext.TryGet(AbilityRuntimeDataType.Buff, out BuffRuntimeData effects))
+                || !OwnerContext.TryGet(out BattleUnitRuntimeData unit)
+                || !OwnerContext.TryGet(out BuffRuntimeData effects))
             {
                 _runtimeData.Reset();
                 return;
@@ -58,7 +58,7 @@ namespace Framework.Gameplay.Abilities
         public override void AbilityDispose()
         {
             AbilityOnDisable();
-            OwnerContext?.Unregister(RuntimeDataType, _runtimeData);
+            OwnerContext?.Unregister(_runtimeData);
             _runtimeData = null;
             base.AbilityDispose();
         }

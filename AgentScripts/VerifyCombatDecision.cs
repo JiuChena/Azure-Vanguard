@@ -1,8 +1,9 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using BehaviorEditor;
-using Core.Gear;
+using Core.Base.HSM;
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Abilities.BetterHSM.Combat;
 using Framework.Gameplay.Abilities.Configuration;
@@ -137,15 +138,15 @@ public static class VerifyCombatDecision
             "EN_Solider_AR_0001", BattleCamp.Enemy, MakeStats(30, 5, 0, 2f, 1f), new Vector3(10f, 0f, 0f));
 
         // ④ 全接线：HSM 数据 + 门控标脏入口（七叶闭包）+ 单位面 + 战场面 + 感知运行时。
-        owner.Register(AbilityRuntimeDataType.BetterHSM, new BetterHSMAbilityRuntimeData(wrap));
-        owner.Register(AbilityRuntimeDataType.HSMGate, new HSMGateRuntimeData(new Action[]
+        owner.Register(new BetterHSMAbilityRuntimeData(wrap));
+        owner.Register(new HSMGateRuntimeData(new Action[]
         {
             () => idleState.MarkDirty(), () => moveState.MarkDirty(), () => moveEndState.MarkDirty(),
             () => attackStartState.MarkDirty(), () => attackingState.MarkDirty(),
             () => attackEndState.MarkDirty(), () => deathState.MarkDirty(),
         }));
-        owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(enemyUnit));
-        owner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(controller));
+        owner.Register(new BattleUnitRuntimeData(enemyUnit));
+        owner.Register(new BattleWorldRuntimeData(controller));
         var perception = new PerceptionAbilityRuntime(perceptionConfig);
         perception.AbilityInit(owner);
 
@@ -454,9 +455,9 @@ public static class VerifyCombatDecision
             "EN_Solider_AR_0001", BattleCamp.Enemy, MakeStats(30, 5, 0, 2f, 1f), new Vector3(10f, 0f, 0f));
 
         // ④ 接线但不注册 HSMGate：感知 _gate 为 null，只写标志。
-        owner.Register(AbilityRuntimeDataType.BetterHSM, new BetterHSMAbilityRuntimeData(wrap));
-        owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(enemyUnit));
-        owner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(controller));
+        owner.Register(new BetterHSMAbilityRuntimeData(wrap));
+        owner.Register(new BattleUnitRuntimeData(enemyUnit));
+        owner.Register(new BattleWorldRuntimeData(controller));
         var perception = new PerceptionAbilityRuntime(perceptionConfig);
         perception.AbilityInit(owner);
 
@@ -486,7 +487,7 @@ public static class VerifyCombatDecision
         var bareOwner = new AbilityOwnerContext(null);
         BattleUnitState bareUnit = new BattleUnitState(
             "EN_BARE", BattleCamp.Enemy, MakeStats(30, 5, 0, 2f, 1f), new Vector3(10f, 0f, 0f));
-        bareOwner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(bareUnit));
+        bareOwner.Register(new BattleUnitRuntimeData(bareUnit));
         var barePerception = new PerceptionAbilityRuntime(perceptionConfig);
         barePerception.AbilityInit(bareOwner);
         barePerception.AbilityUpdate(DT);
@@ -648,10 +649,9 @@ public static class VerifyCombatDecision
         graph.From(attackEndState).To(moveState, () => attackEndState.SegmentFinished && context.IsMoving, priority: 10);
         graph.From(deathState).To(idleState, () => deathState.SegmentFinished && !context.Downed, priority: 10);
         graph.Build(moveState);
-        owner.Register(AbilityRuntimeDataType.BetterHSM,
-            new BetterHSMAbilityRuntimeData(new BetterHSMAbilityContext<EnemyMeleeStateContext>(context, hsm)));
-        owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
-        owner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(controller));
+        owner.Register(new BetterHSMAbilityRuntimeData(new BetterHSMAbilityContext<EnemyMeleeStateContext>(context, hsm)));
+        owner.Register(new BattleUnitRuntimeData(unit));
+        owner.Register(new BattleWorldRuntimeData(controller));
         var perception = new PerceptionAbilityRuntime(perceptionConfig);
         perception.AbilityInit(owner);
         return perception;
@@ -700,9 +700,9 @@ public static class VerifyCombatDecision
     private static SimUnit WireUnit(BattleUnitState unit, BetterHSMAbilityContext wrap,
         AbilityOwnerContext owner, CombatService controller)
     {
-        owner.Register(AbilityRuntimeDataType.BetterHSM, new BetterHSMAbilityRuntimeData(wrap));
-        owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
-        owner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(controller));
+        owner.Register(new BetterHSMAbilityRuntimeData(wrap));
+        owner.Register(new BattleUnitRuntimeData(unit));
+        owner.Register(new BattleWorldRuntimeData(controller));
         var perception = new PerceptionAbilityRuntime(perceptionConfig);
         perception.AbilityInit(owner);
         return new SimUnit(perception, wrap) { Unit = unit };

@@ -1,8 +1,8 @@
 using UnityEngine;
 
-namespace Framework.Gameplay.Abilities
+namespace Core.Base.GAS
 {
-    /// <summary>定义可由 AbilityComponent 创建的能力配置资产。</summary>
+    /// <summary>定义供 GameplayAbilitySystem 创建运行时实例的能力配置。</summary>
     public abstract class AbilityDefinitionSO : ScriptableObject
     {
         /// <summary>创建当前配置对应的单位独占能力运行时。</summary>

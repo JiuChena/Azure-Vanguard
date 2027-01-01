@@ -40,7 +40,7 @@ updated: 2026-12-19
 
 ## UnitConfigLibrary（单位配置库）
 
-代码位置：`Core/Gameplay/GAS/Core/UnitConfigLibrary.cs`。
+代码位置：`Core/Gameplay/Unit/UnitConfigLibrary.cs`。
 
 - `GetAsync(id, scope)` 由传入作用域管理，战斗预加载使用会话作用域。`GetAsync(id)`、`TryGetCached` 和 `PreloadAsync(list)` 使用常驻缓存。按 `CharacterUnitConfig` 子类型加载。
 - SO 资产地址 = unitId，组名 **Configuration-UnitConfig**（⚠️ 不是 "UnitConfigs"——2026-10-08 纠正）；模型预制体与 SO **同址不同型**，用标签交集过滤：`AcquireAssetWithLabelsAsync<GameObject>(unitId, ["UI","Non-Combat"])`

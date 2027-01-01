@@ -142,7 +142,7 @@ public sealed class StatPanel : PanelBase
         }
         if (Current == this)
         {
-            if (Application.isPlaying) CombatService.Instance.Floater.Reset();
+            if (Application.isPlaying && CombatService.TryGetExisting(out var battle)) battle.Floater.Reset();
             Current = null;
         }
         base.OnDestroy();

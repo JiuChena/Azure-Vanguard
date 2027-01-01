@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System.Collections.Generic;
 using Framework.Gameplay.Abilities.Configuration;
 using UnityEngine;
@@ -37,7 +38,7 @@ namespace Framework.Gameplay.Abilities.Input
 
             // 创建并注册输入能力向其他能力公开的运行时数据。
             _inputRuntimeData = new InputRuntimeData();
-            OwnerContext.Register(AbilityRuntimeDataType.Input, _inputRuntimeData);
+            OwnerContext.Register(_inputRuntimeData);
 
             // 获取或创建输入来源组件，并在缺失动作资产时由配置表补齐。
             _playerInput = EnsurePlayerInput(ownerContext.Owner);
@@ -84,7 +85,7 @@ namespace Framework.Gameplay.Abilities.Input
         public override void AbilityDispose()
         {
             AbilityOnDisable();
-            OwnerContext?.Unregister(AbilityRuntimeDataType.Input, _inputRuntimeData);
+            OwnerContext?.Unregister(_inputRuntimeData);
             _moveAction = null;
             _buttonActions = null;
             _buttons = null;

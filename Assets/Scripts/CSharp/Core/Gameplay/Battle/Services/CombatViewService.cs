@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -212,8 +213,8 @@ namespace Framework.Gameplay.Battle
                 return;
             }
 
-            gas.OwnerContext.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
-            gas.OwnerContext.Register(AbilityRuntimeDataType.BattleWorld, worldData);
+            gas.OwnerContext.Register(new BattleUnitRuntimeData(unit));
+            gas.OwnerContext.Register(worldData);
             views[unit] = view;
         }
 

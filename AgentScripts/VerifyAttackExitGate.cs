@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -166,7 +167,7 @@ public static class VerifyAttackExitGate
         Temp.Add(root);
         var executor = new BehaviorExecutor(root);
         var owner = new AbilityOwnerContext(null);
-        owner.Register(AbilityRuntimeDataType.Behavior, new BehaviorAbilityRuntimeData(executor, config, root));
+        owner.Register(new BehaviorAbilityRuntimeData(executor, config, root));
         BetterHSMAbilityContext wrap = CharacterCombatRegistration.Create(owner);
         return (owner, wrap, ((BetterHSMAbilityContext<CharacterCombatStateContext>)wrap).TypedStateContext, executor);
     }
@@ -192,7 +193,7 @@ public static class VerifyAttackExitGate
     /// <summary>镜像驱动的变更标脏入口：标志写完手动唤醒门控层。</summary>
     private static void MarkGate(AbilityOwnerContext owner)
     {
-        if (owner.TryGet(AbilityRuntimeDataType.HSMGate, out HSMGateRuntimeData gate)) gate.MarkGatedDirty();
+        if (owner.TryGet(out HSMGateRuntimeData gate)) gate.MarkGatedDirty();
     }
 
     private static void Check(string label, bool condition)

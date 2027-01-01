@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System.Collections.Generic;
 using Core.Base;
 using Framework.Gameplay.Abilities;
@@ -98,10 +99,10 @@ namespace Framework.Gameplay.Battle
 
                 // 保留发射者和战斗归属，供子弹命中时结算。
                 BattleUnitState shooter = ownerContext != null
-                    && ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData shooterData)
+                    && ownerContext.TryGet(out BattleUnitRuntimeData shooterData)
                         ? shooterData.Unit : null;
                 CombatService controller = ownerContext != null
-                    && ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData worldData)
+                    && ownerContext.TryGet(out BattleWorldRuntimeData worldData)
                         ? worldData.Controller : null;
                 CombatBullet bullet = instance.GetComponent<CombatBullet>();
                 bullet.poolName = sourcePool;
@@ -114,7 +115,7 @@ namespace Framework.Gameplay.Battle
         private static Vector3 ResolveAimDirection(GameObject owner, Vector3 position, Quaternion rotation)
         {
             if (owner != null && owner.TryGetComponent(out GameplayAbilitySystem gas) && gas.OwnerContext != null
-                && gas.OwnerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData))
+                && gas.OwnerContext.TryGet(out BattleUnitRuntimeData unitData))
             {
                 BattleUnitState unit = unitData.Unit;
                 if (unit.TargetIsGuardPoint && FieldUnitRegistry.TryGetHead(FieldUnitRegistry.GuardPointKey, out Transform guardHead))
@@ -358,7 +359,7 @@ namespace Framework.Gameplay.Battle
         {
             GameplayAbilitySystem gas = hit.collider.gameObject.GetComponentInParent<GameplayAbilitySystem>();
             if (gas != null && gas.OwnerContext != null
-                && gas.OwnerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unitData))
+                && gas.OwnerContext.TryGet(out BattleUnitRuntimeData unitData))
             {
                 return unitData.Unit;
             }

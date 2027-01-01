@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 namespace Framework.Gameplay.Abilities.BetterHSM.Combat
 {
     /// <summary>角色战斗状态上下文：继承共享战斗上下文的决策标志与 BE 播放入口；角色专属决策位将来按需加字段。</summary>

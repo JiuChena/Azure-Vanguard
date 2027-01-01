@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -84,7 +85,7 @@ namespace Framework.Gameplay.Battle
         /// <summary>从已准备模块建立独立内容。</summary>
         /// <param name="scriptKey">效果配置中的脚本键。</param>
         /// <returns>新建的效果内容实例。</returns>
-        public static IEffectContent Create(string scriptKey)
+        public static IEffectContent<EffectInstance> Create(string scriptKey)
         {
             if (!(luaModules?.IsCommon(scriptKey) ?? false) && !prepared.Contains(scriptKey))
                 throw new InvalidOperationException($"专属效果未在战前准备：{scriptKey}");

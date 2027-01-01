@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Abilities.Input;
 using UnityEngine;
 
@@ -34,9 +35,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Test
         public bool HasMoveInput()
         {
             // 测试状态图只读取已有输入 RuntimeData，不要求额外组件或业务能力。
-            if (!_ownerContext.TryGet(
-                    AbilityRuntimeDataType.Input,
-                    out InputRuntimeData inputRuntimeData))
+            if (!_ownerContext.TryGet(out InputRuntimeData inputRuntimeData))
             {
                 return false;
             }
@@ -51,9 +50,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Test
         public void PlayBehavior(string behaviorKey)
         {
             // 状态图不直接依赖 BE 能力：未挂载行为能力时视为表现层缺失，仅提示不中断逻辑。
-            if (!_ownerContext.TryGet(
-                    AbilityRuntimeDataType.Behavior,
-                    out BehaviorAbilityRuntimeData behaviorData))
+            if (!_ownerContext.TryGet(out BehaviorAbilityRuntimeData behaviorData))
             {
                 Debug.LogWarning($"[BetterHSM Test][CH0221] 未挂载 BE 行为能力，忽略播放请求 '{behaviorKey}'", _ownerContext.Owner);
                 return;
@@ -67,9 +64,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Test
         /// </summary>
         public void StopBehavior()
         {
-            if (_ownerContext.TryGet(
-                    AbilityRuntimeDataType.Behavior,
-                    out BehaviorAbilityRuntimeData behaviorData))
+            if (_ownerContext.TryGet(out BehaviorAbilityRuntimeData behaviorData))
             {
                 behaviorData.Stop();
             }

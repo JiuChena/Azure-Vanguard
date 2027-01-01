@@ -1,6 +1,7 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
-using Core.Gear;
+using Core.Base.HSM;
 using Framework.Gameplay.Abilities.BetterHSM.Combat;
 using Framework.Gameplay.Abilities.BetterHSM.Test;
 

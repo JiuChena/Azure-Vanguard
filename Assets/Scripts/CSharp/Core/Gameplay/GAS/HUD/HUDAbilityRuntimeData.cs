@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Battle;
 
 namespace Framework.Gameplay.Abilities

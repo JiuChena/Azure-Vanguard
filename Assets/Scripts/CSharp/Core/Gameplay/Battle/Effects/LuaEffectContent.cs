@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using Framework.Gameplay.Abilities.Buff;
 using UnityEngine;
@@ -23,7 +24,7 @@ namespace Framework.Gameplay.Battle
     public delegate void LuaEffectActivate(LuaEffectActivation context);
 
     /// <summary>把一个Lua效果实例交给现有C#生命周期宿主管理。</summary>
-    public sealed class LuaEffectContent : IEffectContent
+    public sealed class LuaEffectContent : IEffectContent<EffectInstance>
     {
         private LuaTable state; // 当前效果的独立Lua实例。
         private LuaEffectInitialize initialize; // 初始化委托。

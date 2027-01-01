@@ -1,6 +1,6 @@
 using System;
 
-namespace Core.Gear
+namespace Core.Base.HSM
 {
     /// <summary>
     /// 仅在 HSM 初始化阶段使用的状态节点、父子关系与转换边组装器。

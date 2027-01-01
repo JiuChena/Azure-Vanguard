@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -217,7 +218,8 @@ public class UnitStatPanel : MonoBehaviour
 
         if (pausedBattleSession != 0)
         {
-            CombatService.Instance.ReleasePause(DetailsPauseSource, pausedBattleSession);
+            if (CombatService.TryGetExisting(out var battle))
+                battle.ReleasePause(DetailsPauseSource, pausedBattleSession);
             pausedBattleSession = 0;
         }
 
@@ -310,7 +312,7 @@ public class UnitStatPanel : MonoBehaviour
             GameplayAbilitySystem gas = selectedView.GetComponentInParent<GameplayAbilitySystem>();
             if (gas != null && gas.OwnerContext != null)
             {
-                gas.OwnerContext.TryGet(AbilityRuntimeDataType.Display, out displayData);
+                gas.OwnerContext.TryGet(out displayData);
             }
         }
 
@@ -342,7 +344,7 @@ public class UnitStatPanel : MonoBehaviour
 
         GameplayAbilitySystem gas = selectedView.GetComponentInParent<GameplayAbilitySystem>();
         if (gas == null || gas.OwnerContext == null) return;
-        if (!gas.OwnerContext.TryGet(AbilityRuntimeDataType.Buff, out BuffRuntimeData buffData)) return;
+        if (!gas.OwnerContext.TryGet(out BuffRuntimeData buffData)) return;
 
         string signature = BuildEffectSignature(buffData);
         if (lastEffectSignature == signature) return;

@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Battle;
 
 namespace Framework.Gameplay.Abilities.Stat
@@ -16,15 +17,15 @@ namespace Framework.Gameplay.Abilities.Stat
         /// <param name="deltaTime">渲染帧时间。</param>
         public override void AbilityUpdate(float deltaTime)
         {
-            if (data != null || !OwnerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unit)) return;
+            if (data != null || !OwnerContext.TryGet(out BattleUnitRuntimeData unit)) return;
             data = unit.Unit.StatData;
-            OwnerContext.Register(AbilityRuntimeDataType.Stat, data);
+            OwnerContext.Register(data);
         }
 
         /// <summary>解除GAS借用的引用。</summary>
         public override void AbilityDispose()
         {
-            if (data != null) OwnerContext.Unregister(AbilityRuntimeDataType.Stat, data);
+            if (data != null) OwnerContext.Unregister(data);
             data = null;
             base.AbilityDispose();
         }

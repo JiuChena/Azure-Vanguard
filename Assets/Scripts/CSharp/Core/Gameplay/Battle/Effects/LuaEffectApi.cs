@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Abilities;
 using Framework.Gameplay.Abilities.Buff;
 using Framework.Gameplay.Abilities.Stat;
@@ -16,8 +17,8 @@ namespace Framework.Gameplay.Battle
         {
             // 通过 GAS 找到施法者和战斗，再交给统一效果服务执行。
             if (ownerContext == null
-                || !ownerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData source)
-                || !ownerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData world)) return;
+                || !ownerContext.TryGet(out BattleUnitRuntimeData source)
+                || !ownerContext.TryGet(out BattleWorldRuntimeData world)) return;
 
             world.Controller?.Effects.Execute(effectId, source.Unit);
         }

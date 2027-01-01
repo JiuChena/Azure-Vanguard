@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Core.Gear
+namespace Core.Base.HSM
 {
     /// <summary>
     /// 为单个实体持有分层状态图并执行逐层中断仲裁的纯 C# 状态机。

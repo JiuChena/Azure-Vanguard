@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using BehaviorEditor;
 using Framework.Gameplay.Abilities;
 using UnityEngine;
@@ -21,7 +22,7 @@ namespace Framework.Gameplay.Battle
             Vector3 position, Quaternion rotation, Vector3 scale)
         {
             if (ownerContext == null
-                || !ownerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData behavior)
+                || !ownerContext.TryGet(out BehaviorAbilityRuntimeData behavior)
                 || !(behavior.UnitConfig is CharacterUnitConfig config)
                 || config.NormalAttackBulletPrefab == null)
             {

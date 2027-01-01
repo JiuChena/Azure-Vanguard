@@ -1,23 +1,16 @@
+using Core.Base.GAS;
 using System;
-using System.Collections.Generic;
 using Framework.Gameplay.Abilities.Stat;
 using Framework.Gameplay.Battle;
 using Framework.Gameplay.Unit;
-using UnityEngine;
 
 namespace Framework.Gameplay.Abilities.Buff
 {
     /// <summary>一个单位持有的一种效果及其资源所有权。</summary>
-    public sealed class EffectInstance
+    public sealed class EffectInstance : EffectLifetime<EffectInstance>
     {
         // 运行期唯一来源序号，避免重施加效果误撤资源。
         private static long nextIdentity;
-        // 内容申请的退订、释放动作，按逆序释放。
-        private readonly List<Action> releases = new List<Action>();
-        // 每个实例独立创建的业务内容。
-        internal IEffectContent Content;
-        // 终止流程标记。
-        private bool disposed;
         // 当前周期累计时间。
         internal float TickElapsed;
 
@@ -31,7 +24,6 @@ namespace Framework.Gameplay.Abilities.Buff
         public string ResourceId { get; }
         public int Stacks { get; internal set; } = 1;
         public float RemainingTime { get; internal set; }
-        public bool IsDisposed => disposed;
         /// <summary>持久效果已成功初始化并登记到单位效果容器。</summary>
         public bool IsRegistered { get; internal set; }
 
@@ -55,45 +47,26 @@ namespace Framework.Gameplay.Abilities.Buff
         /// <returns>配置值。</returns>
         public float Parameter(string key) => EffectDataLibrary.GetParameter(EffectId, key, Level);
 
-        /// <summary>登记实例拥有的清理动作，已销毁时立即清理。</summary>
-        /// <param name="release">退订或释放操作。</param>
-        public void Own(Action release)
-        {
-            if (release == null) return;
-            if (disposed) release();
-            else releases.Add(release);
-        }
-
         /// <summary>增加由实例统一撤销的属性修正。</summary>
         /// <param name="type">属性。</param>
         /// <param name="kind">运算类型。</param>
         /// <param name="value">修正值。</param>
         public void AddModifier(StatType type, StatModifier.ModifierType kind, float value)
         {
-            if (disposed) throw new ObjectDisposedException(nameof(EffectInstance));
+            if (IsDisposed) throw new ObjectDisposedException(nameof(EffectInstance));
             Host.StatData.AddModifier(new StatModifier(ResourceId, type, kind, value));
         }
 
-        /// <summary>终止内容并始终撤销所属修正和持有引用。</summary>
-        internal void Release()
+        /// <inheritdoc/>
+        protected override void OnReleased()
         {
-            if (disposed) return;
-            disposed = true;
-            try { Content?.Dispose(); }
-            catch (Exception exception) { Debug.LogError($"[Effect] {EffectId} 注销失败：{exception}"); }
-            finally
-            {
-                for (int i = releases.Count - 1; i >= 0; i--)
-                {
-                    try { releases[i](); }
-                    catch (Exception exception) { Debug.LogError($"[Effect] {EffectId} 资源清理失败：{exception}"); }
-                }
-                releases.Clear();
-                Host.StatData.RemoveBySource(ResourceId);
-                Content = null;
-                Source = null;
-                Host = null;
-            }
+            Host.StatData.RemoveBySource(ResourceId);
+            Source = null;
+            Host = null;
         }
+
+        /// <summary>为清理异常提供具体效果编号。</summary>
+        /// <returns>配置中的效果编号。</returns>
+        public override string ToString() => EffectId.ToString();
     }
 }

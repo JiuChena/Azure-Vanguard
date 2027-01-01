@@ -1,23 +1,24 @@
 ---
 tags: [project, gas, betterhsm, state-machine]
 created: 2026-10-14
-updated: 2026-11-15
+updated: 2026-12-19
 ---
 
 # GAS 能力与状态机（GAS × BE × BHSM）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gameplay/GAS/`（Core/UnitConfig、UnitConfigLibrary、Behavior/、Abilities/Configuration/、Display/）+ `Core/Gameplay/GAS/BetterHSM/`。SO 资产：`Assets/Settings/Ability Configurations/` 与 `Assets/Configurations/Unit/Character/`。GAS 模板 → [[06-模板/模板-GAS能力]]、[[06-模板/模板-BHSM状态]]；新状态机方案流程 → [[02-流程SOP/SOP-新加状态机方案]]；BE 表现层 → [[03-框架/行为表现-BehaviorEditor]]。
+新增能力参见 [[06-模板/模板-GAS能力]]，新增状态参见 [[06-模板/模板-BHSM状态]] 和 [[02-流程SOP/SOP-新加状态机方案]]。
 
-## 桥接总纲（2026-09-26 定稿）
+## 框架与玩法边界
 
-GAS（Mono 壳）作为 BE（纯 C# BehaviorExecutor）的每帧输出窗口，状态图（BetterHSM）经状态上下文按键驱动行为播放。
+- `Core/Base/GAS/` 的 `GameplayAbilitySystem` 按预制体列表创建运行时、转发生命周期、逆序释放。具体能力继承 `AbilityRuntime`，SO 继承 `AbilityDefinitionSO`。
+- 每个拥有者有独立的 `AbilityOwnerContext`。按注册时的泛型类型查找，每种类型一个实例。同实例重复注册无操作，另一实例占用同一类型会抛异常。可选依赖用 `TryGet(out T data)`，必需依赖用 `Get<T>()`。撤销借用时调用 `Unregister(data)`，实例不一致时保留当前数据。
+- `StatSet<TKey,TModifier>` 管理基础值副本、修正列表、按来源撤销和延迟重算。具体属性、计算公式、取整和战斗快照归 `Gameplay/GAS/Stat/`。
+- `IEffectContent<TInstance>` 约定初始化、层数变化、计时和注销。`EffectLifetime<TInstance>` 负责防重入、逆序清理和通知派生类。效果表、叠层规则、目标、属性撤销与 Lua 脚本由 `Gameplay/GAS/Buff/` 和 `Gameplay/Battle/Effects/` 接入。
+- `Core/Base/BetterHSM/` 管理通用状态图。具体状态、角色方案和注册表在 `Core/Gameplay/GAS/BetterHSM/`。
 
-- **`UnitConfig`**（SO，挂 GAS 组件"单位配置"）：`string unitId` + `unitName`（显示名准绳）+ `SerializableDictionary<string, BehaviorClip>` 行为表；键 = 叶子状态类 `public const string BehaviorKey`。纯数据（图标/阵营/数值）一律进 Excel 配置表不进 SO；角色资产用 `CharacterUnitConfig`（仅表现绑定，不再引用数值表，[[04-模块/角色养成系统]]）
-- **`Core.Gear.SerializableDictionary<TKey,TValue>`**：双平行列表 + 懒构建查询字典（长度不齐/重复键有 Log 校验），替代 Unity 不可序列化的原生 Dictionary
-- **Behavior 能力**：`BehaviorAbilitySO`（`_logBehaviorFlow`）→ `BehaviorAbilityRuntime`（建执行器、常开 Tick、注册 RuntimeData）→ `BehaviorAbilityRuntimeData.Play(key)/Stop()`（表查 clip → executor.Play；缺失分级 Log 并忽略，不崩逻辑层）
-- **播放生命周期约定**：状态 OnEnter Play、OnExit Stop；BE RuntimeData.Reset 空实现
-- **框架增量**：`AbilityRuntimeDataType.Behavior` 键、`AbilityOwnerContext` 可选 UnitConfig 参数
-- **反向事件（无需桥接）**：BE 自带完整事件执行链（[[03-框架/行为表现-BehaviorEditor]]）；需要触达玩法时按需写项目侧 ExecuteSO 子类
+## 战斗行为链路
+
+`BetterHSMAbilityRuntime` 创建执行器并注册 `BehaviorAbilityRuntimeData`。状态通过拥有者上下文取得该实例，请求播放或停止。单位配置和索引在 `Core/Gameplay/Unit/`，`UnitConfig` 用行为资产名查询 `BehaviorClip` 列表。时间事件与命中回调由 [[03-框架/行为表现-BehaviorEditor]] 执行，具体技能走 Lua。
 
 **新增角色三步**：`BetterHSMRegistrationId` 枚举加值 → `BetterHSMAbilitySchemeCatalog` 加映射 → 写 Registration 静态类；叶子状态带 BehaviorKey，UnitConfig 表对齐键名。
 
@@ -25,7 +26,7 @@ GAS（Mono 壳）作为 BE（纯 C# BehaviorExecutor）的每帧输出窗口，�
 
 ## BetterHSM 分层状态图（2026-10-14 分层改造落地）
 
-BetterHSM 从扁平图升级为真·分层图（`Core.Gear` 五文件重写，CH0221 原版 demo 零改动兼容——扁平图 = 深度 1 分层图）。smoke 断言 A-G 全绿（`AgentScripts/BetterHsmSmoke.cs`，run_script 驱动）。
+BetterHSM 从扁平图升级为真·分层图（`Core.Base.HSM` 五文件重写，CH0221 原版 demo 零改动兼容——扁平图 = 深度 1 分层图）。smoke 断言 A-G 全绿（`AgentScripts/BetterHsmSmoke.cs`，run_script 驱动）。
 
 - **层级与激活链**：状态经 `AddChild(parent, child)` 构成树，激活链恒为 root→leaf 单路径。复合状态是结构节点——只经链收 OnEnter/OnExit，**无 OnUpdate**，且**不可作为边目标或初始状态**（构建期抛错）；"进父状态"没有默认子语义，需要时另议 DefaultChild
 - **层级即优先序**：每帧沿激活链自根向叶逐层仲裁中断，父层先评、命中即止；`priority` 数值只在**同层**（同一来源状态的边）内竞争，跨层先后由激活链决定。容器 Seal 时按 priority 降序 + 注册序升序一次性排序，运行期首真即停（零分配，无运行时堆）
@@ -69,7 +70,7 @@ graph.Build(idleState);                                           // 初始状�
 
 - **架构 = 统一能力（SO + 单 Runtime），变异放 SO 配置**：`DisplayAbilitySO`（`fieldEntries` 字段条目列表 + `buffSection` 汇总段配置）→ Runtime 遍历条目产显示模型，**不做按种类的代码 Switch**——敌我差异 = 各自 SO 条目不同（角色含 CritRate/CritDmg，敌人不含），同单位喂敌人 SO → 字段集跟随 SO（验证 D 段实证）；基类非 sealed 留 virtual 逃生门；加新显示种类 = 新建一份 SO + 复用面板
 - **显示源/风格双枚举正交**：`DisplaySource`（Stat/CurrentHp/MaxHp/HpPercent/DisplayName/UnitId/Camp/Vital）× `DisplayStyle`（Number/Float/Percent/Text/Bar）纯配置组合，非行为分派；`DisplayFieldEntry` = key + label + source + statType（source==Stat 时有效）+ style
-- **数据链（对齐 Stat 懒就绪先例）**：`DisplayAbilityRuntime` 在 `AbilityUpdate` 惰性等 **BattleUnit + Stat** 两键注册后 `new DisplayRuntimeData(config, unit.Unit, statData)` → `OwnerContext.Register(Display, _displayData)`，此后每帧零开销（BuildModel 由面板拉取调用）；未预热报错一次后停摆，不阻断其他能力。`AbilityRuntimeDataType` 新增 `Display` 键
+- `DisplayAbilityRuntime` 在单位与属性数据就绪后创建 `DisplayRuntimeData`，通过 `OwnerContext.Register(_displayData)` 注册。面板按类型查询并在需要时构建显示模型。
 - **`BuildModel` 纯函数**：`DisplayRuntimeData.BuildModel()` 每次读当前值产全新模型（HP 每帧变，面板本就逐帧读），零缓存无脏标记。头部恒产（CurrentHp=unit.Hp / MaxHp=Stat final 且 >0 才用、否则回退 unit.Stats.MaxHp / HpRatio=Clamp01）；数值条目 `ApplyNumeric`（Number=FloorToInt、Float=F1、Percent=×100 整数百分比、Bar=Ratio+百分数文本）；`Modified` 标记 = Stat 源且存在同 Type modifier（面板高亮被 buff 影响的行）
 - **显示名异步回填**：`RefreshDisplayNameAsync` fire-and-forget——角色走 `UnitConfigLibrary.GetAsync` 取 config.Name；敌人走 `ConfigLoader` 查 EnemyTable row.Name；未回填前回退 UnitId；失败吞异常只告警。跨 run_script 进程缓存不定，验证脚本 B 段直构 DisplayRuntimeData 手动注入做确定性断言
 - **选中与面板**：`BattleSelection`（静态 Current，选中态比面板长寿——ESC 关面板后可重开）+ `CombatSelectionPicker`（左键点单位 → `CombatManager.TryGetUnitByView` 反查；`IsWorldClick` 点空白清选中；UI 悬停 `IsPointerOverGameObject` 不穿透）。`UnitInfoPanel`（PanelBase MVC 的 C）逐帧轮询：点击选中/清选 + `RefreshReadout`（数据链：SelectedView → GAS → OwnerContext TryGet(Display) → BuildModel → WriteText 节流渲染）；**无 EventCenter 订阅**（对齐 HsmDebugPanel）。`UnitInfoPanelView` 序列化绑定留空 + `EnsureBindings()` transform.Find 兜底，节点路径约定写注释供用户自制面板对齐

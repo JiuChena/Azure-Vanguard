@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, objectpool]
 created: 2026-10-14
-updated: 2026-12-13
+updated: 2026-12-19
 ---
 
 # 对象池（ObjectsPool）
@@ -30,8 +30,6 @@ updated: 2026-12-13
 - 需要开局预热时，由 Item 组件实现 `IPoolPrewarm.PrewarmPoolName`，与正式取用时的池名一致。模板和数量配置在 `PoolPrewarm.asset`，由 `PreloaderService` 在开板前执行。
 - `Clear(poolName)` 销毁空闲实例和该池等待定时回收的实例。持有普通活跃实例的业务方先归还，再清池，最后释放自己的资源作用域。
 - 异步回包检查实例、绑定 ID 或代数和所属面板的状态。重复绑定同一 ID 时需要能区分绑定批次或作用域。回包失效直接丢弃，旧任务不能再归还新绑定的条目。
-
-交互选项也使用 `ObjectsPool`。每个 `InteractSearcher` 用自己的池名借出选项，归还前清除图标、文字和交互事件。搜索器销毁时归还仍在显示的选项，再清掉自己的池。
 
 > 详见 [[08-踩坑与排查/池化与UI]]。
 

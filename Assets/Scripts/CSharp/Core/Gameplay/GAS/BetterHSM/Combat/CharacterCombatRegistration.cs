@@ -1,5 +1,6 @@
+using Core.Base.GAS;
 using System;
-using Core.Gear;
+using Core.Base.HSM;
 using Framework.Gameplay.Battle;
 
 namespace Framework.Gameplay.Abilities.BetterHSM.Combat
@@ -112,9 +113,7 @@ namespace Framework.Gameplay.Abilities.BetterHSM.Combat
             graph.Build(idleState);
 
             // 门控标脏入口：感知能力写完决策标志后经此触发各门控层 MarkDirty（闭包绕开泛型擦除，随 HSM 能力销毁）。
-            ownerContext.Register(
-                AbilityRuntimeDataType.HSMGate,
-                new HSMGateRuntimeData(new Action[]
+            ownerContext.Register(new HSMGateRuntimeData(new Action[]
                 {
                     () => idleState.MarkDirty(),
                     () => moveState.MarkDirty(),

@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using UnityEngine;
 
 namespace Framework.Gameplay.Abilities.Stat

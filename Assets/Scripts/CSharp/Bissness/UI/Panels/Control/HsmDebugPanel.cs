@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -140,7 +141,7 @@ public class HsmDebugPanel : PanelBase
         BetterHSMAbilityRuntimeData hsmData = null;
         if (gas != null && gas.OwnerContext != null)
         {
-            gas.OwnerContext.TryGet(AbilityRuntimeDataType.BetterHSM, out hsmData);
+            gas.OwnerContext.TryGet(out hsmData);
         }
 
         WriteText(view.unitNameText,
@@ -184,7 +185,7 @@ public class HsmDebugPanel : PanelBase
     private static string BuildStatText(GameplayAbilitySystem gas)
     {
         if (gas?.OwnerContext == null
-            || !gas.OwnerContext.TryGet(AbilityRuntimeDataType.Stat, out StatRuntimeData stat))
+            || !gas.OwnerContext.TryGet(out StatRuntimeData stat))
         {
             return "Stat: not ready";
         }
@@ -202,7 +203,7 @@ public class HsmDebugPanel : PanelBase
     private static string BuildBuffText(GameplayAbilitySystem gas)
     {
         if (gas?.OwnerContext == null
-            || !gas.OwnerContext.TryGet(AbilityRuntimeDataType.Buff, out BuffRuntimeData buffData))
+            || !gas.OwnerContext.TryGet(out BuffRuntimeData buffData))
         {
             return "Buff: not ready";
         }

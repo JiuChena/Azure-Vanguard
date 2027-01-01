@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System.Collections.Generic;
 using Framework.Gameplay.Abilities.BetterHSM.Combat;
 using Framework.Gameplay.Battle;
@@ -16,10 +17,6 @@ namespace Framework.Gameplay.Abilities
     /// </summary>
     public sealed class BattleMoveAbilityRuntime : AbilityRuntime
     {
-        // 本能力在拥有者上下文中的读取键：单位模拟状态 / HSM 上下文 / 战场共享面（攻击目标位置解析）。
-        private const AbilityRuntimeDataType UnitDataType = AbilityRuntimeDataType.BattleUnit;
-        private const AbilityRuntimeDataType HsmDataType = AbilityRuntimeDataType.BetterHSM;
-        private const AbilityRuntimeDataType WorldDataType = AbilityRuntimeDataType.BattleWorld;
         // 目的地变更检测阈值（平方距离；低于视为同一点，避免每帧重算路径）。
         private const float DestinationChangeThresholdSq = 0.0001f;
 
@@ -258,15 +255,15 @@ namespace Framework.Gameplay.Abilities
         // 惰性采集依赖：单位状态与 HSM 上下文，并对齐代理出生位置。
         private bool TryAcquireDependencies()
         {
-            if (!OwnerContext.TryGet(UnitDataType, out BattleUnitRuntimeData unitData)) return false;
-            if (!OwnerContext.TryGet(HsmDataType, out BetterHSMAbilityRuntimeData hsmData)) return false;
+            if (!OwnerContext.TryGet(out BattleUnitRuntimeData unitData)) return false;
+            if (!OwnerContext.TryGet(out BetterHSMAbilityRuntimeData hsmData)) return false;
 
             _unit = unitData.Unit;
             _hsmData = hsmData;
             _hasDestination = false;
 
             // 战场面软依赖：移动不依赖它，仅攻击转向用；未注册则转向静默停摆（移动照常）。
-            _worldData = OwnerContext.TryGet(WorldDataType, out BattleWorldRuntimeData worldData) ? worldData : null;
+            _worldData = OwnerContext.TryGet(out BattleWorldRuntimeData worldData) ? worldData : null;
 
             // 敌人路线制手动位移不需要代理（HSM 已就绪，后续帧走手动分支）。
             if (_unit.Camp == BattleCamp.Enemy) return true;

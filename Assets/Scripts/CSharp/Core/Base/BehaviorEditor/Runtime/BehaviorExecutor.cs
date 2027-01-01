@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Framework.Gameplay.Abilities;
+using Core.Base.GAS;
 using UnityEngine;
 
 namespace BehaviorEditor
@@ -12,7 +12,7 @@ namespace BehaviorEditor
     {
         // 行为播放宿主对象，用于轨道解析和日志关联。
         private readonly GameObject ownerGameObject;
-        // 宿主 GAS 能力上下文（技能方案第 0 步：Play 注入，随执行上下文传给效果段）。
+        // 由调用方在播放时提供，随执行上下文传给各轨道。
         private AbilityOwnerContext ownerContext;
         // 是否输出行为播放头的开始、停止、完成与循环日志。
         private readonly bool logBehaviorFlow;
@@ -58,9 +58,7 @@ namespace BehaviorEditor
         /// 播放指定行为；会先停止旧行为并创建本次播放专用的轨道执行器。
         /// </summary>
         /// <param name="clip">待播放行为；为 null 时停止当前行为。</param>
-        /// <param name="ownerContext">宿主 GAS 能力上下文（注入执行上下文供效果段访问能力）；允许为 null。</param>
-        /// <remarks>项目硬约束（2026-11-05）：角色战斗 BehaviorClip 只能由 BHSM 状态（经 BehaviorAbilityRuntimeData.Play）播放；
-        /// CombatManager/MonoBehaviour/其他系统禁止直接调用本方法播放角色战斗 clip。验证脚本测试夹具除外。</remarks>
+        /// <param name="ownerContext">宿主的能力上下文，无能力系统时可为空。</param>
         public void Play(BehaviorClip clip, AbilityOwnerContext ownerContext = null)
         {
             if (clip == null)

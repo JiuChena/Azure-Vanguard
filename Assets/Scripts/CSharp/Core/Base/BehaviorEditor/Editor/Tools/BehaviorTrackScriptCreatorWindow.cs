@@ -19,10 +19,10 @@ namespace BehaviorEditor
         private const string EditorFolderPreferenceKey = "BehaviorEditor.NewTrackScripts.EditorFolder";
         // 默认运行时生成路径，按当前 BehaviorEditor 轨道目录组织。
         private const string DefaultRuntimeFolder =
-            "Assets/_Project/Scripts/CSharp/Core/Gameplay/BehaviorEditor/Tracks";
+            "Assets/Scripts/CSharp/Core/Base/BehaviorEditor/Tracks";
         // 默认编辑器生成路径，按当前 BehaviorEditor 编译器目录组织。
         private const string DefaultEditorFolder =
-            "Assets/_Project/Editor/Gameplay/BehaviorEditor/TimelineCompilation";
+            "Assets/Scripts/CSharp/Core/Base/BehaviorEditor/Editor/TimelineCompilation";
         // 当前运行时脚本的父文件夹资产路径。
         private string runtimeFolderPath;
         // 当前编辑器脚本的父文件夹资产路径。
@@ -46,6 +46,9 @@ namespace BehaviorEditor
             window.editorFolderPath = EditorPrefs.GetString(
                 EditorFolderPreferenceKey,
                 DefaultEditorFolder);
+            // 旧版本保存的路径可能已随模块迁移失效，保留仍有效的自定义目录。
+            if (!AssetDatabase.IsValidFolder(window.runtimeFolderPath)) window.runtimeFolderPath = DefaultRuntimeFolder;
+            if (!AssetDatabase.IsValidFolder(window.editorFolderPath)) window.editorFolderPath = DefaultEditorFolder;
             window.trackName = string.Empty;
             window.focusTrackName = true;
             window.minSize = new Vector2(500f, 250f);

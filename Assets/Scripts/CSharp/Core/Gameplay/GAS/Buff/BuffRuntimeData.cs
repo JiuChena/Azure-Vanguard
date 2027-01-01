@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using Framework.Gameplay.Abilities.Stat;
@@ -64,7 +65,7 @@ namespace Framework.Gameplay.Abilities.Buff
         /// <param name="level">等级。</param>
         /// <param name="factory">内容工厂。</param>
         /// <returns>持久实例或空。</returns>
-        public EffectInstance RegisterDefinition(EffectRow definition, BattleUnitState source, int level, Func<IEffectContent> factory)
+        public EffectInstance RegisterDefinition(EffectRow definition, BattleUnitState source, int level, Func<IEffectContent<EffectInstance>> factory)
         {
             if (resetting) return null;
             if (definition == null || factory == null) throw new ArgumentNullException();

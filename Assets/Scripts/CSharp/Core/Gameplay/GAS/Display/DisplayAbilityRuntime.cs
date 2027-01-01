@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using Core.Base;
 using Framework.Gameplay.Abilities.Stat;
@@ -10,17 +11,13 @@ namespace Framework.Gameplay.Abilities.Display
     /// <summary>
     /// 显示能力运行时：向上下文提供 <see cref="DisplayRuntimeData"/>。
     /// 时序对齐 StatAbilityRuntime（GAS Awake 早于 ② 出生注册）——Update 惰性等待
-    /// BattleUnit 与 Stat 两键就绪后建显示数据并注册（AbilityRuntimeDataType.Display），
+    /// 单位与属性数据就绪后创建并注册显示数据，
     /// 此后每帧零开销（BuildModel 由面板拉取调用，能力本身不做事）。
     /// 就绪时异步回填显示名（fire-and-forget：角色 UnitConfig.Name / 敌人 EnemyRow.Name；
     /// 未回填前显示模型回退 UnitId）。数据未就绪报错一次后停摆，不阻断其他能力。
     /// </summary>
     public class DisplayAbilityRuntime : AbilityRuntime
     {
-        // 读取键（② 单位模拟状态 / Stat 属性数据）与注册键（显示数据）。
-        private const AbilityRuntimeDataType UnitDataType = AbilityRuntimeDataType.BattleUnit;
-        private const AbilityRuntimeDataType StatDataType = AbilityRuntimeDataType.Stat;
-        private const AbilityRuntimeDataType DisplayDataType = AbilityRuntimeDataType.Display;
 
         // 当前能力的静态配置（字段条目列表 = 显示方案，敌我差异所在）。
         private readonly DisplayAbilitySO _configuration;
@@ -46,11 +43,11 @@ namespace Framework.Gameplay.Abilities.Display
         public override void AbilityUpdate(float deltaTime)
         {
             if (_displayData != null) return;
-            if (!OwnerContext.TryGet(UnitDataType, out BattleUnitRuntimeData unitData)) return;
-            if (!OwnerContext.TryGet(StatDataType, out StatRuntimeData statData)) return;
+            if (!OwnerContext.TryGet(out BattleUnitRuntimeData unitData)) return;
+            if (!OwnerContext.TryGet(out StatRuntimeData statData)) return;
 
             _displayData = new DisplayRuntimeData(_configuration, unitData.Unit, statData);
-            OwnerContext.Register(DisplayDataType, _displayData);
+            OwnerContext.Register(_displayData);
             RefreshDisplayNameAsync(unitData.Unit);
         }
 

@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base.HSM
 {
     /// <summary>
     /// 状态的持久运行时基类，保存实体上下文、父子关系和本状态的中断容器。

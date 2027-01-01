@@ -1,6 +1,6 @@
 using System;
 
-namespace Core.Gear
+namespace Core.Base.HSM
 {
     /// <summary>
     /// 表示一条从当前状态指向目标状态的中断条件转换边。

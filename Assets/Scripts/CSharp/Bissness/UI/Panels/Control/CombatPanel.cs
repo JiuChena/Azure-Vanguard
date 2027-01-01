@@ -171,9 +171,9 @@ public class CombatPanel : PanelBase
     protected override void OnDestroy()
     {
         ReleaseManualPause();
-        if (draggingSlot != -1)
+        if (draggingSlot != -1 && CombatService.TryGetExisting(out var battle))
         {
-            CombatService.Instance.CancelDeployDrag();
+            battle.CancelDeployDrag();
         }
         EventCenter.Instance.Unregister(EventNames.BattlePointChanged, onPointsChanged);
         EventCenter.Instance.Unregister(EventNames.BattleWaveChanged, onWaveChanged);
@@ -529,7 +529,8 @@ public class CombatPanel : PanelBase
     private void ReleaseManualPause()
     {
         if (manualPauseSession == 0) return;
-        CombatService.Instance.ReleasePause(ManualPauseSource, manualPauseSession);
+        if (CombatService.TryGetExisting(out var battle))
+            battle.ReleasePause(ManualPauseSource, manualPauseSession);
         manualPauseSession = 0;
     }
 }

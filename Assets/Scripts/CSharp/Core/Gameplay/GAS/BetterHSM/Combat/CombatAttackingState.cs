@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base.HSM;
 
 namespace Framework.Gameplay.Abilities.BetterHSM.Combat
 {

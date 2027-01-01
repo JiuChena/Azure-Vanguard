@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -5,7 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using BehaviorEditor;
-using Core.Gear;
+using Core.Base.HSM;
 using Core.Base;
 using UnityEditor;
 using Framework.Gameplay.Abilities;
@@ -178,15 +179,14 @@ public static class VerifySkillEnergy
         graph.From(attackEndState).To(moveState, () => attackEndState.SegmentFinished && ctx.IsMoving, priority: 10);
         graph.From(deathState).To(idleState, () => deathState.SegmentFinished && !ctx.Downed, priority: 10);
         graph.Build(moveState);
-        owner.Register(AbilityRuntimeDataType.BetterHSM,
-            new BetterHSMAbilityRuntimeData(new BetterHSMAbilityContext<EnemyMeleeStateContext>(ctx, hsm)));
-        owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
-        owner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(controller));
+        owner.Register(new BetterHSMAbilityRuntimeData(new BetterHSMAbilityContext<EnemyMeleeStateContext>(ctx, hsm)));
+        owner.Register(new BattleUnitRuntimeData(unit));
+        owner.Register(new BattleWorldRuntimeData(controller));
         // 感知层技能意图需 Buff 能力就绪（BuffAbilityRuntime 懒就绪）——注册 Stat + Buff 键模拟已就绪
-        owner.Register(AbilityRuntimeDataType.Stat, unit.StatData);
-        owner.Register(AbilityRuntimeDataType.Buff, new BuffRuntimeData(unit, controller));
+        owner.Register(unit.StatData);
+        owner.Register(new BuffRuntimeData(unit, controller));
         var unitConfig = AssetDatabase.LoadAssetAtPath<CharacterUnitConfig>("Assets/Configurations/Unit/Character/CH0221.asset");
-        owner.Register(AbilityRuntimeDataType.Behavior, new BehaviorAbilityRuntimeData(new BehaviorExecutor(null, false), unitConfig, null, owner));
+        owner.Register(new BehaviorAbilityRuntimeData(new BehaviorExecutor(null, false), unitConfig, null, owner));
         var perception = new PerceptionAbilityRuntime(perceptionConfig);
         perception.AbilityInit(owner);
 
@@ -217,10 +217,9 @@ public static class VerifySkillEnergy
         enemyGraph.AddState(enemyIdle).AddState(enemyMove);
         enemyGraph.From(enemyIdle).To(enemyMove, () => enemyCtx.IsMoving, priority: 10);
         enemyGraph.Build(enemyMove);
-        enemyOwner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(enemyUnit));
-        enemyOwner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(controller));
-        enemyOwner.Register(AbilityRuntimeDataType.BetterHSM,
-            new BetterHSMAbilityRuntimeData(new BetterHSMAbilityContext<EnemyMeleeStateContext>(enemyCtx, enemyHsm)));
+        enemyOwner.Register(new BattleUnitRuntimeData(enemyUnit));
+        enemyOwner.Register(new BattleWorldRuntimeData(controller));
+        enemyOwner.Register(new BetterHSMAbilityRuntimeData(new BetterHSMAbilityContext<EnemyMeleeStateContext>(enemyCtx, enemyHsm)));
         var enemyPerception = new PerceptionAbilityRuntime(perceptionConfig);
         enemyPerception.AbilityInit(enemyOwner);
         enemyPerception.AbilityUpdate(0.1f);

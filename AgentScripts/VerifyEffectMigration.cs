@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -275,8 +276,8 @@ public static class VerifyEffectMigration
         {
             using var scope = new BattleScope();
             var owner = new AbilityOwnerContext(view);
-            owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(scope.Caster));
-            owner.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(scope.Battle));
+            owner.Register(new BattleUnitRuntimeData(scope.Caster));
+            owner.Register(new BattleWorldRuntimeData(scope.Battle));
             var casterEffects = scope.Battle.Effects.GetOrCreate(scope.Caster);
             var allyEffects = scope.Battle.Effects.GetOrCreate(scope.Ally);
 
@@ -463,18 +464,18 @@ public static class VerifyEffectMigration
     private static void VerifyGasBorrowing(CombatService battle, BattleUnitState unit)
     {
         var context = new AbilityOwnerContext(null);
-        context.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
-        context.Register(AbilityRuntimeDataType.BattleWorld, new BattleWorldRuntimeData(battle));
+        context.Register(new BattleUnitRuntimeData(unit));
+        context.Register(new BattleWorldRuntimeData(battle));
         var stat = new StatAbilityRuntime(null); stat.AbilityInit(context); stat.AbilityUpdate(0.01f);
         var effect = new BuffAbilityRuntime(); effect.AbilityInit(context); effect.AbilityUpdate(0.01f);
-        context.TryGet(AbilityRuntimeDataType.Stat, out StatRuntimeData statData);
-        context.TryGet(AbilityRuntimeDataType.Buff, out BuffRuntimeData effectData);
+        context.TryGet(out StatRuntimeData statData);
+        context.TryGet(out BuffRuntimeData effectData);
         Check("GAS和模拟借用同份属性与容器", ReferenceEquals(unit.StatData, statData) && ReferenceEquals(battle.Effects.GetOrCreate(unit), effectData));
         EffectInstance timed = effectData.Register(2210202, unit, 1);
         effect.AbilityUpdate(5f);
         Check("渲染帧不重复驱动模拟计时", Near(timed.RemainingTime, 10f));
         effect.AbilityDispose(); stat.AbilityDispose();
-        Check("GAS借用释放不销毁模拟存续效果", effectData.TryGet(2210202, out _) && !context.TryGet<BuffRuntimeData>(AbilityRuntimeDataType.Buff, out _));
+        Check("GAS借用释放不销毁模拟存续效果", effectData.TryGet(2210202, out _) && !context.TryGet<BuffRuntimeData>(out _));
     }
 
     #endregion
@@ -531,7 +532,7 @@ public static class VerifyEffectMigration
     }
 
     /// <summary>可注入重入与异常的测试内容。</summary>
-    private sealed class Probe : IEffectContent
+    private sealed class Probe : IEffectContent<EffectInstance>
     {
         // 所属实例。
         private EffectInstance instance;

@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Battle;
 
 namespace Framework.Gameplay.Abilities.Buff
@@ -12,18 +13,18 @@ namespace Framework.Gameplay.Abilities.Buff
         /// <param name="deltaTime">渲染帧时间，不用于效果计时。</param>
         public override void AbilityUpdate(float deltaTime)
         {
-            if (!OwnerContext.TryGet(AbilityRuntimeDataType.BattleUnit, out BattleUnitRuntimeData unit)
-                || !OwnerContext.TryGet(AbilityRuntimeDataType.BattleWorld, out BattleWorldRuntimeData world)) return;
+            if (!OwnerContext.TryGet(out BattleUnitRuntimeData unit)
+                || !OwnerContext.TryGet(out BattleWorldRuntimeData world)) return;
             if (data == null)
             {
                 data = world.Controller.Effects.GetOrCreate(unit.Unit);
-                OwnerContext.Register(AbilityRuntimeDataType.Buff, data);
+                OwnerContext.Register(data);
             }
         }
 
         public override void AbilityOnDisable()
         {
-            if (data != null) OwnerContext.Unregister(AbilityRuntimeDataType.Buff, data);
+            if (data != null) OwnerContext.Unregister(data);
             data = null;
         }
 

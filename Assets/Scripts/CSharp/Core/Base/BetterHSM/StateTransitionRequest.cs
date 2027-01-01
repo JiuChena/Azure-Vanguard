@@ -1,4 +1,4 @@
-namespace Core.Gear
+namespace Core.Base.HSM
 {
     /// <summary>
     /// 保存当前帧仲裁胜出的状态转换结果。

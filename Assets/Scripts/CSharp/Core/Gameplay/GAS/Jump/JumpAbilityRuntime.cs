@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Abilities.Configuration;
 using Framework.Gameplay.Abilities.Input;
 using UnityEngine;
@@ -11,8 +12,6 @@ namespace Framework.Gameplay.Abilities
         private readonly JumpAbilitySO _configuration;
         // 当前能力向其他能力公开的运行时数据。
         private JumpAbilityRuntimeData _runtimeData;
-        // 当前能力运行时数据在拥有者上下文中的注册键。
-        private const AbilityRuntimeDataType RuntimeDataType = AbilityRuntimeDataType.Jump;
 
         public CharacterController cc;
 
@@ -32,7 +31,7 @@ namespace Framework.Gameplay.Abilities
 
             // 创建并注册当前能力向其他能力公开的运行时数据。
             _runtimeData = new JumpAbilityRuntimeData();
-            OwnerContext.Register(RuntimeDataType, _runtimeData);
+            OwnerContext.Register(_runtimeData);
             
             cc = ownerContext.Owner.GetComponent<CharacterController>();
         }
@@ -59,7 +58,7 @@ namespace Framework.Gameplay.Abilities
             }
             else _runtimeData.isGrounded = false;
             
-            if (OwnerContext.Get<InputRuntimeData>(AbilityRuntimeDataType.Input).ConsumePressed(InputButton.Jump) && _runtimeData.isGrounded)
+            if (OwnerContext.Get<InputRuntimeData>().ConsumePressed(InputButton.Jump) && _runtimeData.isGrounded)
             {
                 _runtimeData.ySpeed = _configuration.JumpSpeed;
             }
@@ -90,7 +89,7 @@ namespace Framework.Gameplay.Abilities
         public override void AbilityDispose()
         {
             AbilityOnDisable();
-            OwnerContext?.Unregister(RuntimeDataType, _runtimeData);
+            OwnerContext?.Unregister(_runtimeData);
             _runtimeData = null;
             base.AbilityDispose();
         }

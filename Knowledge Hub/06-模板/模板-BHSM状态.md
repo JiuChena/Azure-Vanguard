@@ -1,19 +1,19 @@
 ---
 tags: [project, template, betterhsm, state-machine]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-19
 ---
 
 # 模板-BHSM状态
 
 > BetterHSM 状态类 + Registration 工厂骨架。流程见 [[02-流程SOP/SOP-新加状态机方案]]；分层语义与硬约束见 [[04-模块/GAS-能力与状态机]]；先例：`GAS/BetterHSM/Test/CH0221/CH0221TestHierarchicalRegistration.cs`。
-> **命名空间 `Core.Gear`**——漏 using 高发（BetterHsmSmoke 曾 CS0246 全红）。
+> **命名空间 `Core.Base.HSM`**——漏 using 高发（BetterHsmSmoke 曾 CS0246 全红）。
 > **硬约束（2026-11-05）**：角色战斗 BehaviorClip 只能由 BHSM 状态 `OnEnter` 通过 `Context.PlayBehavior(BehaviorKey)` 播放；外部（CombatManager/MonoBehaviour/其他系统）**禁止**直接 `BehaviorExecutor.Play` / `BehaviorAbilityRuntimeData.Play`。一次性 clip（Talent 等）同样必须建状态 + 完成度门禁，禁止外部定时器补播/回 Idle。验证脚本夹具除外。
 
 ## 状态类骨架
 
 ```csharp
-using Core.Gear;   // BetterHSM/StateBase/StateGraphBuilder 全在此
+using Core.Base.HSM;   // BetterHSM/StateBase/StateGraphBuilder 全在此
 
 /// <summary>叶子状态基类（项目内可再抽象公共字段）。</summary>
 public abstract class MyStateBase : StateBase<MyContext>
@@ -97,7 +97,7 @@ public enum BetterHSMRegistrationId { /* ... */ CH0221TestHierarchical, MyNewSch
 
 ## 检查单
 
-- [ ] `using Core.Gear`
+- [ ] `using Core.Base.HSM`
 - [ ] 每节点独立类（类型唯一注册约束）
 - [ ] 复合状态：无 OnUpdate / 不做边目标 / 不做初始状态
 - [ ] 边目标全是叶子；初始状态是叶子

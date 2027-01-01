@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
-using Core.Gear;
+using Core.Base.HSM;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -16,7 +16,7 @@ namespace BehaviorTreeCompareToBHSMTest
     // 为什么是单文件：本工程当前被既有未完成改动（Talents_CH0221 / CombatEffectService 等）
     // 阻断编译，Assembly-CSharp 无法重建。UnityCLI 的 run_script 只能对"单个文件"做独立编译，
     // 因此测试全部代码收在这一个文件里，由编辑器已加载的旧 Assembly-CSharp.dll 提供
-    // Core.Gear.BetterHSM 依赖。工程恢复可编译后，本文件会正常并入 Assembly-CSharp。
+    // Core.Base.HSM.BetterHSM 依赖。工程恢复可编译后，本文件会正常并入 Assembly-CSharp。
     //
     // 用法：
     //   unity.exe command run_script --project-path "<项目根>" \

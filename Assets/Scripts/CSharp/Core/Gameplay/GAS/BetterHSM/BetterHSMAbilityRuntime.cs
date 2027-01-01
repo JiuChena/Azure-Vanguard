@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using BehaviorEditor;
 using Framework.Gameplay.Abilities.Configuration;
 
@@ -12,14 +13,10 @@ namespace Framework.Gameplay.Abilities
         private BehaviorExecutor _executor;
         // 当前实体 BE 播放入口：按键查 UnitConfig 行为表并驱动执行器。
         private BehaviorAbilityRuntimeData _behaviorData;
-        // BE 播放入口在拥有者上下文中的注册键。
-        private const AbilityRuntimeDataType BehaviorDataType = AbilityRuntimeDataType.Behavior;
         // 当前实体创建并由本能力唯一驱动的状态机运行时包装。
         private BetterHSMAbilityContext _abilityContext;
         // 当前能力向其他能力公开的运行时数据。
         private BetterHSMAbilityRuntimeData _runtimeData;
-        // 当前能力运行时数据在拥有者上下文中的注册键。
-        private const AbilityRuntimeDataType RuntimeDataType = AbilityRuntimeDataType.BetterHSM;
 
         /// <summary>创建 BetterHSM 能力运行时并保存配置引用。</summary>
         /// <param name="configuration">BetterHSM 能力配置资产。</param>
@@ -40,14 +37,14 @@ namespace Framework.Gameplay.Abilities
             // 建 BE 播放执行器与播放入口（状态 OnEnter 经上下文按键播放同名 clip；UnitConfig 未配置时播放请求报错跳过）。
             _executor = new BehaviorExecutor(OwnerContext.Owner, false);
             _behaviorData = new BehaviorAbilityRuntimeData(_executor, _configuration.UnitConfig, OwnerContext.Owner, OwnerContext);
-            OwnerContext.Register(BehaviorDataType, _behaviorData);
+            OwnerContext.Register(_behaviorData);
 
             // 按 SO 选择的顶层分类创建当前实体独有的状态图。
             _abilityContext = BetterHSMAbilitySchemeCatalog.Create(_configuration.EntityCategory, _configuration.RegistrationId, ownerContext);
 
             // 将只读查询入口注册给其他能力或其他实体使用。
             _runtimeData = new BetterHSMAbilityRuntimeData(_abilityContext);
-            OwnerContext.Register(RuntimeDataType, _runtimeData);
+            OwnerContext.Register(_runtimeData);
         }
 
         /// <summary>执行能力普通帧逻辑。</summary>
@@ -64,10 +61,10 @@ namespace Framework.Gameplay.Abilities
         public override void AbilityDispose()
         {
             // 先撤销对外入口，再停播并释放状态机及其所有状态实例。
-            OwnerContext?.Unregister(BehaviorDataType, _behaviorData);
-            OwnerContext?.Unregister(RuntimeDataType, _runtimeData);
+            OwnerContext?.Unregister(_behaviorData);
+            OwnerContext?.Unregister(_runtimeData);
             // 撤销注册工厂建图时注册的门控标脏入口（无门控方案未注册，静默）。
-            OwnerContext?.Unregister(AbilityRuntimeDataType.HSMGate);
+            OwnerContext?.Unregister<HSMGateRuntimeData>();
             _executor?.Stop();
             _executor = null;
             _behaviorData = null;

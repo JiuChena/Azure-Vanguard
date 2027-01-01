@@ -7,7 +7,7 @@ namespace Framework.Gameplay.Abilities.Editor
         private static string BuildAbilitySO(string abilityName)
         {
             string assetName = $"{abilityName}Ability";
-            return $@"using Framework.Gameplay.Abilities;
+            return $@"using Core.Base.GAS;
 using UnityEngine;
 
 namespace Framework.Gameplay.Abilities.Configuration
@@ -30,7 +30,9 @@ namespace Framework.Gameplay.Abilities.Configuration
         /// <summary>生成能力运行时数据脚本内容。</summary>
         private static string BuildAbilityRuntimeData(string abilityName)
         {
-            return $@"namespace Framework.Gameplay.Abilities
+            return $@"using Core.Base.GAS;
+
+namespace Framework.Gameplay.Abilities
 {{
     /// <summary>保存 {abilityName} 能力向其他能力公开的运行时数据。</summary>
     public sealed class {abilityName}AbilityRuntimeData : IAbilityRuntimeData
@@ -47,7 +49,8 @@ namespace Framework.Gameplay.Abilities.Configuration
         /// <summary>生成能力运行时脚本内容。</summary>
         private static string BuildAbilityRuntime(string abilityName)
         {
-            return $@"using Framework.Gameplay.Abilities.Configuration;
+            return $@"using Core.Base.GAS;
+using Framework.Gameplay.Abilities.Configuration;
 
 namespace Framework.Gameplay.Abilities
 {{
@@ -58,8 +61,6 @@ namespace Framework.Gameplay.Abilities
         private readonly {abilityName}AbilitySO _configuration;
         // 当前能力向其他能力公开的运行时数据。
         private {abilityName}AbilityRuntimeData _runtimeData;
-        // 当前能力运行时数据在拥有者上下文中的注册键。
-        private const AbilityRuntimeDataType RuntimeDataType = AbilityRuntimeDataType.{abilityName};
 
         /// <summary>创建 {abilityName} 能力运行时并保存配置引用。</summary>
         /// <param name=""configuration"">{abilityName} 能力配置资产。</param>
@@ -77,7 +78,7 @@ namespace Framework.Gameplay.Abilities
 
             // 创建并注册当前能力向其他能力公开的运行时数据。
             _runtimeData = new {abilityName}AbilityRuntimeData();
-            OwnerContext.Register(RuntimeDataType, _runtimeData);
+            OwnerContext.Register(_runtimeData);
         }}
 
         /// <summary>清空能力启用前的运行时状态。</summary>
@@ -119,7 +120,7 @@ namespace Framework.Gameplay.Abilities
         public override void AbilityDispose()
         {{
             AbilityOnDisable();
-            OwnerContext?.Unregister(RuntimeDataType, _runtimeData);
+            OwnerContext?.Unregister(_runtimeData);
             _runtimeData = null;
             base.AbilityDispose();
         }}

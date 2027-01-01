@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Core.Gear
+namespace Core.Base.HSM
 {
     /// <summary>
     /// 保存单个来源状态的中断边，并在每帧仲裁唯一胜者。

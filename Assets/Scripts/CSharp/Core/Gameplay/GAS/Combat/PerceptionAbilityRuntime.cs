@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Core.Base;
 using Framework.Gameplay.Abilities.BetterHSM.Combat;
 using Framework.Gameplay.Abilities.Stat;
@@ -18,11 +19,6 @@ namespace Framework.Gameplay.Abilities
     /// </summary>
     public sealed class PerceptionAbilityRuntime : AbilityRuntime
     {
-        // 本能力在拥有者上下文中的读取键：单位模拟状态 / 战场共享面 / HSM 上下文 / HSM 门控入口。
-        private const AbilityRuntimeDataType UnitDataType = AbilityRuntimeDataType.BattleUnit;
-        private const AbilityRuntimeDataType WorldDataType = AbilityRuntimeDataType.BattleWorld;
-        private const AbilityRuntimeDataType HsmDataType = AbilityRuntimeDataType.BetterHSM;
-        private const AbilityRuntimeDataType GateDataType = AbilityRuntimeDataType.HSMGate;
 
         // 当前能力的静态配置。
         private readonly PerceptionAbilitySO _configuration;
@@ -133,7 +129,7 @@ namespace Framework.Gameplay.Abilities
         private SkillSlot ChooseSkill(bool hasTarget, bool isMoving)
         {
             if (_chooseSkill == null || _unit.CastingSkillId != 0 ||
-                !OwnerContext.TryGet(AbilityRuntimeDataType.Buff, out BuffRuntimeData _)) return SkillSlot.None;
+                !OwnerContext.TryGet(out BuffRuntimeData _)) return SkillSlot.None;
 
             BattleUnitStats stats = _unit.Stats;
             CombatResourceService resources = _controller.Resources;
@@ -190,8 +186,8 @@ namespace Framework.Gameplay.Abilities
         // 惰性采集依赖：单位状态/战场面（②注册）与 HSM 上下文（BHSM 能力初始化注册）。
         private bool TryAcquireDependencies()
         {
-            if (!OwnerContext.TryGet(UnitDataType, out BattleUnitRuntimeData unitData)) return false;
-            if (!OwnerContext.TryGet(WorldDataType, out BattleWorldRuntimeData worldData)) return false;
+            if (!OwnerContext.TryGet(out BattleUnitRuntimeData unitData)) return false;
+            if (!OwnerContext.TryGet(out BattleWorldRuntimeData worldData)) return false;
 
             // 战场数据全战斗不变，首次接线一次（控制器内单位列表实例稳定）。
             if (!_intentContextWired)
@@ -207,7 +203,7 @@ namespace Framework.Gameplay.Abilities
             _unit = unitData.Unit;
 
             // HSM 上下文：非战斗上下文属配置缺陷，报错一次后整能力停摆。
-            if (!OwnerContext.TryGet(HsmDataType, out BetterHSMAbilityRuntimeData hsmData)) return false;
+            if (!OwnerContext.TryGet(out BetterHSMAbilityRuntimeData hsmData)) return false;
             if (!(hsmData.AbilityContext.StateContext is CombatStateContext stateContext))
             {
                 if (!_stateContextTypeLogged)
@@ -222,7 +218,7 @@ namespace Framework.Gameplay.Abilities
             _stateContext = stateContext;
             _unit = unitData.Unit;
             if (_unit.Camp == BattleCamp.Character &&
-                OwnerContext.TryGet(AbilityRuntimeDataType.Behavior, out BehaviorAbilityRuntimeData behavior))
+                OwnerContext.TryGet(out BehaviorAbilityRuntimeData behavior))
             {
                 _characterConfig = behavior.UnitConfig as CharacterUnitConfig;
                 if (_characterConfig != null && _characterConfig.SkillPolicy != null)
@@ -243,7 +239,7 @@ namespace Framework.Gameplay.Abilities
             }
 
             // 门控入口：注册工厂在建图后注册；未启用门控的 HSM 没有，感知退化为仅写标志。
-            OwnerContext.TryGet(GateDataType, out _gate);
+            OwnerContext.TryGet(out _gate);
             return true;
         }
     }

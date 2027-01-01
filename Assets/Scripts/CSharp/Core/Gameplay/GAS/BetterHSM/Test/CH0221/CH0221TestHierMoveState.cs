@@ -1,4 +1,4 @@
-using Core.Gear;
+using Core.Base.HSM;
 using UnityEngine;
 
 namespace Framework.Gameplay.Abilities.BetterHSM.Test

@@ -1,4 +1,4 @@
-using Framework.Gameplay.Abilities;
+using Core.Base.GAS;
 using UnityEngine;
 
 namespace BehaviorEditor
@@ -17,7 +17,7 @@ namespace BehaviorEditor
         /// <summary>释放停止播放或循环结束时的 Lua 实例。</summary>
         internal void ReleaseLua() => luaCallbacks?.Dispose();
 
-        /// <summary>宿主 GAS 能力上下文（技能方案第 0 步：BHSM 能力创建 data 时注入，效果段直接访问能力）。</summary>
+        /// <summary>播放时由调用方传入的可选能力上下文。</summary>
         public AbilityOwnerContext OwnerContext { get; }
 
         /// <summary>行为宿主对象。</summary>

@@ -92,7 +92,7 @@ namespace XLua.CSObjectWrap
             
                 
                 {
-                    Framework.Gameplay.Abilities.AbilityOwnerContext _ownerContext = (Framework.Gameplay.Abilities.AbilityOwnerContext)translator.GetObject(L, 1, typeof(Framework.Gameplay.Abilities.AbilityOwnerContext));
+                    Core.Base.GAS.AbilityOwnerContext _ownerContext = (Core.Base.GAS.AbilityOwnerContext)translator.GetObject(L, 1, typeof(Core.Base.GAS.AbilityOwnerContext));
                     int _effectId = LuaAPI.xlua_tointeger(L, 2);
                     
                     Framework.Gameplay.Battle.LuaEffectApi.TriggerFromBehavior( _ownerContext, _effectId );

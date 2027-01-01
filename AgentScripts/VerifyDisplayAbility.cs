@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -158,24 +159,24 @@ public static class VerifyDisplayAbility
         var owner = new AbilityOwnerContext(null);
         AbilityRuntime ability = so.CreateRuntime();
         ability.AbilityInit(owner);
-        owner.Register(AbilityRuntimeDataType.BattleUnit, new BattleUnitRuntimeData(unit));
-        owner.Register(AbilityRuntimeDataType.Stat, stat);
+        owner.Register(new BattleUnitRuntimeData(unit));
+        owner.Register(stat);
 
         // 数据键未齐 → 一帧不建数据（模拟 GAS Awake 早于出生注册的惰性等待）
         var ownerEarly = new AbilityOwnerContext(null);
         AbilityRuntime early = so.CreateRuntime();
         early.AbilityInit(ownerEarly);
         early.AbilityUpdate(0.016f);
-        Check("C1 未就绪不注册不误炸", !ownerEarly.TryGet<DisplayRuntimeData>(AbilityRuntimeDataType.Display, out _));
+        Check("C1 未就绪不注册不误炸", !ownerEarly.TryGet<DisplayRuntimeData>(out _));
 
         // 数据键齐 → 一帧建数据并注册 Display 键
         ability.AbilityUpdate(0.016f);
         Check("C2 能力建数据并注册 Display 键",
-            owner.TryGet(AbilityRuntimeDataType.Display, out DisplayRuntimeData wired) && wired != null);
+            owner.TryGet(out DisplayRuntimeData wired) && wired != null);
 
         // 重复帧幂等（_displayData 非 null 短路，不重复注册抛异常）
         ability.AbilityUpdate(0.016f);
-        Check("C3 重复帧幂等", owner.TryGet<DisplayRuntimeData>(AbilityRuntimeDataType.Display, out _));
+        Check("C3 重复帧幂等", owner.TryGet<DisplayRuntimeData>(out _));
 
         // 模型可读：头部 + 条目取数（显示名 = UnitId 兜底或缓存配置名，不断言具体值——异步回填不定）
         DisplayModel model = wired.BuildModel();

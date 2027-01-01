@@ -1,3 +1,4 @@
+using Core.Base.GAS;
 using Framework.Gameplay.Abilities.Configuration;
 using Framework.Gameplay.Abilities.Input;
 using UnityEngine;
@@ -11,8 +12,6 @@ namespace Framework.Gameplay.Abilities
         private readonly SprintAbilitySO _configuration;
         // 当前能力向其他能力公开的运行时数据。
         private SprintAbilityRuntimeData _runtimeData;
-        // 当前能力运行时数据在拥有者上下文中的注册键。
-        private const AbilityRuntimeDataType RuntimeDataType = AbilityRuntimeDataType.Sprint;
 
         public CharacterController cc;
 
@@ -32,7 +31,7 @@ namespace Framework.Gameplay.Abilities
 
             // 创建并注册当前能力向其他能力公开的运行时数据。
             _runtimeData = new SprintAbilityRuntimeData();
-            OwnerContext.Register(RuntimeDataType, _runtimeData);
+            OwnerContext.Register(_runtimeData);
             
             cc = ownerContext.Owner.GetComponent<CharacterController>();
         }
@@ -52,12 +51,12 @@ namespace Framework.Gameplay.Abilities
         /// <param name="deltaTime">当前帧时长，单位：秒。</param>
         public override void AbilityUpdate(float deltaTime)
         {
-            if (OwnerContext.Get<InputRuntimeData>(AbilityRuntimeDataType.Input).ConsumePressed(InputButton.Sprint) && 
-                OwnerContext.Get<JumpAbilityRuntimeData>(AbilityRuntimeDataType.Jump).isGrounded)
+            if (OwnerContext.Get<InputRuntimeData>().ConsumePressed(InputButton.Sprint) &&
+                OwnerContext.Get<JumpAbilityRuntimeData>().isGrounded)
             {
                 _runtimeData.remainSprintCount = _configuration.sprintCount;
                 _runtimeData.sprintDirection = 
-                    OwnerContext.Get<InputRuntimeData>(AbilityRuntimeDataType.Input).GetWorldMoveDirection(Camera.main.transform);
+                    OwnerContext.Get<InputRuntimeData>().GetWorldMoveDirection(Camera.main.transform);
                 _runtimeData.sprintDirection = _runtimeData.sprintDirection == Vector3.zero ? -OwnerContext.Transform.forward : _runtimeData.sprintDirection;
             }
 
@@ -90,7 +89,7 @@ namespace Framework.Gameplay.Abilities
         public override void AbilityDispose()
         {
             AbilityOnDisable();
-            OwnerContext?.Unregister(RuntimeDataType, _runtimeData);
+            OwnerContext?.Unregister(_runtimeData);
             _runtimeData = null;
             base.AbilityDispose();
         }

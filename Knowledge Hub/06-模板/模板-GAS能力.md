@@ -1,81 +1,54 @@
 ---
 tags: [project, template, gas, ability]
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-12-19
 ---
 
 # 模板-GAS能力
 
-> 新 GAS 能力（AbilitySO + Runtime + RuntimeData）三件骨架。桥接总纲见 [[04-模块/GAS-能力与状态机]]；先例：`Core/Gameplay/GAS/Behavior/BehaviorAbilitySO.cs`（+ Runtime/RuntimeData）。
+在项目能力目录中选择 `Tools/GAS/Create New Ability Scripts`。工具生成 SO、Runtime、RuntimeData 三个脚本。新增能力无需修改基础框架或登记全局枚举。参见 [[04-模块/GAS-能力与状态机]]。
 
-## 命名空间
-
-GAS 族在 `Framework.Gameplay.Abilities`；**SO 资产类在 `.Configuration` 子命名空间**（`Framework.Gameplay.Abilities.Configuration`）——漏 using 高发（SetupCH0221HierHsm 曾踩）。
-
-## 三件骨架
+## 接入示例
 
 ```csharp
-// 1) AbilitySO —— Configuration 子命名空间，资产载体
-namespace Framework.Gameplay.Abilities.Configuration
+using Core.Base.GAS;
+
+namespace Framework.Gameplay.Abilities
 {
-    /// <summary>XXX 能力配置。</summary>
-    [CreateAssetMenu(menuName = "Azure Vanguard/Abilities/XXX")]
-    public class XXXAbilitySO : AbilitySO   // 基类按 AbilitySO 实际类型
+    /// <summary>保存当前拥有者的示例数据。</summary>
+    public sealed class ExampleAbilityRuntimeData : IAbilityRuntimeData
     {
-        [SerializeField] private bool logXxxFlow;   // 调试开关（先例 _logBehaviorFlow）
-    }
-}
-
-// 2) AbilityRuntime —— 建执行器、Tick、注册 RuntimeData
-public class XXXAbilityRuntime : AbilityRuntime
-{
-    protected override void OnAbilityInit()
-    {
-        // 建执行器/注册更新
-        // 注册 RuntimeData：AbilityOwnerContext 上下文
+        /// <summary>重置当前能力的临时数据。</summary>
+        public void Reset() { }
     }
 
-    protected override void OnAbilityTick()
+    /// <summary>演示数据注册与配对注销。</summary>
+    public sealed class ExampleAbilityRuntime : AbilityRuntime
     {
-        // 常开 Tick（若需要）
-    }
-}
+        // 每个运行时独立持有自己的数据。
+        private readonly ExampleAbilityRuntimeData data = new ExampleAbilityRuntimeData();
 
-// 3) AbilityRuntimeData —— 状态机按键驱动的操作面
-public class XXXAbilityRuntimeData : AbilityRuntimeData
-{
-    public void Play(string key)
-    {
-        // 表查 clip → executor.Play；缺失分级 Log 并忽略，不崩逻辑层
-    }
+        /// <inheritdoc/>
+        public override void AbilityInit(AbilityOwnerContext ownerContext)
+        {
+            base.AbilityInit(ownerContext);
+            OwnerContext.Register(data);
+        }
 
-    public void Stop() { /* ... */ }
-
-    public override void Reset()
-    {
-        // 通用重置不打断表现时留空（先例：BehaviorAbilityRuntimeData.Reset 空实现）
+        /// <inheritdoc/>
+        public override void AbilityDispose()
+        {
+            OwnerContext?.Unregister(data);
+            base.AbilityDispose();
+        }
     }
 }
 ```
 
-## 框架增量登记
-
-新增能力时同步：
-
-| 项 | 位置 |
-|---|---|
-| `AbilityRuntimeDataType` 键 | 框架枚举（新能力类型加键） |
-| `AbilityOwnerContext` 参数 | 需要UnitConfig 时用可选参数 |
-| 纯数据一律进 Excel 表不进 SO | 判定标准：服务端要不要读（[[04-模块/角色养成系统]] 分层边界） |
-
-## SO 资产落地
-
-`Assets/Settings/Ability Configurations/<名>.asset`——用 AgentScripts 幂等创建（SerializedObject 写 `_entityCategory`/`_registrationId` enumValueIndex + 盘上回读确认），先例 `SetupCH0221HierHsm.cs`；**预制体能力列表接线**先例 `SetupCH0221Gas.cs`。
-
 ## 检查单
 
-- [ ] using 带 `.Configuration`（SO 类）
-- [ ] SO 只装表现绑定（图标/clip/Prefab 引用），数值走表
-- [ ] RuntimeData 缺失键分级 Log 不抛异常（不崩逻辑层）
-- [ ] Reset 不打断表现（按先例口径）
-- [ ] 新类型键登记 AbilityRuntimeDataType
+- [ ] SO 继承 `AbilityDefinitionSO`，`CreateRuntime()` 为每个拥有者构造新实例。项目配置资产类放在 `Framework.Gameplay.Abilities.Configuration`。
+- [ ] 将 SO 添加到预制体 `GameplayAbilitySystem` 的配置列表，确认创建和更新顺序。
+- [ ] 数据按同一种类型注册与查询。可选依赖用 `TryGet(out ExampleAbilityRuntimeData data)`，收到后再读取。
+- [ ] 逆序释放时注销本实例，保留被借用数据的实际所有者。
+- [ ] 项目数值走表，资产绑定留在 SO，具体技能表现由 BE 回调进入 Lua。

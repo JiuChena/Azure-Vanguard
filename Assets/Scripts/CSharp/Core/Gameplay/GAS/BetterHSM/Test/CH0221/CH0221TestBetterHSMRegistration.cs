@@ -1,4 +1,5 @@
-using Core.Gear;
+using Core.Base.GAS;
+using Core.Base.HSM;
 
 namespace Framework.Gameplay.Abilities.BetterHSM.Test
 {

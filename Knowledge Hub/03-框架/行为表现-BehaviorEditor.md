@@ -1,12 +1,12 @@
 ---
 tags: [project, framework, behavioreditor, presentation]
 created: 2026-10-14
-updated: 2026-11-28
+updated: 2026-12-19
 ---
 
 # 行为表现（BehaviorEditor，BE）
 
-代码位置：`Assets/Scripts/CSharp/Core/Gameplay/BehaviorEditor/`——`Data/`（BehaviorClip 数据）/ `Tracks/`（轨道）/ `Runtime/`（BehaviorExecutor 等执行器）。**纯 C# 表现层，不依赖 UnityEngine 游戏逻辑**；GAS 侧驱动方式见 [[04-模块/GAS-能力与状态机]]。
+运行时在 `Assets/Scripts/CSharp/Core/Base/BehaviorEditor/`，含 `Data/`、`Tracks/` 和 `Runtime/`。编辑窗口、脚本模板和时间轴编译器在同级 `Editor/`。已有资产通过 `SerializeReference` 记录 `BehaviorEditor` 类型名，移动脚本时保留命名空间和 GUID。项目集成测试仍在 `Assets/Editor/Gameplay/BehaviorEditor/Tests/`。见 [[04-模块/GAS-能力与状态机]]。
 
 ## 定位
 
@@ -69,7 +69,7 @@ return {
 
 ## 编辑器：单位行为快捷选择
 
-代码位置：`Assets/Editor/Gameplay/BehaviorEditor/CoreAuthoring/BehaviorEditorWindow.UnitPicker.cs`（可选 UI）、`BehaviorUnitAssetCollection.cs`（只读收集、精确名称配对）；入口仍为 `Tools > Behavior Editor > Timeline Exporter`。原有 Main/Export/Preview 分工保留，未改变运行时 BehaviorClip 格式。
+代码位置：`Assets/Scripts/CSharp/Core/Base/BehaviorEditor/Editor/CoreAuthoring/BehaviorEditorWindow.UnitPicker.cs`（可选 UI）、`BehaviorUnitAssetCollection.cs`（只读收集、精确名称配对）；入口仍为 `Tools > Behavior Editor > Timeline Exporter`。原有 Main/Export/Preview 分工保留，未改变运行时 BehaviorClip 格式。
 
 1. 🖐 展开“单位行为快捷选择（可选）”，拖入场景单位/预制体/UnitConfig SO，按需指定单位资产目录。
 2. 🖐 点击“收集 / 刷新单位行为引用（替换列表）”：收集单位层级组件（含非激活）与配置 SO 序列化引用，再补充显式目录下的 TimelineAsset / BehaviorClip。UnitConfig 本身没有 Timeline 表，未被引用的 Timeline 通过单位目录或手动引用补齐。

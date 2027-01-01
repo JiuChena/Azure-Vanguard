@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Framework.Gameplay.Abilities
+namespace Core.Base.GAS
 {
     /// <summary>挂载能力配置列表并按列表顺序驱动纯 C# 能力运行时。</summary>
     [DisallowMultipleComponent]

@@ -1,6 +1,6 @@
-namespace Framework.Gameplay.Abilities
+namespace Core.Base.GAS
 {
-    /// <summary>定义由 AbilityComponent 驱动的纯 C# 能力运行时。</summary>
+    /// <summary>定义由 GameplayAbilitySystem 驱动的纯 C# 能力运行时。</summary>
     public abstract class AbilityRuntime
     {
         // 当前能力所属单位的上下文。

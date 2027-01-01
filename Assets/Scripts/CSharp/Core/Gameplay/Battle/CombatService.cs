@@ -10,10 +10,19 @@ namespace Framework.Gameplay.Battle
     public sealed partial class CombatService : MonoBehaviour, IDisposable
     {
 
-        // Lazily created runtime singleton; Edit Mode verification uses a transient host.
+        // 首次使用时创建，编辑模式验证使用临时宿主。
         private static CombatService instance;
 
-        /// <summary>Gets the singleton, creating its host on first access.</summary>
+        /// <summary>清理阶段只查找现存服务，避免面板晚于服务销毁时重新创建宿主。</summary>
+        /// <param name="service">仍存活的全局战斗服务。</param>
+        /// <returns>宿主仍存在时返回 true。</returns>
+        internal static bool TryGetExisting(out CombatService service)
+        {
+            service = instance;
+            return service != null;
+        }
+
+        /// <summary>取得全局战斗服务，首次访问时创建宿主。</summary>
         public static CombatService Instance
         {
             get
