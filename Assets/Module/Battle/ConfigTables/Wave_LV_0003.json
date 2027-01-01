@@ -16,7 +16,7 @@
       "stageId": "LV_0003",
       "waveId": "W0001",
       "enemyCreatePointId": "P2",
-      "routeId": "R0001",
+      "routeId": "R0002",
       "timeNode": "8[EN_Solider_AR_0001@1:2]",
       "startCondition": ""
     },
@@ -34,7 +34,7 @@
       "stageId": "LV_0003",
       "waveId": "W0002",
       "enemyCreatePointId": "P2",
-      "routeId": "R0001",
+      "routeId": "R0002",
       "timeNode": "8[EN_Solider_AR_0001@2:3]",
       "startCondition": "clear"
     }
