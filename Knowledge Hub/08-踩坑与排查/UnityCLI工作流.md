@@ -43,13 +43,13 @@ run_script 在**主线程**执行。脚本里对真异步（冷缓存的 Address
 
 识别特征：脚本自己的 console 输出停在半路、后续 run_script 零输出超时。
 
-**修复**：验证脚本开头 `ConfigLoader.Instance.SetSource(new LocalFileTableSource())`（直读 .bytes、已完成态 Task，整条 await 链同步完成），GetResult 即安全——这就是 VerifyCharacterProgression 能全绿而新脚本死锁的差别。
+**修复**：编辑态只测数据可直接读 .bytes。业务测试可临时设置 `ConfigLoader.EditModeTestReader`，在 finally 恢复原值。若还涉及 Lua 等异步资源，切勿在主线程同步等待。
 
 ## 编辑态 await 链路死路
 
 run_script 执行期间编辑器泵不驱动 await 续延：`Task.Wait(15s)` 永远 `WaitingForActivation`（**操作其实已完成**、续延挂起）。验证要用 `Addressables.LoadAssetAsync(...).WaitForCompletion()` 直载直证；await 链路留给 Play 模式。测试后 `ForceReleaseAllResourcesForShutdown()` 复位清孤儿租约。
 
-配套：编辑器重启后 Addressables 冷缓存——任何表加载验证必须先注入同步源（[[08-踩坑与排查/Addressables与资源]]）。
+正式取表验证从 Preload 进入 Play Mode，检查业务读表结果和新增错误。编辑态回调不能覆盖运行时地址和资源组释放路径（[[08-踩坑与排查/Addressables与资源]]）。
 
 ## 长任务过看门狗（内容构建 >30s）
 

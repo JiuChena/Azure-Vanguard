@@ -103,7 +103,7 @@ AssetDatabase.Refresh();
 
 - **期望值硬编码独立推，不抄实现**——两错一致的对账是同义反复（VerifyTrinket 端到端教训：真实档非处女态，期望要对档上已有状态做独立重导补偿；bare 态先校准）
 - 存档类验证：**备份/还原真实档**，不污染（先例 VerifyCharacterProgression / VerifyTrinket 三档备份）
-- Addressables 编辑态死路：表加载用 LocalFileTableSource 直读 .bytes（[[08-踩坑与排查/Addressables与资源]]）
+- 编辑态同步测试需要业务取表时，临时设置 ConfigLoader.EditModeTestReader 读 .bytes，在 finally 恢复。正式地址用 Play Mode 验证（[[08-踩坑与排查/Addressables与资源]]）。
 - 新账号类探针**延迟发放**（OnEnable 提前落盘会污染 IsNewAccount 判据）
 - 结果可判定：返回字符串带明确 PASS/FAIL 与计数（先例 `24 通过 / 0 失败`）
 

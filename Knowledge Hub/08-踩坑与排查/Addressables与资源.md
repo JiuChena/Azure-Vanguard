@@ -8,18 +8,26 @@ updated: 2026-10-14
 
 > 当前加载入口及资源组约定见 [[03-框架/资源加载-AddressableManager]]。
 
-## 坑一：编辑态验证死路 → LocalFileTableSource
+## 编辑态同步等待配置表
 
 **现象**：AgentScripts 的 Verify 脚本在 UnityCLI 内跑表驱动逻辑（养成结算等），等 Addressables 异步加载链 → 死锁/超时。
 
-**解法**：验证脚本开头注入直读源，绕开 Addressables 整条链：
+只验证数据时可以直接解码正式 .bytes。若要在编辑态执行依赖取表的业务逻辑，可用测试脚本提供的同步读取方法。
 
 ```csharp
-ConfigLoader.Instance.SetSource(new LocalFileTableSource());
-// 直读 Assets/Module/<模块>/ .bytes、已完成态 Task，整条 await 链同步完成
+var previous = ConfigLoader.EditModeTestReader;
+try
+{
+    ConfigLoader.EditModeTestReader = ReadLocalTableBytesAsync;
+    // 执行测试。同步读取方法返回已完成的 Task<byte[]>。
+}
+finally
+{
+    ConfigLoader.EditModeTestReader = previous;
+}
 ```
 
-VerifyCharacterProgression 当年 24/24 全绿正是因为注入了这个源；后来某轮验证脚本漏注入才复现死锁。**规则：凡 Verify 脚本跑表逻辑，第一行先 SetSource**（[[06-模板/模板-AgentScripts]] Verify 纪律）。
+测试回调只影响编辑态实际读文件的步骤，已缓存的表仍会命中。模拟数据要隔离缓存。Lua、预制体等依赖仍可能异步加载，避免同步阻塞主线程。Play Mode 和 Player 直接通过 AssetGroupService 加载。
 
 ## 坑二：组名与标签，拿不准先看盘上文件名
 
@@ -50,4 +58,4 @@ VerifyCharacterProgression 当年 24/24 全绿正是因为注入了这个源；�
 ## 关联
 
 - [[08-踩坑与排查/UnityCLI工作流]] — CLI 内跑 Addressables 相关验证的综合限制
-- [[06-模板/模板-AgentScripts]] — Verify 脚本注入 LocalFileTableSource 惯例
+- [[06-模板/模板-AgentScripts]] — 编辑态验证约定

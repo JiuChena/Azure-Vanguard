@@ -35,8 +35,7 @@ public static class VerifySkillEnergy
     public static async Task<string> Run()
     {
         _passed = _failed = 0;
-        var sourceField = typeof(ConfigLoader).GetField("_source", BindingFlags.Instance | BindingFlags.NonPublic);
-        object previousSource = sourceField.GetValue(ConfigLoader.Instance);
+        var previousReader = ConfigLoader.EditModeTestReader;
         perceptionConfig = ScriptableObject.CreateInstance<PerceptionAbilitySO>();
         try
         {
@@ -52,7 +51,7 @@ public static class VerifySkillEnergy
         {
             UnityEngine.Object.DestroyImmediate(perceptionConfig);
             BattleDataModule.Clear();
-            sourceField.SetValue(ConfigLoader.Instance, previousSource);
+            ConfigLoader.EditModeTestReader = previousReader;
         }
     }
 
@@ -116,7 +115,7 @@ public static class VerifySkillEnergy
     private static async Task VerifyTableAssemblyAsync()
     {
         Debug.Log($"{Tag} === C 表装配 ===");
-        ConfigLoader.Instance.SetSource(new SyncLocalTableSource());
+        ConfigLoader.EditModeTestReader = new SyncLocalTableSource().LoadTableBytesAsync;
         ClearTableCacheForTest();
         bool ok = await BattleDataModule.PreloadAsync(new[] { "CH0221" }, "LV_0001", "Wave_LV_0001",
             id => Task.FromResult(new CharacterStats(900, 110, 42, 0.05f, 0.5f, 1f, 0f)));
@@ -355,7 +354,7 @@ public static class VerifySkillEnergy
     }
 
     // 同步本地表源（自包含副本）
-    private sealed class SyncLocalTableSource : ITableSource
+    private sealed class SyncLocalTableSource
     {
         private Dictionary<string, byte[]> index;
 

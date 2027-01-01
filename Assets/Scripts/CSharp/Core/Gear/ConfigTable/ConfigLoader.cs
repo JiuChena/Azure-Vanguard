@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Core.Gear
 {
     /// <summary>
-    /// 配置表管理器：按表名加载并缓存 <see cref="DataTable{TRow,TKey}"/>，数据来源可替换。
+    /// 从 Addressables 读取配置表，按需构建并缓存主键索引。
     /// </summary>
     public sealed class ConfigLoader
     {
@@ -17,9 +17,6 @@ namespace Core.Gear
         // 同一张表在首读期间保存构建任务，成功后替换为成表，失败后允许重试。
         private readonly Dictionary<string, object> _tables = new Dictionary<string, object>();
 
-        // 表二进制数据来源；未注入时默认走 Addressables
-        private ITableSource _source;
-
         // MessagePack 反序列化封装，与存档共用统一选项
         private readonly MessagePackRuntime _runtime = new MessagePackRuntime();
 
@@ -28,14 +25,10 @@ namespace Core.Gear
 
         private ConfigLoader() { }
 
-        /// <summary>
-        /// 注入表数据来源；不注入时默认使用 Addressables。应在首次加载前调用。
-        /// </summary>
-        /// <param name="source">新的数据来源，不允许为 null。</param>
-        public void SetSource(ITableSource source)
-        {
-            _source = source ?? throw new ArgumentNullException(nameof(source));
-        }
+#if UNITY_EDITOR
+        // 仅供编辑态同步验证和故障测试使用，避免在主线程阻塞等待 Addressables。
+        public static Func<string, Task<byte[]>> EditModeTestReader;
+#endif
 
         /// <summary>
         /// 加载配置表；已加载过的表直接返回缓存。
@@ -112,14 +105,27 @@ namespace Core.Gear
             return file.Rows;
         }
 
+        /// <summary>复制表文件字节后立即归还临时资源组，解码阶段不占用资源句柄。</summary>
+        /// <param name="tableName">不含扩展名的表名。</param>
+        /// <returns>表文件的二进制内容。</returns>
+        private static async Task<byte[]> LoadTableBytesAsync(string tableName)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying && EditModeTestReader != null)
+                return await EditModeTestReader(tableName);
+#endif
+            using var scope = new ResourceScope("ConfigTable");
+            var handle = await AssetGroupService.AcquireAssetAsync<TextAsset>("ConfigTables/" + tableName, scope);
+            return handle.Result.bytes;
+        }
+
         /// <summary>读取并解码两种加载入口共用的表文件。</summary>
         private async Task<ConfigTableFile<TRow>> ReadTableFileAsync<TRow>(string tableName)
         {
-            _source ??= new AddressableTableSource();
             byte[] bytes;
             try
             {
-                bytes = await _source.LoadTableBytesAsync(tableName);
+                bytes = await LoadTableBytesAsync(tableName);
             }
             catch (Exception exception)
             {

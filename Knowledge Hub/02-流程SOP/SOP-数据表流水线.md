@@ -34,7 +34,7 @@ Assets/Module/<模块>/Excel/*.xlsx   ← 唯一真源（git 管理，手改这�
 1. 手改 xlsx 对应单元格（**不直接改 json/bytes**——它们是产物，下次导出被覆盖）
 2. 对所有修改页签执行本篇“Excel保存前格式收尾”：列宽/行高自适应、全部左对齐、所有框线，检查数值精度并保存。
 3. `dotnet run --project Tools/ExcelTableExporter`（无参全量覆盖所有正式目录对，含Growth目录全部工作簿）
-4. 重打包/重构建后运行时生效；编辑态验证脚本走 LocalFileTableSource 直读 .bytes
+4. 在 Play Mode 验证正式地址和读取结果。编辑态同步测试可直接读取导出的 .bytes。
 
 ### B. 批量插行
 
@@ -90,8 +90,7 @@ rows.json 按表头字段名/类型行写单元格；**主键幂等跳过**（�
 |---|---|
 | 业务加载 | `await ConfigLoader.Instance.LoadTableAsync<TRow,TKey>(表名)`（按名缓存，类型不符抛异常） |
 | UnitConfig | 仅引用行为表现资产，不持有数值表；成长按需读取（[[04-模块/角色养成系统]]） |
-| 编辑态/CLI 验证 | LocalFileTableSource 同步读 .bytes（Addressables 编辑态死路，[[08-踩坑与排查/Addressables与资源]]） |
-| 换来源 | 实现 `ITableSource` 注入 `SetSource()`（热更/服务端推表预留） |
+| 编辑态/CLI 验证 | 仅同步测试可临时设置 `ConfigLoader.EditModeTestReader` 读取 .bytes，在 finally 恢复原值。地址、加载和资源释放用 Play Mode 验证。见 [[08-踩坑与排查/Addressables与资源]]。 |
 
 ## 常见坑
 
