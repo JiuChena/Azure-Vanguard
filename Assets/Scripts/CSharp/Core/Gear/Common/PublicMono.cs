@@ -15,7 +15,7 @@ namespace Core.Gear
         {
             get
             {
-                if (instance is null)
+                if (instance == null)
                 {
                     GameObject obj = new GameObject("PublicMono");
                     instance = obj.AddComponent<PublicMono>();
@@ -26,6 +26,8 @@ namespace Core.Gear
         }
 
         private UnityAction actions;
+        // 仅监听列表变化时重建快照，回调内增删监听从下一帧生效。
+        private Delegate[] snapshot = Array.Empty<Delegate>();
 
         private void Awake()
         {
@@ -41,7 +43,14 @@ namespace Core.Gear
 
         private void Update()
         {
-            actions?.Invoke();
+            foreach (UnityAction action in snapshot)
+            {
+                try { action(); }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception, action.Target as UnityEngine.Object);
+                }
+            }
         }
 
         /// <summary>
@@ -51,6 +60,7 @@ namespace Core.Gear
         public void AddListener(UnityAction action)
         {
             actions += action;
+            snapshot = actions?.GetInvocationList() ?? Array.Empty<Delegate>();
         }
 
         /// <summary>
@@ -60,6 +70,7 @@ namespace Core.Gear
         public void RemoveListener(UnityAction action)
         {
             actions -= action;
+            snapshot = actions?.GetInvocationList() ?? Array.Empty<Delegate>();
         }
 
         /// <summary>
@@ -68,6 +79,7 @@ namespace Core.Gear
         public void ClearListeners()
         {
             actions = null;
+            snapshot = Array.Empty<Delegate>();
         }
     }
 }
