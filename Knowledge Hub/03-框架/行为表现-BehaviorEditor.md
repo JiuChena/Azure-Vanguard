@@ -120,6 +120,13 @@ return {
 - [[04-模块/GAS-能力与状态机]] —— 谁在何时播哪个 clip
 - [[02-流程SOP/SOP-新加角色]] —— 步骤 4 模型预制体（TimelineClips 用户手调）
 
+### 可选震屏轨道
+
+1. 在需要冲击反馈的 Timeline 上添加 `BehaviorTimelineCameraShakeTrack`，创建片段并对齐出力帧。无需绑定相机。通过 BE 重新导出同名 BehaviorClip，运行时随行为时间采样。
+2. 在主相机 CinemachineBrain 当前使用的 CinemachineVirtualCamera 上选择 Noise 的 Basic Multi Channel Perlin，指定 Noise Profile，静止时将 Amplitude Gain 设为 0。缺少、禁用或未配置时跳过，不自动添加。方向和各轴基础强度由 Profile 控制。
+3. 片段默认 0.2 秒，振幅增益 0.08，频率倍率 1。Envelope 横轴为片段归一化进度，最终增益限制在 0 至 0.15。多段同时生效取最强一段的振幅与频率，退出或切镜时归还原值。
+4. 目前仅 CH0209 的 EX 在 1.3 至 1.5 秒使用一次，后续命中不重复触发。正式场景尚未配置噪声组件。见[验证记录](<../../production/qa/evidence/2026-12-19-be-camera-shake.md>)。
+
 ### CH0209 战斗表现
 
 战斗预制体通过 BetterHSMAbility_CH0209 绑定自己的角色配置。与 CH0221 共用状态图，不能直接复用已指向其他角色的能力资产。枪口用 fire_01，水柱用 EX_Root/FX_Local_DM，激活轨结束关闭实例。
