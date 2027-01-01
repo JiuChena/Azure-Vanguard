@@ -43,11 +43,8 @@ namespace Business.UI
         // Tag 图集加载任务（去重：同一次刷新只发一次加载）；失败清任务下次刷新重试
         private Task<SpriteAtlas> tagAtlasTask;
 
-        // Tracks whether the details page owns the current open interaction.
+        // 详情页只接管界面交互和取景，战斗继续推进。
         private bool open;
-
-        private const string DetailsPauseSource = nameof(UnitStatPanel) + ".Details";
-        private int pausedBattleSession;
 
         // 单位实例与刷新批次共同区分重开、切回同一角色和同编号敌人。
         private BattleUnitState selectedUnit;
@@ -148,13 +145,16 @@ namespace Business.UI
             if (!open) return;
 
             BattleSelection selection = BattleSelection.Current;
-            if (selection == null || !selection.HasSelection)
+            if (selection == null || !selection.HasSelection || !selection.SelectedUnit.IsAlive ||
+                !selection.SelectedView.activeInHierarchy || !CombatService.TryGetExisting(out var battle) ||
+                battle.Outcome != BattleOutcome.Ongoing)
             {
+                selection?.Clear();
                 Close();
                 return;
             }
 
-            if (CombatSelectionPicker.TryPick(out BattleUnitState unit, out GameObject picked))
+            if (CombatSelectionPicker.TryPick(out BattleUnitState unit, out GameObject picked) && unit.IsAlive)
             {
                 selection.Select(unit, picked);
             }
@@ -176,8 +176,10 @@ namespace Business.UI
         {
             if (open) return;
             BattleSelection selection = BattleSelection.Current;
-            if (selection == null) return;
+            if (selection == null || !CombatService.TryGetExisting(out var battle) ||
+                battle.Outcome != BattleOutcome.Ongoing) return;
             if (!CombatSelectionPicker.TryPick(out BattleUnitState unit, out GameObject picked)) return;
+            if (!unit.IsAlive) return;
 
             selection.Select(unit, picked);
             Open();
@@ -191,24 +193,19 @@ namespace Business.UI
             gameObject.SetActive(false);
         }
 
-        /// <summary>Shows details in place of the regular HUD and pauses combat.</summary>
+        /// <summary>切换至实时详情，由启用回调隐藏普通战斗信息。</summary>
         public void Open()
         {
             if (open) return;
             open = true;
             if (normalPage != null) normalPage.SetActive(false);
             gameObject.SetActive(true);
-            if (isActiveAndEnabled)
-            {
-                SuppressHud();
-                pausedBattleSession = CombatService.Instance.RequestPause(DetailsPauseSource);
-            }
             selectedUnit = null;
             SynchronizeTabs();
             RefreshReadout();
         }
 
-        /// <summary>Restores the regular HUD and the previous pause state, keeping the selected unit.</summary>
+        /// <summary>恢复普通战斗界面，保留其他模块的暂停状态。</summary>
         public void Close()
         {
             if (!open) return;
@@ -218,13 +215,6 @@ namespace Business.UI
             lastEffectSignature = null;
             ClearEffectRows();
             ClearTagContent();
-
-            if (pausedBattleSession != 0)
-            {
-                if (CombatService.TryGetExisting(out var battle))
-                    battle.ReleasePause(DetailsPauseSource, pausedBattleSession);
-                pausedBattleSession = 0;
-            }
 
             gameObject.SetActive(false);
             if (normalPage != null) normalPage.SetActive(true);
@@ -335,7 +325,7 @@ namespace Business.UI
             RenderFields(model);
         }
 
-        // Effect 页（buff 行）：签名门控 reconcile——面板打开战斗已暂停 buff 不 tick，签名未变不重刷；
+        // 详情打开期间效果仍在变化，仅在效果或层数变化时刷新列表。
         // Buff 表未加载先 fire-and-forget，就绪后签名含「表已加载」位触发一次重渲染。
         // 无 buff 键/未就绪（BuffAbility 未装配或仍等 BattleUnit+Stat）→ 空转不刷错（挂账装配项）。
         private void RefreshEffectPage()
@@ -374,7 +364,7 @@ namespace Business.UI
         // 效果数据查 EffectsTable（一条 effect 自带 name/icon/desc；BuffTable 已于 2026-11-01 删除）
         private void RefreshEffectRows(BuffRuntimeData buffData, string signature)
         {
-            if (lastEffectSignature != signature) return; // 竞态弃写（面板打开期战斗已暂停，防御性）
+            if (lastEffectSignature != signature) return;
 
             ClearEffectRows();
             if (buffData == null || buffData.EffectCount == 0) return;
