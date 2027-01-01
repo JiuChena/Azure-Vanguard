@@ -95,7 +95,7 @@ namespace Framework.Gameplay.Player
         }
 
         /// <summary>
-        /// 从本地文件加载玩家信息，文件不存在或反序列化失败时使用默认数据。
+        /// 从本地文件加载玩家信息，仅缺档时使用默认数据。
         /// </summary>
         public void LoadData()
         {

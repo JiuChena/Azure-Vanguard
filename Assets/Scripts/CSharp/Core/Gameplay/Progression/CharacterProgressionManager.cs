@@ -849,6 +849,8 @@ namespace Framework.Gameplay.Progression
         /// <summary>同步变更背包和角色，两份数据都提交后才通知外部。</summary>
         private static T RunProgressionOp<T>(Func<T> body, T failedResult)
         {
+            if (BinaryDataManager.Instance.FileExists(JournalFolder, JournalFileName))
+                throw new InvalidOperationException("上一次养成操作尚未恢复，不能覆盖事务日志。");
             InventoryManager bag = InventoryManager.Instance;
             CharacterWarehouseManager warehouse = CharacterWarehouseManager.Instance;
             BinaryDataManager.Instance.Save(JournalFolder, JournalFileName, new ProgressionOpJournal
@@ -877,8 +879,9 @@ namespace Framework.Gameplay.Progression
 
                 if (EqualityComparer<T>.Default.Equals(result, failedResult)) return failedResult;
                 saving = true;
-                if (bagChanged) bag.SaveData();
-                if (characterChanged) warehouse.SaveData();
+                // 删除日志前让两边的备份都包含本次结果，单档修复也不会撤销一半操作。
+                if (bagChanged) InventoryManager.SaveCheckpoint(bag.SnapshotData());
+                if (characterChanged) CharacterWarehouseManager.SaveCheckpoint(warehouse.SnapshotData());
                 BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
                 committed = true;
             }
@@ -896,7 +899,7 @@ namespace Framework.Gameplay.Progression
         /// <summary>启动时恢复被中断的养成操作，须先于读档界面与默认发放。</summary>
         public static void RecoverInterruptedOp()
         {
-            if (RestoreJournal(true))
+            if (RestoreJournal(restoreFiles: true, startup: true))
                 Debug.LogWarning("[CharacterProgressionManager] 检测到上次养成操作被中断，已回滚到操作前状态");
         }
 
@@ -905,32 +908,38 @@ namespace Framework.Gameplay.Progression
             BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
 
         // 操作被拒绝时只需还原内存。写盘已开始或上次进程中断时，两份存档都要还原。
-        private static bool RestoreJournal(bool restoreFiles)
+        private static bool RestoreJournal(bool restoreFiles, bool startup = false)
         {
             ProgressionOpJournal journal = ReadJournalSnapshot();
             if (journal == null) return false;
-            InventoryManager.Instance.RestoreSnapshot(journal.bag);
-            CharacterWarehouseManager.Instance.RestoreSnapshot(journal.warehouse);
+            // 运行中优先撤销内存变更，写盘再次失败也不保留半次扣费。
+            if (!startup) RestoreMemory();
             if (restoreFiles)
             {
-                InventoryManager.Instance.SaveData();
-                CharacterWarehouseManager.Instance.SaveData();
+                InventoryManager.SaveCheckpoint(journal.bag);
+                CharacterWarehouseManager.SaveCheckpoint(journal.warehouse);
             }
+            // 启动时先修复文件，避免单例构造时读取已损坏的正式档。
+            if (startup) RestoreMemory();
             BinaryDataManager.Instance.Delete(JournalFolder, JournalFileName);
             return true;
+
+            void RestoreMemory()
+            {
+                InventoryManager.Instance.RestoreSnapshot(journal.bag);
+                CharacterWarehouseManager.Instance.RestoreSnapshot(journal.warehouse);
+            }
         }
 
-        /// <summary>读取事务日志快照；文件缺失返回 null，损坏/版本不符/字段缺失报错并返回 null（调用方不得据此回滚）。</summary>
+        /// <summary>仅缺失日志时跳过恢复，内容异常时保留现场并中止启动。</summary>
         private static ProgressionOpJournal ReadJournalSnapshot()
         {
             if (!BinaryDataManager.Instance.FileExists(JournalFolder, JournalFileName)) return null;
 
-            ProgressionOpJournal journal = BinaryDataManager.Instance.Load<ProgressionOpJournal>(JournalFolder, JournalFileName);
-            if (journal == null || journal.version != 1 || journal.bag == null || journal.warehouse == null)
-            {
-                Debug.LogError($"[CharacterProgressionManager] 事务日志损坏或版本不符（{JournalFileName}），无法据其回滚");
-                return null;
-            }
+            ProgressionOpJournal journal = BinaryDataManager.Instance.LoadJournal<ProgressionOpJournal>(JournalFolder, JournalFileName);
+            if (journal.version != 1 || journal.bag?.items == null || journal.warehouse?.characters == null
+                || journal.bag.version != 2 || journal.warehouse.version != 1)
+                throw new InvalidOperationException($"养成事务日志损坏或版本不符（{JournalFileName}），已停止恢复。");
             return journal;
         }
 

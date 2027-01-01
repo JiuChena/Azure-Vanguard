@@ -43,7 +43,7 @@ namespace Core.Gear
             catch (Exception ex)
             {
                 Debug.LogWarning(
-                    $"MessagePack 反序列化失败，将使用默认数据。"
+                    $"MessagePack 反序列化失败。"
                     + $"\n  目标类型: {typeof(T).FullName}"
                     + $"\n  内部异常: {ex.InnerException?.Message ?? ex.Message}");
                 return default;

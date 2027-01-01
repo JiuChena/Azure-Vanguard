@@ -1,7 +1,7 @@
 ---
 tags: [project, framework, persistence, messagepack]
 created: 2026-10-14
-updated: 2026-11-16
+updated: 2026-12-19
 ---
 
 # 数据持久化（BinaryDataManager）
@@ -12,7 +12,7 @@ updated: 2026-11-16
 
 - 存档根对象标注 `[Serializable]` + `[MessagePackObject]`，字段用 `[Key(n)]` 显式编号
 - **[Key] 契约只追加不重排**；首个字段固定为 `version`，是未来数据迁移的唯一抓手（schema version，迁移链 switch-case 逐版升级，与热更包版本无关）
-- 反序列化失败或文件不存在时返回 `default`，各管理器用 `?? new T()` 兜底为新档
+- 普通存档仅在主档和备份都不存在时返回空。主档丢失或内容损坏时校验备份，用临时文件修复主档并保留备份。锁定、权限不足或修复失败时停止读取，禁止存入空数据。
 - 动态格式化器只接受 public 类型；[MessagePackObject] 类型**所有 public 成员必须标 [Key] 或 [IgnoreMember]**
 - MessagePack 3.1.4 的 `Assets/Plugins/MessagePack/MessagePack.SourceGenerator.dll` 必须带 `RoslynAnalyzer` 标签且禁止作为普通运行插件加载。它为 `[MessagePackObject]` 生成IL2CPP所需formatter；仅有运行库时编辑器Mono能动态生成，IL2CPP Player会因formatter未注册而无法读取配置和存档。新增类型须验证生成结果与Player，不能仅看编辑器成功。
 
@@ -20,7 +20,10 @@ updated: 2026-11-16
 
 | API | 说明 |
 |---|---|
-| `Save<T>(data)` / `Load<T>()` | 按类型落盘/读档 |
+| `Save<T>` / `Load<T>` | 普通写入保留上一代备份。无法恢复时读取抛出异常。 |
+| `TryLoad<T>` | 返回 Missing、Ok 或 Corrupt。读取或修复失败归入 Corrupt。 |
+| `SaveCheckpoint<T>` | 由持有养成日志的业务调用，一次序列化，同步写入主档和备份。 |
+| `LoadJournal<T>` | 只读当前日志，避免重放已清除的旧操作。 |
 | `FolderExists(path)` / `WipeFolder(path)` | 新账号判定 / 调试清档（不可恢复） |
 
 ## 各域统一纪律（玩家数据中心钉死）

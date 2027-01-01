@@ -185,7 +185,7 @@ namespace Framework.Gameplay.Player
         }
 
         /// <summary>
-        /// 从本地文件加载编队数据，文件不存在或反序列化失败时使用空编队。
+        /// 从本地文件加载编队数据，仅缺档时使用空编队。
         /// </summary>
         public void LoadData()
         {

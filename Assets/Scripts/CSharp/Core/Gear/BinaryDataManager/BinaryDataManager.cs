@@ -4,17 +4,17 @@ using UnityEngine;
 namespace Core.Gear
 {
     /// <summary>
-    /// 存档读取结果状态：Missing = 从未写过（真新档）；Ok = 读取成功；Corrupt = 正式档与备份均无法反序列化。
+    /// 区分未找到文件、读取成功和无法安全恢复三种结果。
     /// </summary>
     public enum BinaryLoadStatus
     {
-        // 文件不存在（首次游玩）
+        // 正式档与备份均不存在
         Missing,
 
         // 读取成功（含正式档损坏后回退备份成功的情形）
         Ok,
 
-        // 正式档与备份均损坏
+        // 文件损坏或读写失败
         Corrupt,
     }
 
@@ -30,7 +30,7 @@ namespace Core.Gear
         public static BinaryDataManager Instance => _instance;
 
         // 数据存储根目录：Application.persistentDataPath/Data/
-        private static readonly string DataPath = Path.Combine(Application.persistentDataPath, "Data");
+        private readonly string dataPath = Path.Combine(Application.persistentDataPath, "Data");
 
         // MessagePack 序列化运行时
         private readonly MessagePackRuntime _runtime = new MessagePackRuntime();
@@ -46,39 +46,54 @@ namespace Core.Gear
         /// <param name="data">要保存的数据对象</param>
         public void Save<T>(string path, string fileName, T data)
         {
-            // 确保目标目录存在
-            string directoryPath = GetDirectoryPath(path);
-            if (!Directory.Exists(directoryPath)) Directory.CreateDirectory(directoryPath);
-
             string filePath = GetFilePath(path, fileName);
-            string tempPath = filePath + ".tmp";
-            string backupPath = filePath + ".bak";
-
-            // 先写临时文件：写入中途被中断时正式档与备份都不受影响
             byte[] bytes = _runtime.Serialize(data);
-            File.WriteAllBytes(tempPath, bytes);
+            Directory.CreateDirectory(GetDirectoryPath(path));
+            WriteAtomic(filePath, bytes, filePath + ".bak");
+        }
 
-            // 原子替换：正式档存在时 File.Replace 一步完成「替换 + 旧档写为备份」；
-            // 首次保存直接改名落位（File.Replace 三参重载在本项目 API 级别不可用，见 CS1501）
+        /// <summary>在调用方持有事务日志期间，将同一份数据写入正式档和备份。</summary>
+        internal void SaveCheckpoint<T>(string path, string fileName, T data)
+        {
+            string filePath = GetFilePath(path, fileName);
+            byte[] bytes = _runtime.Serialize(data);
+            Directory.CreateDirectory(GetDirectoryPath(path));
+            WriteAtomic(filePath, bytes);
+            WriteAtomic(filePath + ".bak", bytes);
+        }
+
+        /// <summary>先写同目录临时文件。修复正式档时不把损坏内容轮换进备份。</summary>
+        private static void WriteAtomic(string filePath, byte[] bytes, string backupPath = null)
+        {
+            string tempPath = filePath + ".tmp";
+            File.WriteAllBytes(tempPath, bytes);
             if (File.Exists(filePath)) File.Replace(tempPath, filePath, backupPath);
             else File.Move(tempPath, filePath);
         }
 
-        /// <summary>
-        /// 从文件读取并反序列化为对象。文件不存在或反序列化失败时返回 default。
-        /// 正式档损坏时自动回退上一代备份（.bak），备份成功读取则返回备份数据。
-        /// </summary>
-        /// <param name="path">子目录路径（相对于 Data/）</param>
-        /// <param name="fileName">文件名（不含扩展名）</param>
-        /// <returns>反序列化出的数据对象；文件不存在或正式档与备份均损坏时返回 default。</returns>
-        public T Load<T>(string path, string fileName) where T : class
+        /// <summary>只读取当前日志，缺失或损坏直接抛错，绝不重放旧操作。</summary>
+        internal T LoadJournal<T>(string path, string fileName) where T : class
         {
-            return TryLoad(path, fileName, out T data, out _) ? data : default;
+            string filePath = GetFilePath(path, fileName);
+            return _runtime.DeserializeOrThrow<T>(File.ReadAllBytes(filePath))
+                ?? throw new InvalidDataException($"日志内容为空：{filePath}");
         }
 
         /// <summary>
-        /// 从文件读取并反序列化为对象，区分「从未写过」「读取成功」「损坏」三种结果；
-        /// 正式档损坏时自动回退上一代备份。需要区分新账号与损坏档的调用方用本入口。
+        /// 仅两份文件均不存在时允许调用方初始化默认数据。恢复失败中止读档。
+        /// </summary>
+        /// <param name="path">子目录路径（相对于 Data/）</param>
+        /// <param name="fileName">文件名（不含扩展名）</param>
+        /// <returns>正式档或修复后的数据，首次创建返回空。</returns>
+        public T Load<T>(string path, string fileName) where T : class
+        {
+            if (TryLoad(path, fileName, out T data, out BinaryLoadStatus status)) return data;
+            if (status == BinaryLoadStatus.Missing) return null;
+            throw new InvalidDataException($"存档无法安全恢复，已停止加载：{GetFilePath(path, fileName)}");
+        }
+
+        /// <summary>
+        /// 区分缺档、读取成功和恢复失败。正式档丢失或内容损坏时尝试用备份修复。
         /// </summary>
         /// <param name="path">子目录路径（相对于 Data/）</param>
         /// <param name="fileName">文件名（不含扩展名）</param>
@@ -86,40 +101,66 @@ namespace Core.Gear
         /// <param name="status">读取结果状态。</param>
         /// <returns>读取成功（含备份回退成功）返回 true。</returns>
         public bool TryLoad<T>(string path, string fileName, out T data, out BinaryLoadStatus status)
-            where T : class
+            where T : class => TryLoad(path, fileName, out data, out status, out _);
+
+        /// <summary>仅格式不兼容且没有可用备份时提供原始字节，供业务核对旧版结构。</summary>
+        internal bool TryLoad<T>(string path, string fileName, out T data, out BinaryLoadStatus status,
+            out byte[] unrecognized) where T : class
         {
             data = default;
-            status = BinaryLoadStatus.Missing;
-
+            unrecognized = null;
+            status = BinaryLoadStatus.Corrupt;
             string filePath = GetFilePath(path, fileName);
-            if (!File.Exists(filePath)) return false;
-
-            // 正式档：反序列化失败时运行时归并为 null（不抛出）
-            data = _runtime.Deserialize<T>(File.ReadAllBytes(filePath));
+            byte[] bytes = ReadBytes(filePath, out bool missing);
+            // 主档临时被占用时不得用较旧的备份覆盖它。
+            if (bytes == null && !missing) return false;
+            if (bytes != null) data = _runtime.Deserialize<T>(bytes);
             if (data != null)
             {
                 status = BinaryLoadStatus.Ok;
                 return true;
             }
 
-            // 正式档损坏 → 自动回退上一代备份；备份也缺/坏才算真损坏
-            string backupPath = filePath + ".bak";
-            if (File.Exists(backupPath))
+            byte[] backup = ReadBytes(filePath + ".bak", out bool backupMissing);
+            if (missing && backupMissing)
             {
-                T backup = _runtime.Deserialize<T>(File.ReadAllBytes(backupPath));
-                if (backup != null)
-                {
-                    Debug.LogWarning($"[BinaryDataManager] 存档损坏，已回退上一代备份：{filePath}");
-                    data = backup;
-                    status = BinaryLoadStatus.Ok;
-                    return true;
-                }
+                status = BinaryLoadStatus.Missing;
+                return false;
             }
 
-            Debug.LogError($"[BinaryDataManager] 存档与备份均无法读取：{filePath}");
-            data = default;
-            status = BinaryLoadStatus.Corrupt;
-            return false;
+            T recovered = backup == null ? null : _runtime.Deserialize<T>(backup);
+            if (recovered == null)
+            {
+                if (backupMissing || backup != null) unrecognized = bytes;
+                return false;
+            }
+            try
+            {
+                WriteAtomic(filePath, backup);
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"[BinaryDataManager] 修复失败：{filePath}，{e.Message}");
+                return false;
+            }
+            Debug.LogWarning($"[BinaryDataManager] 已从备份修复：{filePath}");
+            data = recovered;
+            status = BinaryLoadStatus.Ok;
+            return true;
+        }
+
+        /// <summary>只有明确的文件或目录缺失才算未建档，权限和占用错误不能当成新档。</summary>
+        private static byte[] ReadBytes(string path, out bool missing)
+        {
+            missing = false;
+            try { return File.ReadAllBytes(path); }
+            catch (FileNotFoundException) { missing = true; }
+            catch (DirectoryNotFoundException) { missing = true; }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"[BinaryDataManager] 读取失败：{path}，{e.Message}");
+            }
+            return null;
         }
 
         /// <summary>
@@ -130,9 +171,14 @@ namespace Core.Gear
         public void Delete(string path, string fileName)
         {
             string filePath = GetFilePath(path, fileName);
-            if (File.Exists(filePath)) File.Delete(filePath);
-            if (File.Exists(filePath + ".tmp")) File.Delete(filePath + ".tmp");
-            if (File.Exists(filePath + ".bak")) File.Delete(filePath + ".bak");
+            try
+            {
+                File.Delete(filePath + ".tmp");
+                File.Delete(filePath + ".bak.tmp");
+                File.Delete(filePath + ".bak");
+                File.Delete(filePath);
+            }
+            catch (DirectoryNotFoundException) { } // 首次清档可能还没有创建对应目录。
         }
 
         /// <summary>
@@ -152,7 +198,7 @@ namespace Core.Gear
         /// <returns>文件存在时返回 true。</returns>
         public bool FileExists(string fileName)
         {
-            return File.Exists(Path.Combine(DataPath, fileName + ".bin"));
+            return FileExists(string.Empty, fileName);
         }
 
         /// <summary>
@@ -163,7 +209,10 @@ namespace Core.Gear
         /// <returns>文件存在时返回 true。</returns>
         public bool FileExists(string path, string fileName)
         {
-            return File.Exists(GetFilePath(path, fileName));
+            // 事务日志只有确实不存在时才能略过。File.Exists 会把访问异常也归为不存在。
+            try { File.GetAttributes(GetFilePath(path, fileName)); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
         }
 
         /// <summary>
@@ -173,7 +222,10 @@ namespace Core.Gear
         /// <returns>目录存在时返回 true。</returns>
         public bool FolderExists(string path)
         {
-            return Directory.Exists(GetDirectoryPath(path));
+            // 新账号判定依赖此结果，访问失败不能触发清档发放。
+            try { return (File.GetAttributes(GetDirectoryPath(path)) & FileAttributes.Directory) != 0; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
         }
 
         /// <summary>
@@ -181,12 +233,12 @@ namespace Core.Gear
         /// </summary>
         /// <param name="path">子目录路径（相对于 Data/）</param>
         /// <returns>Data/ 下的完整目录路径。</returns>
-        private static string GetDirectoryPath(string path)
+        private string GetDirectoryPath(string path)
         {
-            if (string.IsNullOrWhiteSpace(path)) return DataPath;
+            if (string.IsNullOrWhiteSpace(path)) return dataPath;
 
             string normalizedPath = path.Replace("\\", "/").Trim('/');
-            return string.IsNullOrEmpty(normalizedPath) ? DataPath : Path.Combine(DataPath, normalizedPath);
+            return string.IsNullOrEmpty(normalizedPath) ? dataPath : Path.Combine(dataPath, normalizedPath);
         }
 
         /// <summary>
@@ -195,7 +247,7 @@ namespace Core.Gear
         /// <param name="path">子目录路径（相对于 Data/）</param>
         /// <param name="fileName">文件名（不含扩展名）</param>
         /// <returns>完整文件路径。</returns>
-        private static string GetFilePath(string path, string fileName)
+        private string GetFilePath(string path, string fileName)
         {
             return Path.Combine(GetDirectoryPath(path), fileName + ".bin");
         }

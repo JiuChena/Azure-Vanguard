@@ -357,9 +357,11 @@ namespace Framework.Gameplay.Player
             BinaryDataManager.Instance.Save(SaveFolder, SaveFileName, data);
         }
 
-        /// <summary>
-        /// 从本地文件加载角色仓库数据，文件不存在或反序列化失败时使用空仓库。
-        /// </summary>
+        /// <summary>养成提交和回滚都要同步两份存档，避免单独退回升级前的仓库。</summary>
+        internal static void SaveCheckpoint(CharacterWarehouseData snapshot) =>
+            BinaryDataManager.Instance.SaveCheckpoint(SaveFolder, SaveFileName, snapshot);
+
+        /// <summary>加载角色仓库，仅缺档时使用空仓库。</summary>
         public void LoadData()
         {
             data = BinaryDataManager.Instance.Load<CharacterWarehouseData>(SaveFolder, SaveFileName) ?? new CharacterWarehouseData();

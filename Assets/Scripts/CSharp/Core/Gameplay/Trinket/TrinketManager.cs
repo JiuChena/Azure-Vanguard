@@ -310,19 +310,11 @@ namespace Framework.Gameplay.Trinket
         }
 
         /// <summary>
-        /// 从本地文件加载装备数据，文件不存在或反序列化失败时使用空数据。
+        /// 从本地文件加载装备数据，仅缺档时使用空数据。
         /// </summary>
         public void LoadData()
         {
-            try
-            {
-                data = BinaryDataManager.Instance.Load<TrinketData>(SaveFolder, SaveFileName) ?? new TrinketData();
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"装备存档反序列化失败，装备数据重置：{e.Message}");
-                data = new TrinketData();
-            }
+            data = BinaryDataManager.Instance.Load<TrinketData>(SaveFolder, SaveFileName) ?? new TrinketData();
 
             // 防御外部或旧档产生的脏数据
             Normalize();

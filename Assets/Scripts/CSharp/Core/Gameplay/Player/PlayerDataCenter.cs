@@ -83,15 +83,13 @@ namespace Framework.Gameplay.Player
             NewAccountPlan plan;
             if (files.FileExists(InitializationJournalFolder, InitializationJournalName))
             {
-                plan = files.Load<NewAccountPlan>(InitializationJournalFolder, InitializationJournalName)
-                    ?? throw new InvalidOperationException("新账号发放日志不可读。");
+                plan = files.LoadJournal<NewAccountPlan>(InitializationJournalFolder, InitializationJournalName);
             }
             else
             {
                 string legacyCurrency = null;
                 if (files.FileExists(InitializationJournalFolder, LegacyJournalName))
-                    legacyCurrency = files.Load<string>(InitializationJournalFolder, LegacyJournalName)
-                        ?? throw new InvalidOperationException("旧版新账号日志不可读。");
+                    legacyCurrency = files.LoadJournal<string>(InitializationJournalFolder, LegacyJournalName);
 
                 LuaService lua = LuaService.Instance;
                 byte[] source = await lua.LoadSourceAsync(InitializationScript);

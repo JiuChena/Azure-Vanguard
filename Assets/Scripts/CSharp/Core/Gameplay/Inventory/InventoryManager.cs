@@ -186,24 +186,44 @@ namespace Framework.Gameplay.Inventory
             BinaryDataManager.Instance.Save(SaveFolder, SaveFileName, data);
         }
 
-        /// <summary>
-        /// 从本地文件加载背包数据，文件不存在或反序列化失败时使用空背包。
-        /// v2 起物品 ID 为字符串，v1 旧档（int ID）反序列化必然失败——捕获后重置为空背包，不让单个旧档炸掉启动链。
-        /// </summary>
+        /// <summary>养成提交和回滚都要同步两份存档，避免单独退回扣费前的背包。</summary>
+        internal static void SaveCheckpoint(InventoryData snapshot) =>
+            BinaryDataManager.Instance.SaveCheckpoint(SaveFolder, SaveFileName, snapshot);
+
+        /// <summary>仅缺档或明确识别出的旧版整数物品背包允许初始化为空。</summary>
         public void LoadData()
         {
-            try
+            if (!BinaryDataManager.Instance.TryLoad(SaveFolder, SaveFileName, out InventoryData loaded,
+                out BinaryLoadStatus status, out byte[] unrecognized) && status != BinaryLoadStatus.Missing)
             {
-                data = BinaryDataManager.Instance.Load<InventoryData>(SaveFolder, SaveFileName) ?? new InventoryData();
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"背包存档反序列化失败（v1 旧档 int ID 已不兼容 v2 string ID，背包重置）：{e.Message}");
-                data = new InventoryData();
+                if (unrecognized == null || !IsLegacyBag(unrecognized))
+                    throw new System.IO.InvalidDataException("背包存档无法安全恢复，已停止加载。");
+                Debug.LogWarning("旧版背包使用整数物品 ID，按 v2 迁移规则初始化空背包。");
             }
 
             // 防御外部或旧档产生的脏数据
+            data = loaded ?? new InventoryData();
             Normalize();
+        }
+
+        /// <summary>校验完整的 v1 结构，截断、未知版本和普通读取异常不能触发旧档重置。</summary>
+        private static bool IsLegacyBag(byte[] bytes)
+        {
+            try
+            {
+                var reader = new MessagePack.MessagePackReader(bytes);
+                if (reader.ReadArrayHeader() != 2 || reader.ReadInt32() != 1) return false;
+                int count = reader.ReadArrayHeader();
+                for (int i = 0; i < count; i++)
+                {
+                    if (reader.ReadArrayHeader() != 2) return false;
+                    reader.ReadInt32();
+                    reader.ReadInt64();
+                }
+                return reader.End;
+            }
+            catch (Exception e) when (e is MessagePack.MessagePackSerializationException
+                || e is System.IO.EndOfStreamException || e is OverflowException) { return false; }
         }
 
         #endregion
