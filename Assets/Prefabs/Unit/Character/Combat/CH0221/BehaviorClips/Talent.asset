@@ -41,9 +41,14 @@ MonoBehaviour:
       data:
         executionOrder: -100
         tracks:
-        - trackName: Activation Track
-          targetPath: bone_root/prop_root/bone_drum_stick_l/Star
-          postPlaybackState: 3
+        - trackName: FX_CH0221_Callsign_Stick_L_01
+          targetPath: bone_root/prop_root/bone_drum_stick_l/FX_CH0221_Callsign_Stick_L_01
+          postPlaybackState: 1
+          intervals:
+          - {x: 0.9166667, y: 1.5}
+        - trackName: FX_CH0221_Callsign_01
+          targetPath: EX_Root/FX_Local_DM/FX_CH0221_Callsign_01
+          postPlaybackState: 1
           intervals:
           - {x: 0.9166667, y: 1.5}
     - rid: 2207089303273340954

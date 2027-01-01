@@ -172,16 +172,36 @@ MonoBehaviour:
       data:
         executionOrder: -100
         tracks:
-        - trackName: Activation Track
-          targetPath: EX_Root/FX_Local_DM/CH0221_StageRhythm
-          postPlaybackState: 3
+        - trackName: FX_CH0221_EX01_Motion_Buff_Start
+          targetPath: EX_Root/FX_Local_DM/FX_CH0221_EX01_Motion_Buff_Start
+          postPlaybackState: 1
           intervals:
-          - {x: 0.166667, y: 6.166667}
-        - trackName: Activation Track (1)
-          targetPath: EX_Root/FX_Local_DM/CFXR3 Hit Misc C
-          postPlaybackState: 3
+          - {x: 0.16666667, y: 6.1666665}
+        - trackName: FX_CH0221_EX01_Motion_Buff_Loop
+          targetPath: EX_Root/FX_Local_DM/FX_CH0221_EX01_Motion_Buff_Loop
+          postPlaybackState: 1
           intervals:
-          - {x: 0.1, y: 0.6}
+          - {x: 0.16666667, y: 5.1666665}
+        - trackName: FX_CH0221_EX01_Motion_Buff_End
+          targetPath: EX_Root/FX_Local_DM/FX_CH0221_EX01_Motion_Buff_End
+          postPlaybackState: 1
+          intervals:
+          - {x: 5.1666665, y: 6.1666665}
+        - trackName: FX_CH0221_EX01_Motion_Drum
+          targetPath: bone_root/prop_root/bone_drum_main/bone_drum_cymbal_main/bone_drum_cymbal_rotate/bone_drum_cymbal_01/FX_CH0221_EX01_Motion_Drum
+          postPlaybackState: 1
+          intervals:
+          - {x: 0.16666667, y: 5.1666665}
+        - trackName: FX_CH0221_EX01_Motion_Drum_Stick_L
+          targetPath: bone_root/prop_root/bone_drum_stick_l/FX_CH0221_EX01_Motion_Drum_Stick_L
+          postPlaybackState: 1
+          intervals:
+          - {x: 3.7666667, y: 4.766667}
+        - trackName: FX_CH0221_EX01_Motion_Drum_Stick_R
+          targetPath: bone_root/prop_root/bone_drum_stick_r/FX_CH0221_EX01_Motion_Drum_Stick_R
+          postPlaybackState: 1
+          intervals:
+          - {x: 3.7666667, y: 4.766667}
     - rid: 2207089303273340951
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:

@@ -166,26 +166,26 @@ MonoBehaviour:
       data:
         executionOrder: -100
         tracks:
-        - trackName: Activation Track
-          targetPath: EX_Root/FX_Local_DM/CFXR2 Pickup Magic Star
-          postPlaybackState: 3
+        - trackName: FX_Public_Start
+          targetPath: EX_Root/FX_Local_DM/FX_Public_Start
+          postPlaybackState: 1
           intervals:
           - {x: 0, y: 1}
-        - trackName: Activation Track (1)
-          targetPath: bone_root/prop_root/Bone_Semla/Bone_Semla_bite/Star
-          postPlaybackState: 3
+        - trackName: FX_CH0221_Public_Cast_Hand_01
+          targetPath: bone_root/prop_root/Bone_Semla/FX_CH0221_Public_Cast_Hand_01
+          postPlaybackState: 1
           intervals:
-          - {x: 0.33333334, y: 1.3333334}
-        - trackName: Activation Track (2)
-          targetPath: EX_Root/FX_Local_DM/CH0221_StageRhythm_Small
-          postPlaybackState: 3
+          - {x: 0.3, y: 2.2}
+        - trackName: FX_CH0221_Public_Cast_01
+          targetPath: EX_Root/FX_Local_DM/FX_CH0221_Public_Cast_01
+          postPlaybackState: 1
           intervals:
-          - {x: 3.3, y: 3.8}
-        - trackName: Activation Track (3)
-          targetPath: EX_Root/FX_Local_DM/Level_up
-          postPlaybackState: 3
+          - {x: 0.3, y: 3.4}
+        - trackName: FX_CH0221_Public_Act_01
+          targetPath: EX_Root/FX_Local_DM/FX_CH0221_Public_Act_01
+          postPlaybackState: 1
           intervals:
-          - {x: 2.5833333, y: 4.7239003}
+          - {x: 3.3333333, y: 5.3333335}
     - rid: 2207089303273340931
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:

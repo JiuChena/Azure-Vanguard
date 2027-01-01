@@ -50,6 +50,16 @@ CH0221 站姿和蹲姿普攻的枪口时间事件调用 `CH0221_NormalAttack.lua
 
 E、EX 和天赋使用 `CH0221_Skills.lua.txt` 中各自的时间事件入口。脚本通过 `LuaEffectApi.TriggerFromBehavior` 提交效果 ID，`CombatEffectService` 按效果表的 `scriptKey` 执行目标选择和内容逻辑。
 
+### CH0221 战斗粒子
+
+在 `Assets/Prefabs/Unit/Character/Combat/CH0221/CH0221.prefab` 上维护嵌套特效和 Director 绑定。特效默认关闭，激活轨道的停止状态设为 Inactive，防止切换行为后循环粒子继续播放。修改同目录 `Timelines` 后，用这个角色的 Director 和根节点重新导出到 `BehaviorClips`。
+
+- Skill 的起手、蓄力和释放挂 `EX_Root/FX_Local_DM`，手部光效挂 `Bone_Semla`，跟道具在 2.2 秒一起消失。
+- EX 的开始、循环和结束挂 `FX_Local_DM`，鼓面挂 `bone_drum_cymbal_01`，双棒分别挂 `bone_drum_stick_l/r`。光圈在 5.167 秒切入收尾，6.167 秒随动作结束。
+- Talent 在 0.917 秒启用角色中心和左棒特效。仅由时间事件负责应用天赋效果。
+
+素材来自 `Assets/_Experiment/BAEffects` 的 CH0221 和 Base 子目录，包括导入纹理的 `BAEffectTextureImporter`。这些文件已被战斗预制体直接引用，清理实验目录时需保留依赖。见[验收记录](<../../production/qa/evidence/2026-12-19-ch0221-vfx.md>)。
+
 ### GameObject 挂载脚本
 
 通过 **Add Component > Framework > Lua Behaviour** 添加组件，再拖入 `.lua.txt`。脚本返回函数表，组件在 `Awake` 查找并缓存其中定义的生命周期函数。每个组件单独持有 `self`，可通过 `self.gameObject` 和 `self.transform` 访问宿主。组件重新启用时保留 `self`，销毁时释放。
