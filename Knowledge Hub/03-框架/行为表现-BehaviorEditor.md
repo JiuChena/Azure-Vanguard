@@ -91,10 +91,10 @@ return {
 
 - 🖐 激活轨道绑定单位内 GameObject，音频轨道绑定单位内单一 AudioSource；Reference Root 必须与运行时宿主对应。绑定以相对路径保存，不写入场景对象。
 - 🤖 激活片段按区间并集执行，区间外关闭；行为 Stop 执行 Active / Inactive / Revert / LeaveAsIs。重复绑定同对象的激活轨道保留第一条并警告。
-- 🤖 音频保留资源、时间区间、裁切、倍速、源循环、静态轨道与片段音量、混入混出曲线；每轨独立原生音频图，支持多轨及重叠片段。读取现有全局音效音量和开关，不覆盖作者 AudioSource 上的普通播放。
-- 🤖 运行时只在 Begin 查找路径，Tick 不扫描层级或分配集合；Stop 清理图和输出，输出被宿主连带销毁时兜底清图。
-- ⚠️ 未绑定、单位外或歧义路径跳过并警告；找不到目标不回退根节点。激活单位根节点会警告其可能停掉自身 Tick。
-- ⚠️ 动画化混音参数暂不导出，明确警告；播放按 BE 帧时间控制，非 Timeline 采样级提前调度。静态声像/空间混合由独立 AudioSource 应用，真实角色听音与空间声效仍需 Play 验证。
+- 音频轨道进入片段窗口时向 `AudioManager` 申请挂在宿主下的音源，应用裁切起点、倍速、声像和空间混合。重叠片段分别取得音源。循环片段退出窗口或停止行为时归还，一次性片段实际播完后归还。
+- 轨道音量乘以片段音量得到本次播放倍率。管理器用全局音效音量乘以倍率，设置变更时沿用原倍率。详见 [[03-框架/其他基建#音频（AudioManager）]]。
+- 激活轨道需要有效路径，激活单位根节点会警告其可能停掉自身 Tick。音频轨道允许缺失绑定，导出时记录警告并保留片段，运行时使用宿主的 Transform。
+- 动画化混音参数暂不导出。混入混出曲线保留在导出数据里，池化音源播放时忽略淡入淡出并给出提示。
 
 代码：运行时 `Tracks/ActivationTrack/`、`Tracks/AudioTrack/`；编译器 `TimelineCompilation/ActivationTrack/`、`TimelineCompilation/AudioTrack/`；共享绑定校验 `TimelineCompilation/Core/NativeTrackBindingExportUtility.cs`。
 完整 API、使用步骤和限制见 `Assets/Technical Documentation/编辑器工具/BehaviorEditor-原生激活与音频轨道.md`；隔离验证入口 `VerifyBehaviorNativeTracks.Run`。

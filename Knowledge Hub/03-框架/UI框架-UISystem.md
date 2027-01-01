@@ -59,7 +59,7 @@ updated: 2026-12-13
 - `ButtonExpand` 和 `ToggleExpand` 挂在对应的原生控件上。拖入非 Legacy 的 `.anim`：按钮为 `Normal / Hover / Pressed`，开关为 `Selected / Unselected / Pressed`。`Pressed` 在鼠标左键按下时立即播放，松开确认点击不重播；键盘或手柄提交也会触发。旧 `Press` 引用兼容保留。按下动画播完恢复当前状态；若对应常态未配置，按下动画应自行收尾。
 - `ToggleGroup` 让旧项取消选中时，旧项立即播放 `Unselected`，不等待未结束的 `Pressed`。`Unselected` 片段应显式还原 `Selected` 改动的底图、颜色等属性；未写入的属性不会由该片段还原。
 - 扩展在 `Start` 自动取得同物体的控件，将原生 `Transition` 设为 `None`，并补齐缺失的 Animator，不需要 Animator Controller。`ToggleExpand` 配齐选中与未选中片段时接管勾选图；未配齐则保留原生勾选图的状态显示。
-- `Audio Clip` 配在扩展本身，默认使用既有点击音效。已有预制体的持久化回调迁到了扩展，运行时不重复播放；角色列表排序下拉框的音效由 `CharacterListPanel` 自己播放，不新增下拉框扩展。
+- `Audio Clip` 配在扩展本身。`ToggleExpand` 只在有效点击或键盘、手柄提交时播放音效。预制体的 `onValueChanged` 不绑定 `PlayAudio`，避免组内另一项取消选中也响一次。状态动画和业务回调仍随状态变化。按钮沿用已有的点击事件，角色列表排序下拉框由 `CharacterListPanel` 自己播放音效。
 - 控件的运行时监听在 `Start` 中注册一次。未配持久化回调的按钮用 `onClick` 运行时监听；复用控件只用 `RemoveListener` 移除自己的业务回调。`Toggle.SetIsOnWithoutNotify` 后需要同步动画时，调用 `ToggleExpand.RefreshState()`。
 
 ## 游戏内加载过渡

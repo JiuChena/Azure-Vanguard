@@ -43,7 +43,6 @@ namespace BehaviorEditor
         public void Tick(float elapsedTime)
         {
             if (data.tracks == null) return;
-            AudioData settings = AudioDataManager.Instance.Data;
             for (int i = 0; i < data.tracks.Length; i++)
             {
                 AudioTrackData.Track track = data.tracks[i];
@@ -69,8 +68,7 @@ namespace BehaviorEditor
                     if (context?.OwnerTransform == null) continue;
                     if (!windowed.Add(key)) continue;
                     WarnSimplified(key, segment);
-                    float weight = Mathf.Clamp01(track.volume * segment.volume);
-                    float soundVolume = settings.soundVolume;
+                    float weight = track.volume * segment.volume;
                     double speed = segment.timeScale * context.PlaybackSpeed;
                     double clipIn = segment.clipIn;
                     float spatialBlend = Mathf.Clamp01(track.spatialBlend);
@@ -84,9 +82,8 @@ namespace BehaviorEditor
                         source.time = Mathf.Clamp((float)clipIn, 0f, source.clip != null ? source.clip.length : 0f);
                         source.spatialBlend = spatialBlend;
                         source.panStereo = stereoPan;
-                        source.volume = soundVolume * weight;
                         if (loop) looping[captured] = source;
-                    }, loop);
+                    }, loop, volumeMultiplier: weight);
                 }
             }
         }

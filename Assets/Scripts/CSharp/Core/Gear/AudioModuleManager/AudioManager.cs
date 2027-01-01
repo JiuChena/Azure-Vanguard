@@ -20,7 +20,7 @@ namespace Core.Gear
 
         // 所有池化 AudioSource 的父节点
         private Transform _root;
-        // 更新时收集到期或销毁的音源，遍历结束后再归还。
+        // 先收集播放结束或已销毁的音源，遍历结束后再归还。
         private readonly List<AudioSource> _expiredSources = new List<AudioSource>();
 
         private AudioManager()
@@ -38,7 +38,9 @@ namespace Core.Gear
         /// <param name="parent">挂载的父对象 Transform；null 时挂在音频管理器根节点。</param>
         /// <param name="callback">播放初始化完成后的回调。</param>
         /// <param name="loop">是否循环播放；循环时调用方需通过 AudioStop 手动回收。</param>
-        public void AudioPlay(AudioClip clip, AudioType type, Transform parent, Action<AudioSource> callback = null, bool loop = false)
+        /// <param name="volumeMultiplier">该次播放的音量倍率，应用于所属分类的全局音量。</param>
+        public void AudioPlay(AudioClip clip, AudioType type, Transform parent, Action<AudioSource> callback = null,
+            bool loop = false, float volumeMultiplier = 1f)
         {
             if (clip == null) return;
 
@@ -52,9 +54,9 @@ namespace Core.Gear
             source.clip = clip;
             source.loop = loop;
             source.gameObject.SetActive(true);
-            ApplyTypeSettings(source, type);
-            _activeAudios[source] = new ActiveAudioInfo(type,
-                loop ? double.PositiveInfinity : Time.timeAsDouble + clip.length + 0.5d);
+            var info = new ActiveAudioInfo(type, volumeMultiplier);
+            _activeAudios[source] = info;
+            ApplyTypeSettings(source, info, AudioDataManager.Instance.Data);
 
             source.Play();
             callback?.Invoke(source);
@@ -120,12 +122,17 @@ namespace Core.Gear
         {
             if (source == null) return;
 
-            // 活跃登记只移除一次，手动停止后本次到期记录随之失效。
+            // 每次播放只允许归还一次。
             if (!_activeAudios.Remove(source)) return;
             source.Stop();
             source.clip = null;
             source.loop = false;
             source.mute = false;
+            // 轨道和界面共用音源，归还时清除上次播放的变速、空间和混音设置。
+            source.pitch = 1f;
+            source.spatialBlend = 0f;
+            source.panStereo = 0f;
+            source.volume = 1f;
             source.transform.SetParent(_root, false);
             source.transform.localPosition = Vector3.zero;
             source.gameObject.SetActive(false);
@@ -136,25 +143,13 @@ namespace Core.Gear
         /// 按音频类型对 AudioSource 应用当前全局音量与静音设置。
         /// </summary>
         /// <param name="source">目标 AudioSource。</param>
-        /// <param name="type">音频类型。</param>
-        private void ApplyTypeSettings(AudioSource source, AudioType type)
+        /// <param name="info">本次播放的分类与音量倍率。</param>
+        /// <param name="data">当前全局设置。</param>
+        private static void ApplyTypeSettings(AudioSource source, ActiveAudioInfo info, AudioData data)
         {
-            if (source == null) return;
-
-            AudioData data = AudioDataManager.Instance.Data;
-            switch (type)
-            {
-                case AudioType.Music:
-                    source.mute = !data.musicEnabled;
-                    source.volume = data.musicVolume;
-                    break;
-
-                case AudioType.Sound:
-                default:
-                    source.mute = !data.soundEnabled;
-                    source.volume = data.soundVolume;
-                    break;
-            }
+            bool music = info.Type == AudioType.Music;
+            source.mute = !(music ? data.musicEnabled : data.soundEnabled);
+            source.volume = (music ? data.musicVolume : data.soundVolume) * info.VolumeMultiplier;
         }
 
         /// <summary>
@@ -168,7 +163,7 @@ namespace Core.Gear
 
             foreach (KeyValuePair<AudioSource, ActiveAudioInfo> pair in _activeAudios)
             {
-                if (pair.Key != null) ApplyTypeSettings(pair.Key, pair.Value.Type);
+                if (pair.Key != null) ApplyTypeSettings(pair.Key, pair.Value, data);
             }
         }
 
@@ -208,20 +203,27 @@ namespace Core.Gear
             PublicMono.Instance.AddListener(RecycleExpiredSources);
         }
 
-        /// <summary>由统一更新宿主驱动，回收达到播放期限的非循环音源。</summary>
+        /// <summary>跟随音频实际播放状态回收，游戏时停、变速和片段裁切不改变回收规则。</summary>
         private void RecycleExpiredSources()
         {
             if (_activeAudios.Count == 0) return;
-            double now = Time.timeAsDouble;
+            bool listenerPaused = AudioListener.pause;
             foreach (var pair in _activeAudios)
             {
-                if (pair.Key == null || pair.Value.ReturnAt <= now) _expiredSources.Add(pair.Key);
+                AudioSource source = pair.Key;
+                if (source != null)
+                {
+                    // 循环源由持有方停止。监听器暂停或音频仍在加载时，暂时无声不等于播完。
+                    if (source.loop || source.isPlaying) continue;
+                    if (listenerPaused && !source.ignoreListenerPause) continue;
+                    if (source.clip != null && source.clip.loadState == AudioDataLoadState.Loading) continue;
+                }
+                _expiredSources.Add(source);
             }
             foreach (AudioSource source in _expiredSources)
             {
                 if (source == null) _activeAudios.Remove(source);
-                else if (_activeAudios.TryGetValue(source, out ActiveAudioInfo info) && info.ReturnAt <= now)
-                    ReleaseSource(source);
+                else ReleaseSource(source);
             }
             _expiredSources.Clear();
         }
@@ -235,18 +237,18 @@ namespace Core.Gear
         // 音频类型（音乐/音效）
         public AudioType Type { get; }
 
-        // 缩放时钟下的归还时刻，循环播放不自动回收。
-        public double ReturnAt { get; }
+        // 保存业务传入的原始倍率，全局音量变化时重新计算。
+        public float VolumeMultiplier { get; }
 
         /// <summary>
         /// 构建活跃音频信息快照。
         /// </summary>
         /// <param name="type">音频类型。</param>
-        /// <param name="returnAt">缩放时钟下的自动归还时刻。</param>
-        public ActiveAudioInfo(AudioType type, double returnAt)
+        /// <param name="volumeMultiplier">本次播放的音量倍率。</param>
+        public ActiveAudioInfo(AudioType type, float volumeMultiplier)
         {
             Type = type;
-            ReturnAt = returnAt;
+            VolumeMultiplier = Mathf.Clamp01(volumeMultiplier);
         }
     }
 }
