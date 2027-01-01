@@ -14,5 +14,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitId: CH0209
   unitName: "\u82B1\u5B50[\u6CF3\u88C5]"
-  behaviorClips: []
+  behaviorClips:
+  - {fileID: 11400000, guid: 46f7f52ecb105738cac151385c61c6e0, type: 2}
+  - {fileID: 11400000, guid: 10f0102fdc4f8358b5881cb224ee0e22, type: 2}
+  - {fileID: 11400000, guid: 57f8682cb0a39e93cbba203c6c3b500f, type: 2}
+  - {fileID: 11400000, guid: d33a53a769d880c9dfbb4731f6a67910, type: 2}
+  - {fileID: 11400000, guid: 033a53a838c1353efe814f7acdbf5330, type: 2}
+  - {fileID: 11400000, guid: aa7dc99b3dde0eed2cb085ab1c88d85f, type: 2}
+  - {fileID: 11400000, guid: e9d3e610e62cbacff2d419d4cdd2b94c, type: 2}
+  - {fileID: 11400000, guid: ea9ef8990201b697a7b2dfd5f6ff67d1, type: 2}
+  - {fileID: 11400000, guid: 766d6ae97fb154570db080e399627740, type: 2}
+  - {fileID: 11400000, guid: 13d2af81d66828bd2a010189f6e0c489, type: 2}
+  - {fileID: 11400000, guid: 192720bdc4682b86d998da70ddbebca3, type: 2}
+  - {fileID: 11400000, guid: 548ca8f369a9d358c44ccebf1edabb5b, type: 2}
+  - {fileID: 11400000, guid: 4f1425d9ef153604795548a60ab75c89, type: 2}
+  - {fileID: 11400000, guid: 3ccb2b51a9cd1462c5e2824f09b7b869, type: 2}
+  - {fileID: 11400000, guid: 78f9ebd8318f4c7dfb88f5f1e6d1faf9, type: 2}
+  - {fileID: 11400000, guid: fa82a03dc57e5d5fa9a161f1ce48ef35, type: 2}
+  - {fileID: 11400000, guid: 6d7ebe968ca5a7de42a136a885ce5fc7, type: 2}
+  normalAttackBulletPrefab: {fileID: 6446921699568542146, guid: 36ba956664d8c524483e29bd15b0527d, type: 3}
+  normalAttackHitEffectId: 2090101
   skillPolicy: {fileID: 4900000, guid: ef462214e2194210bfcc69826b3903ad, type: 3}

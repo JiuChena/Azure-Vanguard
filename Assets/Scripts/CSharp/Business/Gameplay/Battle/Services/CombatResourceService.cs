@@ -11,6 +11,9 @@ namespace Business.Gameplay.Battle
     /// </summary>
     public sealed class CombatResourceService : ICombatSubservice
     {
+        /// <summary>单位成功支付大招消耗并进入冷却后通知效果脚本。</summary>
+        internal event System.Action<BattleUnitState> BurstStarted;
+
         // 所属战斗服务（能量结算读光环）。
         private CombatService service;
 
@@ -41,6 +44,7 @@ namespace Business.Gameplay.Battle
         {
             Ledger = null;
             Cooldowns.Clear();
+            BurstStarted = null;
             service = null;
         }
 
@@ -123,6 +127,7 @@ namespace Business.Gameplay.Battle
             unit.Energy -= row.EnergyCost;
             Cooldowns.StartCooldown(unit, skillId, row.Cooldown);
             AddEnergy(unit, row.EnergyGain);
+            if (skillId == unit.Stats.SkillQId) BurstStarted?.Invoke(unit);
             return true;
         }
     }

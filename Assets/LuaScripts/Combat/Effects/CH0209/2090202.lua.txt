@@ -1,18 +1,66 @@
 local api = CS.Business.Gameplay.Battle.LuaEffectApi
 local stat = CS.Business.Gameplay.GAS.Stat.StatType
 local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
-local activation = CS.Business.Gameplay.Battle.LuaEffectActivation
-return { activate = function(context) local target = context.Target if activation.Alive(target) then context:Apply(target) end end, create = function()
+local module = {}
+
+function module.activate(context)
+    context:Apply(context.Source)
+end
+
+function module.create()
     local state = {}
+
     function state:initialize(instance)
         self.instance = instance
-        self.value = api.Parameter(instance, "slowRatio")
-        self:stacksChanged(0)
+        local source = api.Source(instance)
+        if not api.SameUnit(source, api.Target(instance)) then
+            api.AddModifier(instance, stat.Def, modifier.PercentAdd, -api.Parameter(instance, "defDown"))
+            return
+        end
+
+        -- 选取最近敌人的落点，敌人移动后水池留在原地。
+        local nearest = math.huge
+        self.children = {}
+        self.radiusSq = api.Parameter(instance, "radius") ^ 2
+        for i = 0, api.UnitCount(instance) - 1 do
+            local unit = api.UnitAt(instance, i)
+            if api.Alive(unit) and not api.SameCamp(source, unit) then
+                local d = (source.Position - unit.Position).sqrMagnitude
+                if d < nearest then nearest, self.center = d, unit.Position end
+            end
+        end
+        self:tick()
     end
-    function state:stacksChanged(previous)
-        api.ClearModifiers(self.instance)
-        api.AddModifier(self.instance, stat.MoveSpeed, modifier.PercentAdd, -self.value * api.Stacks(self.instance))
+
+    function state:tick()
+        if not self.center then return end
+        local instance = self.instance
+        local source = api.Source(instance)
+        local function inside(unit)
+            return api.Alive(unit) and (unit.Position - self.center).sqrMagnitude <= self.radiusSq
+        end
+        for unit, child in pairs(self.children) do
+            if not inside(unit) or not api.OwnedChild(instance, child) then
+                api.RemoveChild(instance, unit, child)
+                self.children[unit] = nil
+            end
+        end
+        for i = 0, api.UnitCount(instance) - 1 do
+            local unit = api.UnitAt(instance, i)
+            if not self.children[unit] and not api.SameCamp(source, unit) and inside(unit) then
+                self.children[unit] = api.RegisterOn(instance, unit)
+            end
+        end
     end
-    function state:dispose() self.instance = nil end
+
+    function state:dispose()
+        if self.children then
+            for unit, child in pairs(self.children) do api.RemoveChild(self.instance, unit, child) end
+        end
+        self.children, self.instance = nil, nil
+    end
+
     return state
-end }
+end
+
+return module

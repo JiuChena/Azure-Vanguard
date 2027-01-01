@@ -3,6 +3,6 @@ local kind = CS.Business.Gameplay.Battle.BattleDamageKind
 local activation = CS.Business.Gameplay.Battle.LuaEffectActivation
 return { activate = function(context) local target = context.Target if activation.Alive(target) then context:Apply(target) end end, create = function()
     return { initialize = function(self, instance)
-        api.Damage(instance, api.Parameter(instance, "multiplier"), 0, kind.Skill)
+        api.Damage(instance, api.Parameter(instance, "multiplier") / 6, 0, kind.Skill)
     end }
 end }

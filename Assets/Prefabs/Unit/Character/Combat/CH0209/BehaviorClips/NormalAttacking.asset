@@ -1,0 +1,154 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4729dab1b065fe941aa6d4f9dd582add, type: 3}
+  m_Name: NormalAttacking
+  m_EditorClassIdentifier:
+  trackData:
+  - rid: 5985489549937606759
+  - rid: 5985489549937606760
+  - rid: 5985489549937606761
+  - rid: 5985489549937606762
+  playbackSettings:
+    duration: 1.3333334
+    wrapMode: 2
+    speedMultiplier: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 5985489549937606759
+      type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        segments:
+        - authoringTrackName: Animation
+          clip: {fileID: 1403133202526711273, guid: 393267e5452bad04f91561d5ed8bd931,
+            type: 3}
+          crossFadeDuration: 0
+          layer: 0
+          startTime: 0
+        - authoringTrackName: Animation
+          clip: {fileID: 8230305549778784393, guid: 393267e5452bad04f91561d5ed8bd931,
+            type: 3}
+          crossFadeDuration: 0
+          layer: 0
+          startTime: 0.6666667
+        logPlayback: 0
+    - rid: 5985489549937606760
+      type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 10
+        events:
+        - authoringTrackName: fire
+          time: 0.1
+          referenceBone: CH0209/bone_root/Bip001/Bip001_Weapon/bone_fire_01/fire_01
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 61d2f8dfe7b791478a58f561ad8100e8, type: 3}
+          luaEntry: fire
+        - authoringTrackName: fire
+          time: 0.2
+          referenceBone: CH0209/bone_root/Bip001/Bip001_Weapon/bone_fire_01/fire_01
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 61d2f8dfe7b791478a58f561ad8100e8, type: 3}
+          luaEntry: fire
+        - authoringTrackName: fire
+          time: 0.35
+          referenceBone: CH0209/bone_root/Bip001/Bip001_Weapon/bone_fire_01/fire_01
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 61d2f8dfe7b791478a58f561ad8100e8, type: 3}
+          luaEntry: fire
+        logEvents: 0
+    - rid: 5985489549937606761
+      type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: -100
+        tracks:
+        - trackName: Generic_Shoot_Muzzle
+          targetPath: bone_root/Bip001/Bip001_Weapon/bone_fire_01/fire_01/Generic_Shoot_Muzzle
+          postPlaybackState: 1
+          intervals:
+          - {x: 0.1, y: 0.18}
+          - {x: 0.2, y: 0.28}
+          - {x: 0.35, y: 0.43}
+    - rid: 5985489549937606762
+      type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        tracks:
+        - trackName: SFX_Common_AR_Water_01
+          targetPath:
+          volume: 1
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 3b3af7b422bc71f4ca7a26a075329756, type: 3}
+            start: 0.1
+            duration: 1.2333333333333332
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4

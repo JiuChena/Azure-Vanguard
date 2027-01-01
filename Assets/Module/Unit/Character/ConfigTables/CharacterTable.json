@@ -28,8 +28,8 @@
       "id": "CH0209",
       "name": "Hanako[Swimsuit]",
       "rarity": 3,
-      "profession": "tank",
-      "archetype": "Defence",
+      "profession": "dealer",
+      "archetype": "DPS",
       "camp": "student",
       "cost": 8,
       "rotateNode": "",
@@ -39,11 +39,11 @@
       "skillQId": 20903,
       "talentSkillId": 20904,
       "tags": "MainDPS,Indoor[Feeling_1],Outdoor[Feeling_1],Street[Feeling_1]",
-      "bulletSpread": 0.2,
+      "bulletSpread": 0.1,
       "headNode": "Bip001 Head",
       "maxEnergy": 80,
       "moveSpeed": 3,
-      "range": 1.5,
+      "range": 6.5,
       "effectIds": "2090101,2090201,2090202,2090301,2090302,2090401"
     }
   ]

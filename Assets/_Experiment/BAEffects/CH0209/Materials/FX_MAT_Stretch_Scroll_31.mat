@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: FX_MAT_Stretch_Scroll_31
+  m_Shader: {fileID: 4800000, guid: 29246bead8afbea49ba1f6f80015a1e4, type: 3}
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _CUSTOM_DATA_MAINMASK_OFFSET_USE_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _Tex_Main:
+        m_Texture: {fileID: -8328923581568760697, guid: 1bf1539a618700f499c6dc6675575b06, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Tex_Mask:
+        m_Texture: {fileID: -8328923581568760697, guid: 507b08545a84cb141a5f7f26b6c9fe68, type: 3}
+        m_Scale: {x: 0.2, y: 0.8}
+        m_Offset: {x: -0.07, y: -0.08}
+    m_Ints: {}
+    m_Floats:
+      _Cull_Mode: 2
+      _Custom_Data_Distort_Power_Use: 0
+      _Custom_Data_MainMask_Offset_Use: 1
+      _Dis_Speed_X: 0
+      _Dis_Speed_Y: 0
+      _Distortion_Power_X: 0
+      _Distortion_Power_Y: 0
+      _Main_Distortion_Use: 0
+      _Main_Speed_X: 0
+      _Main_Speed_Y: 0
+      _Mask_Distortion_Use: 0
+      _Mask_Speed_X: 0
+      _Mask_Speed_Y: 0
+      _Multiply: 2
+      _RGBRGBA: 0
+      _ZOffsetFactor: 0
+      _ZOffsetUnits: 0
+      _ZTest_Mode: 8
+      _ZWrite_Mode: 0
+    m_Colors:
+      _Color: {r: 0.7490196, g: 0.7490196, b: 0.7490196, a: 1}
+  m_BuildTextureStacks: []

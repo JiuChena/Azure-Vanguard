@@ -23,6 +23,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - Combat
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 34a49831bcd27f5fadb9fc5db679e8ff
+    m_Address: CH0209
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Combat
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
   m_SchemaSet:

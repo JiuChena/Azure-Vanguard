@@ -32,6 +32,7 @@ namespace Business.Gameplay.Battle
         private LuaEffectTick tick; // 周期回调委托。
         private LuaEffectDispose dispose; // 内容注销委托。
         private LuaEffectUnitEvent unitSpawned; // 单位出生和复活回调。
+        private LuaEffectUnitEvent burstStarted; // 大招成功施放回调。
         private LuaEffectDamageEvent damageDealt; // 伤害事件回调。
         private EffectInstance instance; // 所属C#效果实例。
         private bool subscribedUnits; // 是否已订阅单位事件。
@@ -52,6 +53,7 @@ namespace Business.Gameplay.Battle
                 tick = state.Get<LuaEffectTick>("tick");
                 dispose = state.Get<LuaEffectDispose>("dispose");
                 unitSpawned = state.Get<LuaEffectUnitEvent>("unitSpawned");
+                burstStarted = state.Get<LuaEffectUnitEvent>("burstStarted");
                 damageDealt = state.Get<LuaEffectDamageEvent>("damageDealt");
             }
             catch
@@ -72,6 +74,7 @@ namespace Business.Gameplay.Battle
                 instance.Battle.UnitRevived += OnUnitSpawned;
                 subscribedUnits = true;
             }
+            if (burstStarted != null) instance.Battle.Resources.BurstStarted += OnBurstStarted;
             if (damageDealt != null)
             {
                 instance.Battle.DamageDealt += OnDamageDealt;
@@ -98,6 +101,7 @@ namespace Business.Gameplay.Battle
                         instance.Battle.UnitSpawned -= OnUnitSpawned;
                         instance.Battle.UnitRevived -= OnUnitSpawned;
                     }
+                    if (burstStarted != null) instance.Battle.Resources.BurstStarted -= OnBurstStarted;
                     if (subscribedDamage) instance.Battle.DamageDealt -= OnDamageDealt;
                 }
                 subscribedUnits = false;
@@ -108,6 +112,7 @@ namespace Business.Gameplay.Battle
                 tick = null;
                 dispose = null;
                 unitSpawned = null;
+                burstStarted = null;
                 damageDealt = null;
                 state.Dispose();
                 state = null;
@@ -121,6 +126,16 @@ namespace Business.Gameplay.Battle
             if (state == null || instance == null || instance.IsDisposed) return;
             EffectInstance current = instance;
             try { unitSpawned(state, unit); }
+            catch (Exception exception) { FailCallback(current, exception); }
+        }
+
+        /// <summary>只转发已成功结算资源的大招，阵营和效果由脚本判断。</summary>
+        /// <param name="unit">施放大招的单位。</param>
+        private void OnBurstStarted(BattleUnitState unit)
+        {
+            if (state == null || instance == null || instance.IsDisposed) return;
+            EffectInstance current = instance;
+            try { burstStarted(state, unit); }
             catch (Exception exception) { FailCallback(current, exception); }
         }
 

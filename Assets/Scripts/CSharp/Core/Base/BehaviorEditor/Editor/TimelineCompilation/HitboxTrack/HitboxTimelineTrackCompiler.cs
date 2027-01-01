@@ -33,6 +33,7 @@ namespace BehaviorEditor
 
                 context.ConsiderEndTime(clip.end);
                 HitboxTrackExportState exportState = context.GetOrCreateExportState<HitboxTrackExportState>();
+                exportState.Capacity = Math.Max(exportState.Capacity, hitboxTrack.maxOverlapResults);
                 exportState.Hitboxes.Add(HitboxTrackExportUtility.CloneDefinition(asset.hitboxData, (float)clip.start,
                     (float)clip.duration, hitboxTrack.name));
             }
@@ -44,6 +45,9 @@ namespace BehaviorEditor
     /// </summary>
     internal sealed class HitboxTrackExportState : IBehaviorTrackExportState
     {
+        // 所有有效轨道共用一份查询缓冲区。
+        public int Capacity = 1;
+
         // 本次 Timeline 导出收集到的命中区域定义。
         public readonly System.Collections.Generic.List<HitboxDef> Hitboxes =
             new System.Collections.Generic.List<HitboxDef>();
@@ -67,7 +71,9 @@ namespace BehaviorEditor
                 return result != 0 ? result : string.Compare(left.name, right.name, StringComparison.Ordinal);
             });
 
-            context.GetOrCreateTrackData<HitboxTrackData>().hitboxes = Hitboxes.ToArray();
+            HitboxTrackData data = context.GetOrCreateTrackData<HitboxTrackData>();
+            data.maxOverlapResults = Capacity;
+            data.hitboxes = Hitboxes.ToArray();
         }
     }
 }

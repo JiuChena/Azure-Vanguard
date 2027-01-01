@@ -1,0 +1,222 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4729dab1b065fe941aa6d4f9dd582add, type: 3}
+  m_Name: Skill
+  m_EditorClassIdentifier:
+  trackData:
+  - rid: 5985489549937606776
+  - rid: 5985489549937606777
+  - rid: 5985489549937606778
+  - rid: 5985489549937606779
+  - rid: 5985489549937606780
+  playbackSettings:
+    duration: 2.5
+    wrapMode: 1
+    speedMultiplier: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 5985489549937606776
+      type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        segments:
+        - authoringTrackName: Animation
+          clip: {fileID: -989768743426053497, guid: 393267e5452bad04f91561d5ed8bd931,
+            type: 3}
+          crossFadeDuration: 0
+          layer: 0
+          startTime: 0
+        logPlayback: 0
+    - rid: 5985489549937606777
+      type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: -100
+        tracks:
+        - trackName: FX_Public_Start
+          targetPath: EX_Root/FX_Local_DM/FX_Public_Start
+          postPlaybackState: 1
+          intervals:
+          - {x: 0, y: 1}
+        - trackName: FX_CH0209_Public_Motion_Cast
+          targetPath: EX_Root/FX_Local_DM/FX_CH0209_Public_Motion_Cast
+          postPlaybackState: 1
+          intervals:
+          - {x: 0, y: 2.5}
+    - rid: 5985489549937606778
+      type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 10
+        events:
+        - authoringTrackName: pool
+          time: 1.2
+          referenceBone:
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 61d2f8dfe7b791478a58f561ad8100e8, type: 3}
+          luaEntry: pool
+        logEvents: 0
+    - rid: 5985489549937606779
+      type: {class: HitboxTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 20
+        hitboxes:
+        - authoringTrackName: skillHit
+          name: skillHit
+          startTime: 1.2
+          duration: 0.25
+          shape: 1
+          referenceBone:
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 10, y: 10, z: 10}
+          luaScript: {fileID: 4900000, guid: 61d2f8dfe7b791478a58f561ad8100e8, type: 3}
+          luaEntry: skillHit
+        targetLayerMask:
+          serializedVersion: 2
+          m_Bits: 4294967295
+        maxOverlapResults: 128
+        drawGizmos: 1
+        logHitResults: 0
+    - rid: 5985489549937606780
+      type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        tracks:
+        - trackName: SFX_CH0209_Public_Hearts
+          targetPath:
+          volume: 1
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: b996b60b281223f41850c269803607cf, type: 3}
+            start: 0
+            duration: 1.1826757192611694
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0209_Public_Hit_Rain
+          targetPath:
+          volume: 1
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: de9751c6ceaaaca4e904ef00e7339975, type: 3}
+            start: 1.2
+            duration: 1.3
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
