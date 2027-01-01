@@ -143,480 +143,200 @@
       "value": 1.72
     },
     {
-      "paramId": "2210201.atkFlat.1",
+      "paramId": "2210201.rounds.0",
       "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 1,
-      "value": 30
-    },
-    {
-      "paramId": "2210201.atkFlat.2",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 2,
-      "value": 33
-    },
-    {
-      "paramId": "2210201.atkFlat.3",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 3,
-      "value": 36
-    },
-    {
-      "paramId": "2210201.atkFlat.4",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 4,
-      "value": 39
-    },
-    {
-      "paramId": "2210201.atkFlat.5",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 5,
-      "value": 42
-    },
-    {
-      "paramId": "2210201.atkFlat.6",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 6,
-      "value": 45
-    },
-    {
-      "paramId": "2210201.atkFlat.7",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 7,
-      "value": 48
-    },
-    {
-      "paramId": "2210201.atkFlat.8",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 8,
-      "value": 51
-    },
-    {
-      "paramId": "2210201.atkFlat.9",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 9,
-      "value": 54
-    },
-    {
-      "paramId": "2210201.atkFlat.10",
-      "effectId": 2210201,
-      "key": "atkFlat",
-      "level": 10,
-      "value": 57
-    },
-    {
-      "paramId": "2210202.critRateBonus.1",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 1,
-      "value": 0.05
-    },
-    {
-      "paramId": "2210202.critRateBonus.2",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 2,
-      "value": 0.055
-    },
-    {
-      "paramId": "2210202.critRateBonus.3",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 3,
-      "value": 0.060000002
-    },
-    {
-      "paramId": "2210202.critRateBonus.4",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 4,
-      "value": 0.065
-    },
-    {
-      "paramId": "2210202.critRateBonus.5",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 5,
-      "value": 0.07
-    },
-    {
-      "paramId": "2210202.critRateBonus.6",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 6,
-      "value": 0.075
-    },
-    {
-      "paramId": "2210202.critRateBonus.7",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 7,
-      "value": 0.08
-    },
-    {
-      "paramId": "2210202.critRateBonus.8",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 8,
-      "value": 0.085
-    },
-    {
-      "paramId": "2210202.critRateBonus.9",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 9,
-      "value": 0.09
-    },
-    {
-      "paramId": "2210202.critRateBonus.10",
-      "effectId": 2210202,
-      "key": "critRateBonus",
-      "level": 10,
-      "value": 0.095
-    },
-    {
-      "paramId": "2210203.critDmgBonus.1",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 1,
-      "value": 0.1
-    },
-    {
-      "paramId": "2210203.critDmgBonus.2",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 2,
-      "value": 0.11
-    },
-    {
-      "paramId": "2210203.critDmgBonus.3",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 3,
-      "value": 0.120000005
-    },
-    {
-      "paramId": "2210203.critDmgBonus.4",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 4,
-      "value": 0.13
-    },
-    {
-      "paramId": "2210203.critDmgBonus.5",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 5,
-      "value": 0.14
-    },
-    {
-      "paramId": "2210203.critDmgBonus.6",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 6,
-      "value": 0.15
-    },
-    {
-      "paramId": "2210203.critDmgBonus.7",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 7,
-      "value": 0.16
-    },
-    {
-      "paramId": "2210203.critDmgBonus.8",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 8,
-      "value": 0.17
-    },
-    {
-      "paramId": "2210203.critDmgBonus.9",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 9,
-      "value": 0.18
-    },
-    {
-      "paramId": "2210203.critDmgBonus.10",
-      "effectId": 2210203,
-      "key": "critDmgBonus",
-      "level": 10,
-      "value": 0.19
-    },
-    {
-      "paramId": "2210204.healRatio.0",
-      "effectId": 2210204,
-      "key": "healRatio",
+      "key": "rounds",
       "level": 0,
-      "value": 0.15
+      "value": 15
     },
     {
-      "paramId": "2210301.auraRadius.0",
+      "paramId": "2210201.healing.1",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 1,
+      "value": 0.185
+    },
+    {
+      "paramId": "2210201.healing.2",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 2,
+      "value": 0.195
+    },
+    {
+      "paramId": "2210201.healing.3",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 3,
+      "value": 0.204
+    },
+    {
+      "paramId": "2210201.healing.4",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 4,
+      "value": 0.241
+    },
+    {
+      "paramId": "2210201.healing.5",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 5,
+      "value": 0.25
+    },
+    {
+      "paramId": "2210201.healing.6",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 6,
+      "value": 0.26
+    },
+    {
+      "paramId": "2210201.healing.7",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 7,
+      "value": 0.297
+    },
+    {
+      "paramId": "2210201.healing.8",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 8,
+      "value": 0.306
+    },
+    {
+      "paramId": "2210201.healing.9",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 9,
+      "value": 0.315
+    },
+    {
+      "paramId": "2210201.healing.10",
+      "effectId": 2210201,
+      "key": "healing",
+      "level": 10,
+      "value": 0.353
+    },
+    {
+      "paramId": "2210301.interval.0",
       "effectId": 2210301,
-      "key": "auraRadius",
+      "key": "interval",
       "level": 0,
-      "value": 8
+      "value": 2
     },
     {
-      "paramId": "2210301.critDmgBonus.1",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 1,
-      "value": 0.3
-    },
-    {
-      "paramId": "2210301.critDmgBonus.2",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 2,
-      "value": 0.31
-    },
-    {
-      "paramId": "2210301.critDmgBonus.3",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 3,
-      "value": 0.32000002
-    },
-    {
-      "paramId": "2210301.critDmgBonus.4",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 4,
-      "value": 0.33
-    },
-    {
-      "paramId": "2210301.critDmgBonus.5",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 5,
-      "value": 0.34
-    },
-    {
-      "paramId": "2210301.critDmgBonus.6",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 6,
-      "value": 0.35000002
-    },
-    {
-      "paramId": "2210301.critDmgBonus.7",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 7,
-      "value": 0.36
-    },
-    {
-      "paramId": "2210301.critDmgBonus.8",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 8,
-      "value": 0.37
-    },
-    {
-      "paramId": "2210301.critDmgBonus.9",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 9,
-      "value": 0.38
-    },
-    {
-      "paramId": "2210301.critDmgBonus.10",
-      "effectId": 2210301,
-      "key": "critDmgBonus",
-      "level": 10,
-      "value": 0.39000002
-    },
-    {
-      "paramId": "2210301.critRateBonus.1",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 1,
-      "value": 0.1
-    },
-    {
-      "paramId": "2210301.critRateBonus.2",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 2,
-      "value": 0.105000004
-    },
-    {
-      "paramId": "2210301.critRateBonus.3",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 3,
-      "value": 0.11
-    },
-    {
-      "paramId": "2210301.critRateBonus.4",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 4,
-      "value": 0.115
-    },
-    {
-      "paramId": "2210301.critRateBonus.5",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 5,
-      "value": 0.120000005
-    },
-    {
-      "paramId": "2210301.critRateBonus.6",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 6,
-      "value": 0.125
-    },
-    {
-      "paramId": "2210301.critRateBonus.7",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 7,
-      "value": 0.13
-    },
-    {
-      "paramId": "2210301.critRateBonus.8",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 8,
-      "value": 0.135
-    },
-    {
-      "paramId": "2210301.critRateBonus.9",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 9,
-      "value": 0.14
-    },
-    {
-      "paramId": "2210301.critRateBonus.10",
-      "effectId": 2210301,
-      "key": "critRateBonus",
-      "level": 10,
-      "value": 0.145
+      "paramId": "2210303.radius.0",
+      "effectId": 2210303,
+      "key": "radius",
+      "level": 0,
+      "value": 5
     },
     {
       "paramId": "2210303.healRatio.1",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 1,
-      "value": 0.06
+      "value": 0.132
     },
     {
       "paramId": "2210303.healRatio.2",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 2,
-      "value": 0.066
+      "value": 0.142
     },
     {
       "paramId": "2210303.healRatio.3",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 3,
-      "value": 0.072
+      "value": 0.152
     },
     {
       "paramId": "2210303.healRatio.4",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 4,
-      "value": 0.077999994
+      "value": 0.165
     },
     {
       "paramId": "2210303.healRatio.5",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 5,
-      "value": 0.084
+      "value": 0.178
     },
     {
       "paramId": "2210303.healRatio.6",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 6,
-      "value": 0.09
+      "value": 0.192
     },
     {
       "paramId": "2210303.healRatio.7",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 7,
-      "value": 0.096
+      "value": 0.202
     },
     {
       "paramId": "2210303.healRatio.8",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 8,
-      "value": 0.102
+      "value": 0.212
     },
     {
       "paramId": "2210303.healRatio.9",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 9,
-      "value": 0.107999995
+      "value": 0.232
     },
     {
       "paramId": "2210303.healRatio.10",
       "effectId": 2210303,
       "key": "healRatio",
       "level": 10,
-      "value": 0.114
+      "value": 0.252
     },
     {
-      "paramId": "2210303.hpThreshold.0",
-      "effectId": 2210303,
-      "key": "hpThreshold",
+      "paramId": "2210401.chance.0",
+      "effectId": 2210401,
+      "key": "chance",
       "level": 0,
-      "value": 0.5
+      "value": 0.2
     },
     {
-      "paramId": "2210303.triggerCooldown.0",
-      "effectId": 2210303,
-      "key": "triggerCooldown",
+      "paramId": "2210401.lockout.0",
+      "effectId": 2210401,
+      "key": "lockout",
       "level": 0,
       "value": 5
     },
     {
-      "paramId": "2210401.damageBonus.0",
-      "effectId": 2210401,
-      "key": "damageBonus",
-      "level": 0,
-      "value": 0.1
-    },
-    {
-      "paramId": "2210401.energyRechargeBonus.0",
-      "effectId": 2210401,
-      "key": "energyRechargeBonus",
-      "level": 0,
-      "value": 0.05
-    },
-    {
-      "paramId": "2211101.hpRatio.0",
+      "paramId": "2211101.base.0",
       "effectId": 2211101,
-      "key": "hpRatio",
+      "key": "base",
       "level": 0,
-      "value": 0.05
+      "value": 0.026
     },
     {
-      "paramId": "2211101.triggerChance.0",
+      "paramId": "2211101.step.0",
       "effectId": 2211101,
-      "key": "triggerChance",
+      "key": "step",
       "level": 0,
-      "value": 0.3
+      "value": 0.013
+    },
+    {
+      "paramId": "2211101.max.0",
+      "effectId": 2211101,
+      "key": "max",
+      "level": 0,
+      "value": 0.079
     },
     {
       "paramId": "2090101.flatDamage.1",

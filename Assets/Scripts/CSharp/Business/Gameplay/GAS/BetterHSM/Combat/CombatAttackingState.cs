@@ -20,7 +20,11 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
         protected override float LoopFinishProgress => 0.8f;
 
         /// <summary>每轮开始重选最近目标（用户口径：每轮重选；仅本状态与 AttackStart 索敌）。</summary>
-        protected override void OnRoundBegin() => Context.AcquireAttackTarget();
+        protected override void OnRoundBegin()
+        {
+            Context.AcquireAttackTarget();
+            Context.AttackRoundsSinceE++;
+        }
 
         /// <summary>离开循环段即清目标（目标生命周期只覆盖 AttackStart/Attacking）。</summary>
         public override void OnExit()

@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4729dab1b065fe941aa6d4f9dd582add, type: 3}
   m_Name: Skill
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   trackData:
   - rid: 2207089303273340928
   - rid: 2207089303273340929
@@ -42,7 +42,7 @@ MonoBehaviour:
         executionOrder: 0
         tracks:
         - trackName: Audio Track
-          targetPath: 
+          targetPath:
           volume: 1
           stereoPan: 0
           spatialBlend: 0
@@ -191,20 +191,12 @@ MonoBehaviour:
       data:
         executionOrder: 10
         events:
-        - authoringTrackName: BuffSelect
+        - authoringTrackName: Healing Up
           time: 0
-          referenceBone: 
+          referenceBone:
           positionOffset: {x: 0, y: 0, z: 0}
           rotationOffset: {x: 0, y: 0, z: 0}
           scaleOffset: {x: 1, y: 1, z: 1}
           luaScript: {fileID: 4900000, guid: 6bd5c021480b4849a56455ff4a3a09b0, type: 3}
           luaEntry: skillBuff
-        - authoringTrackName: Heal
-          time: 3.45
-          referenceBone: 
-          positionOffset: {x: 0, y: 0, z: 0}
-          rotationOffset: {x: 0, y: 0, z: 0}
-          scaleOffset: {x: 1, y: 1, z: 1}
-          luaScript: {fileID: 4900000, guid: 6bd5c021480b4849a56455ff4a3a09b0, type: 3}
-          luaEntry: skillHeal
         logEvents: 0

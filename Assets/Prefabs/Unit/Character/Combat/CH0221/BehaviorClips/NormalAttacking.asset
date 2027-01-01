@@ -20,7 +20,7 @@ MonoBehaviour:
   playbackSettings:
     duration: 1.3333334
     wrapMode: 2
-    speedMultiplier: 1
+    speedMultiplier: 1.112
   references:
     version: 2
     RefIds:

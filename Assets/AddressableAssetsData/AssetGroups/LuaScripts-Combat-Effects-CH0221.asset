@@ -32,11 +32,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 15b0e76ef5223b34f93d6263f09737c9
-    m_Address: Effects/CH0221/2210204
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2f1173b9287ebc74a8233c1bca0811a5
     m_Address: Effects/CH0221/2210401
     m_ReadOnly: 0
@@ -59,16 +54,6 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7e57aea4aac57024ba852226288ec941
     m_Address: Effects/CH0221/2210203
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: acd3c4aba7bfe0a4daf139d144e64a21
-    m_Address: Effects/CH0221/OfferTalent
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: e1fb8c3ece971264fb9c9f0f6090b7ea
-    m_Address: Effects/CH0221/RandomChordBuff
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

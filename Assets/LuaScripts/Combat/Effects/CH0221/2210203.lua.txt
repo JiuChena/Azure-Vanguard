@@ -1,17 +1,7 @@
-local api = CS.Business.Gameplay.Battle.LuaEffectApi
-local stat = CS.Business.Gameplay.GAS.Stat.StatType
-local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
-return { activate = function(context) context:Apply(context.Source) end, create = function()
-    local state = {}
-    function state:initialize(instance)
-        self.instance = instance
-        self.value = api.Parameter(instance, "critDmgBonus")
-        self:stacksChanged(0)
+-- 节奏层数由效果容器保管，减攻触发时读取。
+return {
+    activate = function(context) context:Apply(context.Source) end,
+    create = function()
+        return { initialize = function() end }
     end
-    function state:stacksChanged(previous)
-        api.ClearModifiers(self.instance)
-        api.AddModifier(self.instance, stat.CritDmg, modifier.Flat, self.value * api.Stacks(self.instance))
-    end
-    function state:dispose() self.instance = nil end
-    return state
-end }
+}

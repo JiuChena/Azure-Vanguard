@@ -2,18 +2,15 @@ local effects = CS.Business.Gameplay.Battle.LuaEffectApi
 
 return {
     skillBuff = function(self, ctx)
-        effects.TriggerFromBehavior(ctx.ownerContext, 2210200)
-    end,
-    skillHeal = function(self, ctx)
-        effects.TriggerFromBehavior(ctx.ownerContext, 2210204)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210201)
     end,
     exBuff = function(self, ctx)
-        effects.TriggerFromBehavior(ctx.ownerContext, 2210301)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210202)
     end,
     exHeal = function(self, ctx)
-        effects.TriggerFromBehavior(ctx.ownerContext, 2210303)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210301)
     end,
     offerTalent = function(self, ctx)
-        effects.TriggerFromBehavior(ctx.ownerContext, 2210400)
+        effects.TriggerFromBehavior(ctx.ownerContext, 2210401)
     end,
 }

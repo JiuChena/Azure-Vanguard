@@ -1,17 +1,10 @@
-local api = CS.Business.Gameplay.Battle.LuaEffectApi
-local stat = CS.Business.Gameplay.GAS.Stat.StatType
-local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
-return { activate = function(context) context:Apply(context.Source) end, create = function()
-    local state = {}
-    function state:initialize(instance)
-        self.instance = instance
-        self.value = api.Parameter(instance, "critRateBonus")
-        self:stacksChanged(0)
+-- 每次大招获得两层，叠层上限和持续时间由效果表控制。
+return {
+    activate = function(context)
+        context:Apply(context.Source)
+        context:Apply(context.Source)
+    end,
+    create = function()
+        return { initialize = function() end }
     end
-    function state:stacksChanged(previous)
-        api.ClearModifiers(self.instance)
-        api.AddModifier(self.instance, stat.CritRate, modifier.Flat, self.value * api.Stacks(self.instance))
-    end
-    function state:dispose() self.instance = nil end
-    return state
-end }
+}

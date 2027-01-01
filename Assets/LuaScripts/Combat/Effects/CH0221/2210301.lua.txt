@@ -1,29 +1,42 @@
 local api = CS.Business.Gameplay.Battle.LuaEffectApi
-local stat = CS.Business.Gameplay.GAS.Stat.StatType
-local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
-local activation = CS.Business.Gameplay.Battle.LuaEffectActivation
-return { activate = function(context)
-    local source = context.Source
-    local radius = context:Parameter("auraRadius")
-    for index = 0, context.Count - 1 do
-        local unit = context:UnitAt(index)
-        if activation.Alive(unit) and activation.SameCamp(unit, source)
-            and activation.DistanceSquared(unit, source) <= radius * radius then context:Apply(unit) end
+local module = {}
+
+function module.activate(context)
+    context:Apply(context.Source)
+end
+
+function module.create()
+    local state = { pulses = 0 }
+
+    function state:pulse()
+        local instance = self.instance
+        local source = api.Source(instance)
+        if api.Alive(source) then
+            instance.Battle.Effects:Execute(2210303, source, nil, api.Level(instance))
+        end
+        self.pulses = self.pulses + 1
     end
-end, create = function()
-    local state = {}
+
     function state:initialize(instance)
         self.instance = instance
-        self.rate = api.Parameter(instance, "critRateBonus")
-        self.damage = api.Parameter(instance, "critDmgBonus")
-        self:stacksChanged(0)
+        self.interval = api.Parameter(instance, "interval")
+        assert(self.interval > 0, "Grand Resonance requires a positive pulse interval")
+        self.duration = instance.RemainingTime
+        self:pulse()
     end
-    function state:stacksChanged(previous)
-        local count = api.Stacks(self.instance)
-        api.ClearModifiers(self.instance)
-        api.AddModifier(self.instance, stat.CritRate, modifier.Flat, self.rate * count)
-        api.AddModifier(self.instance, stat.CritDmg, modifier.Flat, self.damage * count)
+
+    function state:tick()
+        local elapsed = self.duration - self.instance.RemainingTime
+        while self.pulses * self.interval <= elapsed do self:pulse() end
     end
-    function state:dispose() self.instance = nil end
+
+    function state:dispose()
+        -- 到期帧容器先注销再派发周期回调，补足终点那一拍。提前移除时不补。
+        if self.instance.RemainingTime == 0 then self:tick() end
+        self.instance = nil
+    end
+
     return state
-end }
+end
+
+return module

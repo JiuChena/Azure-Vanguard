@@ -6,8 +6,8 @@
       "id": "CH0221",
       "name": "Natsu[Band]",
       "rarity": 4,
-      "profession": "support",
-      "archetype": "Support",
+      "profession": "healer",
+      "archetype": "Heal",
       "camp": "student",
       "cost": 10,
       "rotateNode": "",
@@ -16,13 +16,13 @@
       "skillEId": 22102,
       "skillQId": 22103,
       "talentSkillId": 22104,
-      "tags": "SubDPS,Buffer,Healer,Indoor[Feeling_0],Outdoor[Feeling_3],Street[Feeling_3]",
+      "tags": "Healer,Buffer,Indoor[Feeling_0],Outdoor[Feeling_3],Street[Feeling_3]",
       "bulletSpread": 0.2,
       "headNode": "Bip001 Head",
       "maxEnergy": 80,
       "moveSpeed": 3.2,
-      "range": 5.5,
-      "effectIds": "2210101,2210200,2210201,2210202,2210203,2210204,2210301,2210303,2210400,2210401,2211101"
+      "range": 6.5,
+      "effectIds": "2210101,2210201,2210202,2210203,2210301,2210303,2210401,2211101"
     },
     {
       "id": "CH0209",

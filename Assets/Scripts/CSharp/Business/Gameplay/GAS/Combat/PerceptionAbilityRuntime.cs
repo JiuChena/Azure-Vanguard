@@ -145,6 +145,7 @@ namespace Business.Gameplay.GAS
 
             try
             {
+                _skillInputs.Set("attackRoundsSinceE", _stateContext.AttackRoundsSinceE);
                 _skillInputs.Set("canE", canE);
                 _skillInputs.Set("canQ", canQ);
                 _skillInputs.Set("canTalent", canTalent);

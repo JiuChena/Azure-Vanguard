@@ -56,6 +56,9 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
         /// <summary>待放技能槽位（感知层镜像时写；BHSM skill 态按此选 E/Q 前缀 clip）。</summary>
         public SkillSlot PendingSkillSlot;
 
+        /// <summary>上次成功释放小技能后开始的普攻轮数，多发连射按一轮计。</summary>
+        public int AttackRoundsSinceE;
+
         /// <summary>
         /// 按叶子状态键播放当前单位 BE 行为；BE 行为能力未挂载时忽略本次请求。
         /// </summary>
@@ -126,6 +129,7 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
             }
 
             // 技能态结束时清除此锁定，BE回调只在本次技能窗口获取上下文。
+            if (slot == SkillSlot.E) AttackRoundsSinceE = 0;
             unit.CastingSkillId = skillId;
             return true;
         }

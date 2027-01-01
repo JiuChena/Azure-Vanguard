@@ -1,7 +1,10 @@
+local data = CS.Business.Gameplay.Unit.EffectDataLibrary
+
 return {
     chooseSkill = function(self, context)
         if context.canTalent then return "Talent" end
-        if context.canE then return "E" end
+        self.rounds = self.rounds or data.GetParameter(2210201, "rounds", 1)
+        if context.canE and context.attackRoundsSinceE >= self.rounds then return "E" end
         if context.canQ then return "Q" end
     end
 }
