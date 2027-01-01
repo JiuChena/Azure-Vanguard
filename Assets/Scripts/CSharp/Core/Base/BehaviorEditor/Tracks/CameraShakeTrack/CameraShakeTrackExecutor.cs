@@ -111,12 +111,32 @@ namespace BehaviorEditor
             {
                 new NoiseSettings.TransformNoiseParams
                 {
-                    X = new NoiseSettings.NoiseParams { Amplitude = 0.38f, Frequency = 17f },
-                    Y = new NoiseSettings.NoiseParams { Amplitude = 0.55f, Frequency = 22f }
+                    // 短片段用固定振幅，避免随机噪声在冲击帧附近恰好接近零。
+                    X = new NoiseSettings.NoiseParams { Amplitude = 0.52f, Frequency = 8f, Constant = true },
+                    Y = new NoiseSettings.NoiseParams { Amplitude = 1.15f, Frequency = 11f, Constant = true }
                 }
             };
             Application.quitting += ResetPlayback;
             return fallbackProfile;
+        }
+
+        /// <summary>近景中按跟随目标所在平面的可见高度缩小位移，避免同一震幅被镜头放大。</summary>
+        /// <param name="noise">正在使用默认配置的噪声组件。</param>
+        /// <returns>以可见高度 10 个世界单位为基准的衰减倍率，远景不再放大。</returns>
+        private static float GetFramingScale(CinemachineBasicMultiChannelPerlin noise)
+        {
+            var state = noise.VirtualCamera.State;
+            float halfHeight;
+            if (state.Lens.Orthographic)
+                halfHeight = state.Lens.OrthographicSize;
+            else
+            {
+                var follow = noise.FollowTarget;
+                if (!follow) return 1f;
+                float depth = Vector3.Dot(follow.position - state.RawPosition, state.RawOrientation * Vector3.forward);
+                halfHeight = depth * Mathf.Tan(state.Lens.FieldOfView * Mathf.Deg2Rad * 0.5f);
+            }
+            return Mathf.Clamp01(halfHeight / 5f);
         }
 
         /// <summary>切镜或最后一段结束时先归还旧镜头，再接管当前镜头。</summary>
@@ -152,7 +172,8 @@ namespace BehaviorEditor
             var strongest = active[0];
             for (int i = 1; i < active.Count; i++)
                 if (active[i].amplitude > strongest.amplitude) strongest = active[i];
-            target.m_AmplitudeGain = strongest.amplitude;
+            float scale = target.m_NoiseProfile == fallbackProfile ? GetFramingScale(target) : 1f;
+            target.m_AmplitudeGain = strongest.amplitude * scale;
             target.m_FrequencyGain = strongest.frequency;
         }
 

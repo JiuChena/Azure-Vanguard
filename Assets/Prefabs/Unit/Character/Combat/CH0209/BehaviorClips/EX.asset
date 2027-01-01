@@ -31,7 +31,7 @@ MonoBehaviour:
         executionOrder: 0
         segments:
         - start: 1.3
-          end: 1.5
+          end: 1.55
           amplitude: 0.08
           frequency: 1
           envelope:
