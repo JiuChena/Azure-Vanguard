@@ -12,7 +12,7 @@ updated: 2026-12-19
 
 | 面板 | Control（`Panels/Control/`） | UILayer | 打开方式 | 详文 |
 |---|---|---|---|---|
-| PreloadPanel（启动加载） | PreloadPanel.cs | Top + 3 | `PreloaderService` | 本文 §启动流程 |
+| PreloadPanel（启动加载） | PreloadPanel.cs | Top + 3 | `GameStartup` | 本文 §启动流程 |
 | HomePanel（主城） | HomePanel.cs | Bot + 1 | 启动或从战斗返回 | [[04-模块/面板-HomePanel]] |
 | CombatSelectPanel（出战选择） | CombatSelectPanel.cs | Mid + 1 | 主城出击、结算返回 | 本文 §CombatSelectPanel |
 | CharacterListPanel（角色列表） | CharacterListPanel.cs | Mid + 2 | 主城 studentsButton | 本文 §CharacterListPanel |
@@ -52,12 +52,12 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 
 ## Preload 启动流程
 
-启动脚本和步骤位于 `Core/Base/Preload/`，职责与目录见 [[03-框架/启动框架-Preloader]]。
+启动入口位于 `Business/Startup/`，步骤执行器位于 `Core/Base/Preload/`，职责与目录见 [[03-框架/启动框架-Preloader]]。
 
-`Preload` 场景的 `PreloaderService` 初始化 Addressables，从 `Steps` 依次取出 `PreloadStepDefinitionSO` 资产，调用各自的 `RunAsync` 并等待当前步骤完成。SO 保存该步骤的配置，运行期间直接调用现有业务接口。
+`Preload` 场景由 `GameStartup` 调用 `PreloaderService` 初始化 Addressables，执行器从 `Steps` 依次取出 `PreloadStepDefinitionSO` 资产，调用各自的 `RunAsync` 并等待当前步骤完成。SO 保存该步骤的配置，运行期间直接调用现有业务接口。
 
 - `RunAsync` 只接收进度回调。步骤可以上报 0 到 1 的局部进度，或由启动服务在步骤完成后计入总进度。步骤抛出的未处理异常会记录为启动失败，流程停在出错处。
-- `Steps` 当前依次为 `PlayerDataPreload`、`PoolPrewarm`、`ConfigPrewarm`、`LuaPrewarm`。启动配置资产位于 `Assets/Configurations/Preload`。拖动资产即可调整执行顺序。新增资产可用 Unity 的 `Create/Framework/Preload` 菜单。
+- `Steps` 当前依次为 `PlayerDataPreload`、`PoolPrewarm`、`ConfigPrewarm`、`LuaPrewarm`。启动配置资产位于 `Assets/Configurations/Preload`。拖动资产即可调整执行顺序。在 `Create/Game/Startup` 创建玩家和配置步骤，在 `Create/Framework/Preload` 创建对象池和 Lua 步骤。
 - `Steps Before Panel` 默认是 2。前两项准备账号数据并补足对象池，开板后继续执行表和 Lua 预热。见 [[04-模块/玩家数据中心]]。
 - 在 `LuaPrewarm.asset` 的 `Scripts` 列表拖入 `.lua.txt`。脚本从上到下执行，顶层指令执行完即视作该项完成。空列表直接通过，单项报错记录脚本名和序号后继续执行。
 - 启动器直接更新 `PreloadPanel` 的进度。预热完成且收到 `AddDisplayFinishedListener` 的开场完成通知后加载 `Home`。确认场景激活后，启动器关闭启动面板并打开 `HomePanel`。

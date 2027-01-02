@@ -79,7 +79,7 @@ namespace Business.Gameplay.GAS.Buff
                 {
                     int previous = existing.Stacks++;
                     revision++;
-                    try { existing.Content?.StacksChanged(previous); }
+                    try { existing.RuntimeContent?.StacksChanged(previous); }
                     catch (Exception exception) { Fail(existing, exception); }
                 }
                 return existing.IsDisposed ? null : existing;
@@ -97,13 +97,13 @@ namespace Business.Gameplay.GAS.Buff
             iterationDepth++;
             try
             {
-                instance.Content = factory() ?? throw new InvalidOperationException("效果工厂返回空");
-                instance.Content.Initialize(instance);
+                instance.RuntimeContent = factory() ?? throw new InvalidOperationException("效果工厂返回空");
+                instance.RuntimeContent.Initialize(instance);
             }
             catch (Exception exception) { Fail(instance, exception); }
             finally
             {
-                if (!persistent) instance.Release();
+                if (!persistent) instance.EndLifetime();
                 iterationDepth--;
                 if (iterationDepth == 0) Compact();
             }
@@ -171,7 +171,7 @@ namespace Business.Gameplay.GAS.Buff
                     if (instance.TickElapsed < interval) continue;
                     float elapsed = instance.TickElapsed;
                     instance.TickElapsed = 0f;
-                    try { instance.Content.Tick(elapsed); }
+                    try { instance.RuntimeContent.Tick(elapsed); }
                     catch (Exception exception) { Fail(instance, exception); }
                 }
             }
@@ -220,7 +220,7 @@ namespace Business.Gameplay.GAS.Buff
                 instance.IsRegistered = false;
                 NotifySubscribers(EffectUnregistered, instance, expectedRegistration: false);
             }
-            instance.Release();
+            instance.EndLifetime();
         }
 
         /// <summary>隔离订阅者异常，并在回调改变该实例的注册状态时停止发送过期通知。</summary>
@@ -257,7 +257,7 @@ namespace Business.Gameplay.GAS.Buff
             Debug.LogError($"[Effect] {instance.EffectId} 执行失败：{exception}");
             if (byId.TryGetValue(instance.EffectId, out EffectInstance current) && ReferenceEquals(current, instance))
                 Unregister(instance.EffectId);
-            else instance.Release();
+            else instance.EndLifetime();
         }
 
         /// <summary>回调最外层退出时整理空槽，不分配快照。</summary>

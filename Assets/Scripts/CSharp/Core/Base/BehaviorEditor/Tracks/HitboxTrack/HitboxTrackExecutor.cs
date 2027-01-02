@@ -74,14 +74,8 @@ namespace BehaviorEditor
                 int hitCount = QueryOverlap(definition, center, rotation, size);
                 if (hitCount <= 0) continue;
 
-                // 把本次查询的原始命中复制到 Lua 快照，由脚本处理目标筛选。
-                BehaviorLuaCallbacks lua = context.LuaCallbacks;
-                using var luaContext = lua.CreateContext(activeHitbox.ReferenceTransform, definition.referenceBone,
-                    center, rotation, definition.scaleOffset, definition.startTime, elapsedTime);
-                luaContext.Set("hitboxName", definition.name);
-                luaContext.Set("size", size);
-                int targetCount = lua.SetHitTargets(luaContext, overlapResults, hitCount);
-                lua.Invoke(definition.luaScript, definition.luaEntry, luaContext);
+                int targetCount = context.Callbacks.OnHit(definition, activeHitbox.ReferenceTransform,
+                    center, rotation, size, elapsedTime, overlapResults, hitCount);
 
                 if (data.logHitResults && context.OwnerGameObject != null)
                     Debug.Log($"[{context.OwnerGameObject.name}] 派发命中：Hitbox={GetDisplayName(definition)} | Objects={targetCount}", context.OwnerGameObject);

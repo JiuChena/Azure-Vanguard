@@ -2,6 +2,7 @@ using Core.Base.GAS;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -36,7 +37,8 @@ public static class VerifyEffectMigration
         object originalLuaModules = luaModulesField.GetValue(null);
         var luaEnvironment = new LuaEnv();
         var luaModules = new LuaEffectModuleStore(luaEnvironment, key => Task.FromResult(File.ReadAllBytes(
-            Path.Combine(Application.dataPath, "LuaScripts/Combat/" + key + ".lua.txt"))));
+            AssetDatabase.GUIDToAssetPath(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings.groups
+                .Where(group => group != null).SelectMany(group => group.entries).Single(entry => entry.address == key).guid))));
         try
         {
             VerifyLifecycle();
@@ -321,7 +323,7 @@ public static class VerifyEffectMigration
         finally
         {
             track.Stop();
-            typeof(BehaviorExecutionContext).GetMethod("ReleaseLua", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(playback, null);
+            typeof(BehaviorExecutionContext).GetMethod("ReleaseCallbacks", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(playback, null);
         }
     }
 

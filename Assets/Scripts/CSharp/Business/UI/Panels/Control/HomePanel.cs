@@ -17,7 +17,7 @@ namespace Business.UI
     /// </summary>
     public class HomePanel : PanelBase
     {
-        internal override bool IsDefaultRebackPanel => true;
+        public override bool IsDefaultRebackPanel => true;
 
         [Header("View 分区")]
         //背景分区：视频背景/渲染贴图/音频

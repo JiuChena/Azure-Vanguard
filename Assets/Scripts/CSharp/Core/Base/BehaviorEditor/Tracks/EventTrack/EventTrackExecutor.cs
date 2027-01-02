@@ -107,11 +107,7 @@ namespace BehaviorEditor
             Vector3 position = useWorldSpace ? behaviorEvent.positionOffset : anchor.TransformPoint(behaviorEvent.positionOffset);
             Quaternion rotation = useWorldSpace ? Quaternion.Euler(behaviorEvent.rotationOffset) : anchor.rotation * Quaternion.Euler(behaviorEvent.rotationOffset);
 
-            // 使用已解析的位姿，为 Lua 提供独立的触发快照。
-            BehaviorLuaCallbacks lua = context.LuaCallbacks;
-            using var luaContext = lua.CreateContext(reference, behaviorEvent.referenceBone, position, rotation,
-                behaviorEvent.scaleOffset, behaviorEvent.time, elapsedTime);
-            lua.Invoke(behaviorEvent.luaScript, behaviorEvent.luaEntry, luaContext);
+            context.Callbacks.OnEvent(behaviorEvent, reference, position, rotation, elapsedTime);
 
             if (data.logEvents && context.OwnerGameObject != null)
             {

@@ -2,10 +2,14 @@
 
 <linker>
 
-	<assembly fullname="Assembly-CSharp">
+	<assembly fullname="Core.Runtime">
 	    <type fullname="Core.Base.EventCenter" preserve="all"/>
 		<type fullname="Core.Base.ObjectsPool" preserve="all"/>
-		<type fullname="Business.Gameplay.Battle.CombatService" preserve="all"/>
+		
+	</assembly>
+
+	<assembly fullname="Assembly-CSharp">
+	    <type fullname="Business.Gameplay.Battle.CombatService" preserve="all"/>
 		<type fullname="Business.Gameplay.Battle.LuaEffectActivation" preserve="all"/>
 		<type fullname="Business.Gameplay.Battle.LuaEffectApi" preserve="all"/>
 		<type fullname="Business.Gameplay.GAS.Stat.StatType" preserve="all"/>

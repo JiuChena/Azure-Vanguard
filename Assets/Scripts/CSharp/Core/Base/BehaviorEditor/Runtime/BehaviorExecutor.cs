@@ -119,7 +119,7 @@ namespace BehaviorEditor
             finally
             {
                 tickingContext = null;
-                if (executionContext != current) current?.ReleaseLua();
+                if (executionContext != current) current?.ReleaseCallbacks();
             }
             if (executionContext != current) return;
 
@@ -233,7 +233,7 @@ namespace BehaviorEditor
         {
             for (int index = 0; index < trackExecutors.Count; index++) trackExecutors[index].Stop();
             trackExecutors.Clear();
-            if (executionContext != tickingContext) executionContext?.ReleaseLua();
+            if (executionContext != tickingContext) executionContext?.ReleaseCallbacks();
             executionContext = null;
         }
 

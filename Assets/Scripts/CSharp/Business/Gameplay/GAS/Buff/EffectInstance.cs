@@ -9,6 +9,16 @@ namespace Business.Gameplay.GAS.Buff
     /// <summary>一个单位持有的一种效果及其资源所有权。</summary>
     public sealed class EffectInstance : EffectLifetime<EffectInstance>
     {
+        // 仅业务效果容器可装配内容并结束实例，框架不向任意调用者开放写权限。
+        internal IEffectContent<EffectInstance> RuntimeContent
+        {
+            get => Content;
+            set => Content = value;
+        }
+
+        /// <summary>由所属容器结束效果并释放持有的资源。</summary>
+        internal void EndLifetime() => Release();
+
         // 运行期唯一来源序号，避免重施加效果误撤资源。
         private static long nextIdentity;
         // 当前周期累计时间。

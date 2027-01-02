@@ -1,16 +1,16 @@
-namespace Core.Base
+namespace Business
 {
     /// <summary>
     /// 既有跨模块协议的公共名称。可热更新的业务事件由所属 C# 或 Lua 模块自行声明。
-    /// 按使用域分区：Core 为框架基础能力事件，Gameplay 为玩法功能事件。
+    /// 本项目的事件名由业务层维护，事件中心只负责分发。
     /// </summary>
     public static class EventNames
     {
-        #region Core
+        #region UI
 
         // 更新控制状态（基础输入/控制链）。
         public const string UpdateControlCH = nameof(UpdateControlCH);
-        // 玩家向通知请求（载荷 = 英文文案；通知面板消费，Core 层拒绝提示走此通道不依赖 UI）。
+        // 玩家向通知请求（载荷 = 英文文案；通知面板消费）。
         public const string NoticeRequested = nameof(NoticeRequested);
 
         #endregion

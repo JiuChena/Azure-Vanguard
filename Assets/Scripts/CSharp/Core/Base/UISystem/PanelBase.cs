@@ -55,7 +55,7 @@ namespace Core.Base
         /// <summary>在本面板内复用同名的单图请求，加载失败后允许刷新重试。</summary>
         /// <param name="spriteName">业务选定的图片地址，子资源名与地址相同。</param>
         /// <returns>当前面板资源组持有的图片，组已关闭或加载失败时为空。</returns>
-        internal Task<Sprite> LoadSpriteAsync(string spriteName)
+        public Task<Sprite> LoadSpriteAsync(string spriteName)
         {
             if (this == null || ResourceScope == null || ResourceScope.IsDisposed || string.IsNullOrWhiteSpace(spriteName))
                 return Task.FromResult<Sprite>(null);
@@ -70,7 +70,7 @@ namespace Core.Base
         /// <param name="atlas">本面板加载的图集。</param>
         /// <param name="spriteName">切片名。</param>
         /// <returns>随面板销毁的切片，找不到时为空。</returns>
-        internal Sprite GetAtlasSprite(SpriteAtlas atlas, string spriteName)
+        public Sprite GetAtlasSprite(SpriteAtlas atlas, string spriteName)
         {
             if (this == null || ResourceScope == null || ResourceScope.IsDisposed || atlas == null
                 || string.IsNullOrEmpty(spriteName)) return null;
@@ -92,7 +92,7 @@ namespace Core.Base
         public PanelBase RebackPanel { get; internal set; }
 
         /// <summary>是否作为默认返回目标。</summary>
-        internal virtual bool IsDefaultRebackPanel => false;
+        public virtual bool IsDefaultRebackPanel => false;
 
         /// <summary>是否接收 ESC 按键。</summary>
         public virtual bool ReceivesEscape => true;

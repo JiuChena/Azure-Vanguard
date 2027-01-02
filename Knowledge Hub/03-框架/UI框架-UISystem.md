@@ -8,6 +8,8 @@ updated: 2026-12-13
 
 代码位置：`Assets/Scripts/CSharp/Core/Base/UISystem/`——`PanelManager.cs` / `PanelBase.cs` / `UILayer.cs`。业务面板的 MVC 写法见 [[06-模板/模板-UI-MVC三件套]] 与 [[02-流程SOP/SOP-新加UI面板]]；现有面板清单见 [[04-模块/UI-面板总览]]。
 
+首次访问 `PanelManager.Instance` 前，启动入口要调用 `PanelManager.ConfigureCanvas(address)`。本项目通过 `GameStartup` 注入 `Canvas` 地址。启用旧输入管理器时由框架监听 ESC，仅启用新输入系统的工程由宿主把返回操作接到 `PanelManager.Instance.RebackTopPanel()`。
+
 ## UILayer 层级
 
 `UILayer` 枚举（`UILayer.cs`）：

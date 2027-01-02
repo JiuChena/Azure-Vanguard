@@ -5,6 +5,7 @@ namespace BehaviorEditor
 {
     /// <summary>原生音频轨道导出的绑定、混音和片段时间数据。</summary>
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Assembly-CSharp", "AudioTrackData")]
     public sealed class AudioTrackData : BehaviorTrackData
     {
         // 每条原生轨道拥有独立混音输出。

@@ -1,0 +1,14 @@
+{
+    "name": "Core.Editor",
+    "rootNamespace": "Core.Editor",
+    "references": [
+        "Core.Runtime",
+        "Unity.Timeline",
+        "Unity.Timeline.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "autoReferenced": true
+}

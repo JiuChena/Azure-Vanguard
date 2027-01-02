@@ -7,6 +7,7 @@ namespace BehaviorEditor
     /// 动画作者轨道导出的运行时片段集合。
     /// </summary>
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Assembly-CSharp", "AnimationTrackData")]
     public sealed class AnimationTrackData : BehaviorTrackData
     {
         // 当前轨道导出的动画片段集合。

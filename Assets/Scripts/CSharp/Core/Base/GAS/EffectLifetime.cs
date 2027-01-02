@@ -11,7 +11,7 @@ namespace Core.Base.GAS
         // 按登记的逆序退订与释放。
         private readonly List<Action> releases = new List<Action>();
         // 由所属容器创建和驱动具体内容。
-        internal IEffectContent<TInstance> Content;
+        protected IEffectContent<TInstance> Content { get; set; }
 
         /// <summary>进入清理阶段后为真，防止重入释放。</summary>
         public bool IsDisposed { get; private set; }
@@ -26,7 +26,7 @@ namespace Core.Base.GAS
         }
 
         /// <summary>只终止一次，单项清理异常不影响后续动作。</summary>
-        internal void Release()
+        protected void Release()
         {
             if (IsDisposed) return;
             IsDisposed = true;

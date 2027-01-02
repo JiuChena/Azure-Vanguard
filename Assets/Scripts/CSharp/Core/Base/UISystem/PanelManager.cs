@@ -14,6 +14,18 @@ namespace Core.Base
     public sealed class PanelManager
     {
         private static PanelManager instance;
+        private static string canvasAddress;
+
+        /// <summary>首次获取面板管理器之前，由项目启动入口指定共享画布地址。</summary>
+        /// <param name="address">根节点带有画布组件的预制体地址。</param>
+        public static void ConfigureCanvas(string address)
+        {
+            if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("画布地址不能为空。", nameof(address));
+            if (instance != null && canvasAddress != address)
+                throw new InvalidOperationException("面板管理器运行期间不能切换画布。");
+            canvasAddress = address;
+        }
+
         /// <summary>主线程首次取用时才加载根 Canvas、注册 ESC。仅查询排序不启动 UI。</summary>
         public static PanelManager Instance => instance ??= new PanelManager();
 
@@ -31,8 +43,11 @@ namespace Core.Base
         {
             // 预加载共享 Canvas 资源，并监听每帧输入以处理 ESC 回退。
             canvasLoadTask = AssetGroupService.AcquireAssetAsync<GameObject>(
-                CorePathDependencies.Addressable_UISystem_Canvas, ResourceScope.Persistent);
+                canvasAddress ?? throw new InvalidOperationException("请先调用 PanelManager.ConfigureCanvas 配置共享画布。"),
+                ResourceScope.Persistent);
+#if ENABLE_LEGACY_INPUT_MANAGER
             PublicMono.Instance.AddListener(HandleEscape);
+#endif
         }
 
         /// <summary>
@@ -166,7 +181,7 @@ namespace Core.Base
         }
 
         /// <summary>检查该面板实例是否仍在注册表中，正在关闭的实例不算已打开。</summary>
-        internal bool IsOpen(PanelBase panel)
+        public bool IsOpen(PanelBase panel)
         {
             return panel != null && !string.IsNullOrEmpty(panel.PanelName)
                 && panelsDic.TryGetValue(panel.PanelName, out PanelBase registered) && registered == panel;
@@ -249,13 +264,17 @@ namespace Core.Base
             GameObject.DontDestroyOnLoad(obj);
         }
 
-        /// <summary>
-        /// 将 ESC 按键交给最前方可接收该按键的活动面板。
-        /// </summary>
+#if ENABLE_LEGACY_INPUT_MANAGER
+        /// <summary>旧输入系统的返回快捷键。</summary>
         private void HandleEscape()
         {
-            if (!Input.GetKeyDown(KeyCode.Escape)) return;
+            if (Input.GetKeyDown(KeyCode.Escape)) RebackTopPanel();
+        }
+#endif
 
+        /// <summary>将返回操作交给最前方的活动面板，供自定义输入系统调用。</summary>
+        public void RebackTopPanel()
+        {
             PanelBase panel = FindEscapeTarget();
             if (panel != null) panel.Reback();
         }

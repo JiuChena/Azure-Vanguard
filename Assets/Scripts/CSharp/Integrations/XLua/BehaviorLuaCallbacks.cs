@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using Core.Base;
+using BehaviorEditor;
 using UnityEngine;
 using XLua;
 
-namespace BehaviorEditor
+namespace Integrations.Lua
 {
     /// <summary>管理一次行为播放中由时间事件和 HitBox 共享的 Lua 实例。</summary>
-    internal sealed class BehaviorLuaCallbacks : IDisposable
+    internal sealed class BehaviorLuaCallbacks : IBehaviorScriptCallbacks
     {
         // 播放宿主，用于构建回调上下文及输出诊断。
         private readonly BehaviorExecutionContext playback;
@@ -17,14 +17,42 @@ namespace BehaviorEditor
         private readonly Dictionary<(TextAsset, string), LuaFunction> callbacks =
             new Dictionary<(TextAsset, string), LuaFunction>();
 
+        /// <summary>编辑器预览和运行时共用同一适配器，注册时不创建虚拟机。</summary>
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Register() => BehaviorExecutionContext.CreateCallbacks = context => new BehaviorLuaCallbacks(context);
+
+        /// <inheritdoc/>
+        public void OnEvent(BehaviorEvent data, Transform reference, Vector3 position, Quaternion rotation, float elapsedTime)
+        {
+            using var context = CreateContext(reference, data.referenceBone, position, rotation,
+                data.scaleOffset, data.time, elapsedTime);
+            Invoke(data.luaScript, data.luaEntry, context);
+        }
+
+        /// <inheritdoc/>
+        public int OnHit(HitboxDef data, Transform reference, Vector3 center, Quaternion rotation, Vector3 size,
+            float elapsedTime, Collider[] colliders, int hitCount)
+        {
+            using var context = CreateContext(reference, data.referenceBone, center, rotation,
+                data.scaleOffset, data.startTime, elapsedTime);
+            context.Set("hitboxName", data.name);
+            context.Set("size", size);
+            int count = SetHitTargets(context, colliders, hitCount);
+            Invoke(data.luaScript, data.luaEntry, context);
+            return count;
+        }
+
         /// <summary>将 Lua 实例绑定到指定播放上下文。</summary>
-        internal BehaviorLuaCallbacks(BehaviorExecutionContext playback)
+        private BehaviorLuaCallbacks(BehaviorExecutionContext playback)
         {
             this.playback = playback;
         }
 
         /// <summary>建立可在 Lua 中保留的触发现场快照。</summary>
-        internal LuaTable CreateContext(Transform reference, string bone, Vector3 position,
+        private LuaTable CreateContext(Transform reference, string bone, Vector3 position,
             Quaternion rotation, Vector3 scale, float triggerTime, float elapsedTime)
         {
             LuaTable context = LuaService.Instance.NewTable();
@@ -42,7 +70,7 @@ namespace BehaviorEditor
         }
 
         /// <summary>将原始物理命中复制到独立的 Lua 列表，施法者通过 owner 单独访问。</summary>
-        internal int SetHitTargets(LuaTable context, Collider[] colliders, int hitCount)
+        private int SetHitTargets(LuaTable context, Collider[] colliders, int hitCount)
         {
             // 从查询缓冲区复制出连续的 1-based 对象列表。
             using LuaTable targets = LuaService.Instance.NewTable();
@@ -58,7 +86,7 @@ namespace BehaviorEditor
         }
 
         /// <summary>按需加载脚本并调用指定入口，错误入口在本轮播放中只记录一次。</summary>
-        internal void Invoke(TextAsset script, string entry, LuaTable context)
+        private void Invoke(TextAsset script, string entry, LuaTable context)
         {
             entry = string.IsNullOrWhiteSpace(entry) ? "execute" : entry.Trim();
             var key = (script, entry);

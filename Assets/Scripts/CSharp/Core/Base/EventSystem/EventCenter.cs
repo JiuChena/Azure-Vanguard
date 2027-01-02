@@ -9,7 +9,6 @@ namespace Core.Base
     /// 事件中心，全局发布-订阅系统。支持无参、一参、二参三种事件类型。
     /// 事件名由业务提供。同一事件的订阅、触发和退订需使用相同的参数类型。
     /// </summary>
-    [XLua.LuaCallCSharp]
     public class EventCenter
     {
         private static readonly EventCenter instance = new EventCenter();

@@ -6,6 +6,7 @@ namespace BehaviorEditor
 {
     /// <summary>原生激活轨道导出的对象路径和激活区间。</summary>
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Assembly-CSharp", "ActivationTrackData")]
     public sealed class ActivationTrackData : BehaviorTrackData
     {
         // 保持各原生轨道的绑定与结束策略独立。

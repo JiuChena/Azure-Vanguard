@@ -8,8 +8,21 @@ namespace Core.Base
     /// </summary>
     public class AudioDataManager
     {
-        private const string SaveFolder = "PlayerData/Setting/";
-        private const string SaveFileName = "GlobalAudio";
+        private static string saveFolder = "Settings";
+        private static string saveFileName = "Audio";
+
+        /// <summary>首次读取设置前指定存档位置。相同配置可重复传入。</summary>
+        /// <param name="folder">相对存档根目录的子目录。</param>
+        /// <param name="fileName">不含扩展名的文件名。</param>
+        public static void ConfigureStorage(string folder, string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(folder)) throw new ArgumentException("音频设置目录不能为空。", nameof(folder));
+            if (string.IsNullOrWhiteSpace(fileName)) throw new ArgumentException("音频设置文件名不能为空。", nameof(fileName));
+            if (instance != null && (saveFolder != folder || saveFileName != fileName))
+                throw new InvalidOperationException("读取音频设置后不能切换存档位置。");
+            saveFolder = folder;
+            saveFileName = fileName;
+        }
 
         private static AudioDataManager instance;
         public static AudioDataManager Instance => instance ??= new AudioDataManager();
@@ -112,7 +125,7 @@ namespace Core.Base
         /// </summary>
         public void SaveData()
         {
-            BinaryDataManager.Instance.Save(SaveFolder, SaveFileName, Data);
+            BinaryDataManager.Instance.Save(saveFolder, saveFileName, Data);
         }
 
         /// <summary>
@@ -120,7 +133,7 @@ namespace Core.Base
         /// </summary>
         public void LoadData()
         {
-            data = BinaryDataManager.Instance.Load<AudioData>(SaveFolder, SaveFileName) ?? new AudioData();
+            data = BinaryDataManager.Instance.Load<AudioData>(saveFolder, saveFileName) ?? new AudioData();
         }
 
         #endregion

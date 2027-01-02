@@ -17,12 +17,17 @@ namespace BehaviorEditor
         private const string RuntimeFolderPreferenceKey = "BehaviorEditor.NewTrackScripts.RuntimeFolder";
         // 本地保存编辑器生成路径的 EditorPrefs 键。
         private const string EditorFolderPreferenceKey = "BehaviorEditor.NewTrackScripts.EditorFolder";
-        // 默认运行时生成路径，按当前 BehaviorEditor 轨道目录组织。
-        private const string DefaultRuntimeFolder =
-            "Assets/Scripts/CSharp/Core/Base/BehaviorEditor/Tracks";
-        // 默认编辑器生成路径，按当前 BehaviorEditor 编译器目录组织。
-        private const string DefaultEditorFolder =
-            "Assets/Scripts/CSharp/Core/Base/BehaviorEditor/Editor/TimelineCompilation";
+        // 根据窗口脚本所在位置推导模块根目录，允许整体迁移到其他资产目录。
+        private string moduleRoot;
+        private string DefaultRuntimeFolder => moduleRoot + "/Tracks";
+        private string DefaultEditorFolder => moduleRoot + "/Editor/TimelineCompilation";
+
+        /// <summary>窗口打开和程序集重载后重新定位模块目录。</summary>
+        private void OnEnable()
+        {
+            string path = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
+            moduleRoot = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(path)))?.Replace('\\', '/');
+        }
         // 当前运行时脚本的父文件夹资产路径。
         private string runtimeFolderPath;
         // 当前编辑器脚本的父文件夹资产路径。
@@ -42,13 +47,13 @@ namespace BehaviorEditor
                 GetWindow<BehaviorTrackScriptCreatorWindow>("Create New Track Scripts");
             window.runtimeFolderPath = EditorPrefs.GetString(
                 RuntimeFolderPreferenceKey,
-                DefaultRuntimeFolder);
+                window.DefaultRuntimeFolder);
             window.editorFolderPath = EditorPrefs.GetString(
                 EditorFolderPreferenceKey,
-                DefaultEditorFolder);
+                window.DefaultEditorFolder);
             // 旧版本保存的路径可能已随模块迁移失效，保留仍有效的自定义目录。
-            if (!AssetDatabase.IsValidFolder(window.runtimeFolderPath)) window.runtimeFolderPath = DefaultRuntimeFolder;
-            if (!AssetDatabase.IsValidFolder(window.editorFolderPath)) window.editorFolderPath = DefaultEditorFolder;
+            if (!AssetDatabase.IsValidFolder(window.runtimeFolderPath)) window.runtimeFolderPath = window.DefaultRuntimeFolder;
+            if (!AssetDatabase.IsValidFolder(window.editorFolderPath)) window.editorFolderPath = window.DefaultEditorFolder;
             window.trackName = string.Empty;
             window.focusTrackName = true;
             window.minSize = new Vector2(500f, 250f);

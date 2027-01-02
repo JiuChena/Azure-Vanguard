@@ -1,13 +1,14 @@
+using Core.Base;
 using System;
 using System.Threading.Tasks;
 using Business.Gameplay.Player;
 using Business.Gameplay.Progression;
 using UnityEngine;
 
-namespace Core.Base
+namespace Business.Startup
 {
     /// <summary>在启动阶段准备当前账号的玩家数据。</summary>
-    [CreateAssetMenu(fileName = "PlayerDataPreload", menuName = "Framework/Preload/Player Data")]
+    [CreateAssetMenu(fileName = "PlayerDataPreload", menuName = "Game/Startup/Player Data")]
     public sealed class PlayerDataPreloadStepSO : PreloadStepDefinitionSO
     {
         /// <summary>初始化新账号的数据，或恢复已有账号中断的培养操作。</summary>

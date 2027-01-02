@@ -1,8 +1,9 @@
+using Core.Base;
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace Core.Base
+namespace Integrations.Lua
 {
     /// <summary>按配置顺序执行启动用的 Lua 脚本。</summary>
     [CreateAssetMenu(fileName = "LuaPrewarm", menuName = "Framework/Preload/Lua Prewarm")]

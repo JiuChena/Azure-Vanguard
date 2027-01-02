@@ -53,7 +53,7 @@ namespace Core.Base
         }
 
         /// <summary>在调用方持有事务日志期间，将同一份数据写入正式档和备份。</summary>
-        internal void SaveCheckpoint<T>(string path, string fileName, T data)
+        public void SaveCheckpoint<T>(string path, string fileName, T data)
         {
             string filePath = GetFilePath(path, fileName);
             byte[] bytes = _runtime.Serialize(data);
@@ -72,7 +72,7 @@ namespace Core.Base
         }
 
         /// <summary>只读取当前日志，缺失或损坏直接抛错，绝不重放旧操作。</summary>
-        internal T LoadJournal<T>(string path, string fileName) where T : class
+        public T LoadJournal<T>(string path, string fileName) where T : class
         {
             string filePath = GetFilePath(path, fileName);
             return _runtime.DeserializeOrThrow<T>(File.ReadAllBytes(filePath))
@@ -104,7 +104,7 @@ namespace Core.Base
             where T : class => TryLoad(path, fileName, out data, out status, out _);
 
         /// <summary>仅格式不兼容且没有可用备份时提供原始字节，供业务核对旧版结构。</summary>
-        internal bool TryLoad<T>(string path, string fileName, out T data, out BinaryLoadStatus status,
+        public bool TryLoad<T>(string path, string fileName, out T data, out BinaryLoadStatus status,
             out byte[] unrecognized) where T : class
         {
             data = default;

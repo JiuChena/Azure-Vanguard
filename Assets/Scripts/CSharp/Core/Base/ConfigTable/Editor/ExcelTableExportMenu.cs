@@ -14,7 +14,16 @@ namespace Core.Base.Editor
     internal static class ExcelTableExportMenu
     {
         private const string MenuPath = "Tools/Export Excel Tables";
-        private const string ProjectPath = "Tools/ExcelTableExporter/ExcelTableExporter.csproj";
+        private const string DefaultProject = "Tools/ExcelTableExporter/ExcelTableExporter.csproj";
+        private static string PreferenceKey => "ExcelTableExporter." + Application.dataPath;
+
+        /// <summary>按工程选择配套导出器，路径只保存在本机编辑器设置中。</summary>
+        [MenuItem("Tools/Configure Excel Exporter")]
+        private static void ConfigureExporter()
+        {
+            string path = EditorUtility.OpenFilePanel("Select Excel Exporter", Directory.GetParent(Application.dataPath).FullName, "csproj");
+            if (!string.IsNullOrEmpty(path)) EditorPrefs.SetString(PreferenceKey, path);
+        }
         private static bool exporting;
 
         [MenuItem(MenuPath, true)]
@@ -35,7 +44,8 @@ namespace Core.Base.Editor
             try
             {
                 string root = Directory.GetParent(Application.dataPath).FullName;
-                var result = await Task.Run(() => RunExporter(root));
+                string project = EditorPrefs.GetString(PreferenceKey, DefaultProject);
+                var result = await Task.Run(() => RunExporter(root, project));
                 if (result.exitCode != 0)
                 {
                     Debug.LogError($"[ExcelTableExporter] Export failed (exit {result.exitCode}).\n{result.output}");
@@ -60,16 +70,17 @@ namespace Core.Base.Editor
 
         /// <summary>在后台启动导出器，同时读取两路输出，避免错误信息过多时阻塞进程。</summary>
         /// <param name="root">Unity 工程根目录。</param>
+        /// <param name="project">导出器工程路径。</param>
         /// <returns>导出器退出码和完整的校验信息。</returns>
-        private static (int exitCode, string output) RunExporter(string root)
+        private static (int exitCode, string output) RunExporter(string root, string project)
         {
-            if (!File.Exists(Path.Combine(root, ProjectPath)))
-                throw new FileNotFoundException($"Missing exporter project: {ProjectPath}");
+            if (!File.Exists(Path.Combine(root, project)))
+                throw new FileNotFoundException($"Missing exporter project: {project}. Choose Tools/Configure Excel Exporter.");
 
             var options = new ProcessStartInfo
             {
                 FileName = "dotnet",
-                Arguments = $"run --project \"{ProjectPath}\"",
+                Arguments = $"run --project \"{project}\"",
                 WorkingDirectory = root,
                 UseShellExecute = false,
                 CreateNoWindow = true,

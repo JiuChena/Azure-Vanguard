@@ -1,3 +1,4 @@
+using Core.Base;
 using System;
 using System.Threading.Tasks;
 using Business.Gameplay.Battle;
@@ -6,10 +7,10 @@ using Business.Gameplay.Progression;
 using Business.Gameplay.Unit;
 using UnityEngine;
 
-namespace Core.Base
+namespace Business.Startup
 {
     /// <summary>在启动阶段预热常用业务配置表。</summary>
-    [CreateAssetMenu(fileName = "ConfigPrewarm", menuName = "Framework/Preload/Config Prewarm")]
+    [CreateAssetMenu(fileName = "ConfigPrewarm", menuName = "Game/Startup/Config Prewarm")]
     public sealed class ConfigPrewarmStepSO : PreloadStepDefinitionSO
     {
         /// <summary>按清单预热配置缓存，单项失败时记录错误并结束本步骤。</summary>

@@ -13,14 +13,13 @@ namespace Core.Base
     /// <summary>
     /// 按业务池名复用 GameObject，清池时机由调用方决定。
     /// </summary>
-    [XLua.LuaCallCSharp]
     public class ObjectsPool : MonoBehaviour
     {
         private static ObjectsPool instance;
         private static readonly object _lock = new();
 
         // 销毁面板时只向仍然存活的池归还，避免退出游戏时重新创建单例。
-        internal static ObjectsPool Existing => instance != null ? instance : null;
+        public static ObjectsPool Existing => instance != null ? instance : null;
 
         public static ObjectsPool Instance
         {
