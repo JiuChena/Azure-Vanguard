@@ -112,14 +112,14 @@
     },
     {
       "skillId": 16701,
-      "name": "Double Tap",
+      "name": "Triple Shot",
       "type": "normal",
       "maxLevel": 10,
       "cooldown": 0,
       "energyCost": 0,
       "energyGain": 1,
       "requiresTarget": true,
-      "desc": "Fires twice. Each shot deals {effect:1670101.multiplier:percent} ATK plus {effect:1670101.flatDamage} damage.",
+      "desc": "Fires three shots. Each shot splits {effect:1670101.multiplier:percent} ATK plus {effect:1670101.flatDamage} damage between two pellets.",
       "icon": "NormalAttack"
     },
     {

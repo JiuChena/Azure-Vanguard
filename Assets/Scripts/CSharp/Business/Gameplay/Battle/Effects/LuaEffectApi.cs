@@ -52,7 +52,11 @@ namespace Business.Gameplay.Battle
 
         /// <summary>提交攻击型伤害，由C#统一结算。</summary>
         public static void Damage(EffectInstance instance, float multiplier, float flatDamage, BattleDamageKind kind)
-            => BattleDamage.Apply(instance.Battle, new BattleDamageRequest(instance.Source, instance.Source, instance.Target, kind, multiplier, flatDamage));
+        {
+            int pellets = kind == BattleDamageKind.NormalAttack ? SimpleBullet.PelletCount(instance.EffectId) : 1;
+            BattleDamage.Apply(instance.Battle, new BattleDamageRequest(instance.Source, instance.Source,
+                instance.Target, kind, multiplier, flatDamage), pellets);
+        }
 
         /// <summary>提交Lua组织的基础治疗值。</summary>
         public static void Heal(EffectInstance instance, float value)

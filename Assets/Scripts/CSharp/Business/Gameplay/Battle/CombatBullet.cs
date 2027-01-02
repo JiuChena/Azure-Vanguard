@@ -56,6 +56,9 @@ namespace Business.Gameplay.Battle
         // 命中效果 ID，0 表示只做表现。
         private int hitEffectId;
         private bool grantsAttackEnergy;
+        // 同一枪的弹丸独立飞行，只由首个有效命中播放命中音、回能。
+        private sealed class Volley { public bool Confirmed; }
+        private Volley volley;
         // 共用子弹预制体时，命中音效只借用本次发射者的配置。
         private AudioClip[] hitSounds;
         private float hitVolume;
@@ -91,17 +94,20 @@ namespace Business.Gameplay.Battle
         /// <param name="hitEffectId">子弹命中单位时触发的效果 ID。</param>
         /// <param name="hitSounds">命中敌方单位时可选的音效。</param>
         /// <param name="hitVolume">命中音量倍率。</param>
+        /// <param name="pelletCount">同一枪的独立弹丸数量。</param>
         internal static void Spawn(GameObject prefab, GameObject owner, AbilityOwnerContext ownerContext,
-            Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId, AudioClip[] hitSounds, float hitVolume)
+            Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId, AudioClip[] hitSounds, float hitVolume,
+            int pelletCount = 1)
         {
             string sourcePool = nameof(CombatBullet) + "_" + prefab.name;
-            ObjectsPool.Instance.Get(sourcePool, prefab, callback: instance =>
+            Volley group = pelletCount > 1 ? new Volley() : null;
+            Collider[] ownerColliders = owner != null ? owner.GetComponentsInChildren<Collider>(true) : null;
+            void Launch(GameObject instance)
             {
                 // 在对象池交付前设置枪口位姿和当前目标。
                 instance.transform.SetPositionAndRotation(position, rotation);
                 instance.transform.localScale = scale == Vector3.one ? prefab.transform.localScale : scale;
                 Vector3 direction = ResolveAimDirection(owner, position, rotation);
-                Collider[] ownerColliders = owner != null ? owner.GetComponentsInChildren<Collider>(true) : null;
 
                 // 保留发射者和战斗归属，供子弹命中时结算。
                 BattleUnitState shooter = ownerContext != null
@@ -116,7 +122,11 @@ namespace Business.Gameplay.Battle
                     hitEffectId: hitEffectId, controller: controller);
                 bullet.hitSounds = hitSounds;
                 bullet.hitVolume = hitVolume;
-            });
+                bullet.volley = group;
+            }
+            UnityEngine.Events.UnityAction<GameObject> launch = Launch;
+            for (int i = 0; i < pelletCount; i++)
+                ObjectsPool.Instance.Get(sourcePool, prefab, callback: launch);
         }
 
         /// <summary>按守点、目标实例和目标 ID 查找瞄准点，缺失时沿发射旋转正向飞行。</summary>
@@ -214,6 +224,7 @@ namespace Business.Gameplay.Battle
             attacker = null;
             hitEffectId = 0;
             grantsAttackEnergy = false;
+            volley = null;
             hitSounds = null;
             hitVolume = 0f;
             controller = null;
@@ -255,15 +266,17 @@ namespace Business.Gameplay.Battle
                 if (recycled) break;
                 if (IsIgnored(hitBuffer[i].collider)) continue;
                 BattleUnitState target = ResolveHitUnit(hitBuffer[i]);
-                if (hitVolume > 0f && hitSounds != null && hitSounds.Length > 0 &&
-                    attacker != null && target != null && target.IsAlive && target.Camp != attacker.Camp)
+                bool hostile = attacker != null && target != null && target.IsAlive && target.Camp != attacker.Camp;
+                bool feedback = volley == null || (!volley.Confirmed && hostile);
+                if (feedback && volley != null) volley.Confirmed = true;
+                if (feedback && hostile && hitVolume > 0f && hitSounds != null && hitSounds.Length > 0)
                 {
                     // 不挂在即将回池的子弹上，音源由音频管理器播完回收。选音不消耗战斗随机序列。
                     AudioClip clip = hitSounds[Random.Range(0, hitSounds.Length)];
                     AudioManager.Instance.AudioPlay(clip, Core.Base.AudioType.Sound, null, volumeMultiplier: hitVolume);
                 }
                 // 命中回能（表驱动 2026-10-28：攻击者普攻技能行 energyGain，配 0 不回能）+ 击杀归属
-                if (grantsAttackEnergy && attacker != null && attacker.IsAlive && attacker.MaxEnergy > 0 &&
+                if (feedback && grantsAttackEnergy && attacker != null && attacker.IsAlive && attacker.MaxEnergy > 0 &&
                     (attacker.Camp == BattleCamp.Character || (target != null && target.IsAlive && target.Camp != attacker.Camp)))
                 {
                     int hitGain = attacker.Stats.NormalAtkId > 0

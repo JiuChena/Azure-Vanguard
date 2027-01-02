@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: NormalAttacking
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937607014
-  - rid: 5985489549937607015
-  - rid: 5985489549937607016
-  - rid: 5985489549937607017
+  - rid: 5985489549937607022
+  - rid: 5985489549937607023
+  - rid: 5985489549937607024
+  - rid: 5985489549937607025
   playbackSettings:
     duration: 2.1333334
     wrapMode: 2
@@ -24,7 +24,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937607014
+    - rid: 5985489549937607022
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -36,13 +36,19 @@ MonoBehaviour:
           layer: 0
           startTime: 0
         - authoringTrackName: Animation
+          clip: {fileID: 6130050794467698781, guid: fb3ee1246be6b86428ecfc36a1e6faf2,
+            type: 3}
+          crossFadeDuration: 0.10714286
+          layer: 0
+          startTime: 0.26666668
+        - authoringTrackName: Animation
           clip: {fileID: 7268209390310600557, guid: fb3ee1246be6b86428ecfc36a1e6faf2,
             type: 3}
           crossFadeDuration: 0
           layer: 0
           startTime: 1.2
         logPlayback: 0
-    - rid: 5985489549937607015
+    - rid: 5985489549937607023
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 10
@@ -63,8 +69,16 @@ MonoBehaviour:
           scaleOffset: {x: 1, y: 1, z: 1}
           luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
           luaEntry: fire
+        - authoringTrackName: fire
+          time: 0.7
+          referenceBone: CH0167/bone_root/Bip001/Bip001_Weapon/fire_01
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: fire
         logEvents: 0
-    - rid: 5985489549937607016
+    - rid: 5985489549937607024
       type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: -100
@@ -73,9 +87,10 @@ MonoBehaviour:
           targetPath: bone_root/Bip001/Bip001_Weapon/fire_01/Generic_Shoot_Muzzle
           postPlaybackState: 1
           intervals:
-          - {x: 0.16666667, y: 0.36666667}
-          - {x: 0.43333334, y: 0.6333333}
-    - rid: 5985489549937607017
+          - {x: 0.16666667, y: 0.34666666}
+          - {x: 0.43333334, y: 0.61333334}
+          - {x: 0.7, y: 0.88}
+    - rid: 5985489549937607025
       type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -87,9 +102,123 @@ MonoBehaviour:
           spatialBlend: 0
           segments:
           - clip: {fileID: 8300000, guid: 30ddde2aa0cb52d4d94108e8b04752ed, type: 3}
-            start: 0.08366666666666665
-            duration: 0.8176417350769043
-            clipIn: 0
+            start: 0.14166666666666666
+            duration: 0.24
+            clipIn: 0.315
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+          - clip: {fileID: 8300000, guid: 30ddde2aa0cb52d4d94108e8b04752ed, type: 3}
+            start: 0.4083333333333333
+            duration: 0.24
+            clipIn: 0.315
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+          - clip: {fileID: 8300000, guid: 30ddde2aa0cb52d4d94108e8b04752ed, type: 3}
+            start: 0.6749999999999999
+            duration: 0.24
+            clipIn: 0.315
             timeScale: 1
             loop: 0
             volume: 1
@@ -150,7 +279,7 @@ MonoBehaviour:
           spatialBlend: 0
           segments:
           - clip: {fileID: 8300000, guid: e3d7d4a743884584c94aee9da3660078, type: 3}
-            start: 1.2000000476837158
+            start: 1.2
             duration: 0.6765533089637756
             clipIn: 0
             timeScale: 1

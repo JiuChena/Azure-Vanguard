@@ -258,25 +258,52 @@ public static class BuildCH0167
         }
     }
 
-    // 一轮只触发两枪，随后完整播放拉栓复位。End 仍由攻击状态机在离开攻击时播放。
-    static readonly double[] AttackShots = {5/30d,13/30d};
+    // 每轮三枪。前八帧提供首枪，随后从头播放本人的双后坐，尾部在第 36 帧接拉栓。
+    static readonly double[] AttackShots = {5/30d,13/30d,21/30d};
 
     static void SetAttackCycle(TimelineAsset tl, AnimationClip delay)
     {
         var track = tl.GetOutputTracks().OfType<AnimationTrack>().Single();
-        var ing = track.GetClips().Single(c=>c.animationClip.name==Id+"_Normal_Attack_Ing");
+        var firing = track.GetClips().Where(c=>c.animationClip.name==Id+"_Normal_Attack_Ing")
+            .OrderBy(c=>c.start).ToArray();
+        var ing = firing.First();
+        var follow = firing.Length==1 ? track.CreateClip(ing.animationClip) : firing[1];
+        ing.duration = 11/30d;
+        follow.start = 8/30d;
+        follow.duration = 28/30d;
+        ing.blendOutDuration = follow.blendInDuration = 3/30d;
         var recovery = track.GetClips().SingleOrDefault(c=>c.animationClip==delay) ?? track.CreateClip(delay);
-        recovery.start = ing.end;
+        recovery.start = follow.end;
         recovery.duration = delay.length;
         var meta = tl.GetOutputTracks().OfType<BehaviorTimelineMetaTrack>().Single().GetClips().Single();
         meta.duration = recovery.end;
-        // Auto 是双响录音，两次主起音约在 85 和 340 ms。每轮只播一次。
+        var events = tl.GetOutputTracks().OfType<BehaviorTimelineEventTrack>().Single(t=>t.name=="fire");
+        var flash = tl.GetOutputTracks().OfType<ActivationTrack>().Single(t=>t.name=="Generic_Shoot_Muzzle");
+        // 只取原声第二响前的低谷至尾音。一次性声音播至自然结束，不依赖窗口截断。
         const string burstSound = "SFX_Common_SG_Auto_CH0167_01";
-        double burstStart = AttackShots[0] - .083;
         if (!tl.GetOutputTracks().OfType<AudioTrack>().Any(t=>t.name==burstSound))
-            Sound(tl,burstSound,.72f,burstStart);
+            Sound(tl,burstSound,.72f,AttackShots);
         var burst = tl.GetOutputTracks().OfType<AudioTrack>().Single(t=>t.name==burstSound);
-        burst.GetClips().Single().start = burstStart;
+        var fires = events.GetClips().OrderBy(c=>c.start).ToArray();
+        var flashes = flash.GetClips().OrderBy(c=>c.start).ToArray();
+        var sounds = burst.GetClips().OrderBy(c=>c.start).ToArray();
+        for (int i=0;i<AttackShots.Length;i++)
+        {
+            var shot = i<fires.Length ? fires[i] : events.CreateDefaultClip();
+            if (i>=fires.Length)
+            {
+                EditorUtility.CopySerialized(fires[0].asset,shot.asset);
+                EditorUtility.SetDirty(shot.asset);
+            }
+            var muzzle = i<flashes.Length ? flashes[i] : flash.CreateDefaultClip();
+            var auto = i<sounds.Length ? sounds[i] : burst.CreateClip(((AudioPlayableAsset)sounds[0].asset).clip);
+            shot.start = muzzle.start = AttackShots[i];
+            shot.duration = .04;
+            muzzle.duration = .18;
+            auto.start = AttackShots[i] - .025;
+            auto.clipIn = .315;
+            auto.duration = .24;
+        }
         const string pumpSound = "SFX_Common_SG_Delay_CH0167_01";
         if (!tl.GetOutputTracks().OfType<AudioTrack>().Any(t=>t.name==pumpSound))
             Sound(tl,pumpSound,.4f,recovery.start);
@@ -284,7 +311,7 @@ public static class BuildCH0167
         var pump = sound.GetClips().Single();
         pump.start = recovery.start;
         pump.duration = Math.Min(((AudioPlayableAsset)pump.asset).clip.length,recovery.duration);
-        foreach (var t in new TrackAsset[]{track,meta.GetParentTrack(),burst,sound}) EditorUtility.SetDirty(t);
+        foreach (var t in new TrackAsset[]{track,meta.GetParentTrack(),events,flash,burst,sound}) EditorUtility.SetDirty(t);
         EditorUtility.SetDirty(tl);
     }
 
@@ -312,9 +339,11 @@ public static class BuildCH0167
         SetAttackCycle(tl,delay);
         Export(tl,dir,path,unit);
         var segments = clip.trackData.OfType<AnimationTrackData>().Single().segments;
-        if (segments.Length!=2 || segments[1].clip!=delay || clip.playbackSettings.wrapMode!=WrapMode.Loop
-            || !Mathf.Approximately(segments[1].startTime,segments[0].clip.length)
-            || !Mathf.Approximately(clip.playbackSettings.duration,segments[1].startTime+delay.length))
+        if (segments.Length!=3 || segments[2].clip!=delay || clip.playbackSettings.wrapMode!=WrapMode.Loop
+            || !Mathf.Approximately(segments[1].startTime,8/30f)
+            || !Mathf.Approximately(segments[2].startTime,36/30f)
+            || clip.trackData.OfType<EventTrackData>().Single().events.Length!=AttackShots.Length
+            || !Mathf.Approximately(clip.playbackSettings.duration,segments[2].startTime+delay.length))
             throw new InvalidOperationException("普攻循环与动画片段不符");
         AssetDatabase.SaveAssets();
         return string.Join(", ",segments.Select(s=>s.clip.name+"@"+s.startTime))+" / "+clip.playbackSettings.duration;

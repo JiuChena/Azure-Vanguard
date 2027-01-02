@@ -229,7 +229,7 @@
     },
     {
       "effectId": 1670101,
-      "name": "Double Tap",
+      "name": "Triple Shot",
       "scriptKey": "Effects/CH0167/1670101",
       "ownerId": "CH0167",
       "lifetimeType": "Instant",
@@ -239,7 +239,7 @@
       "tickInterval": 0,
       "showInUI": false,
       "icon": "",
-      "desc": "Deals damage for one pellet.",
+      "desc": "Deals one pellet's share of the shot's damage.",
       "hudIcon": ""
     },
     {

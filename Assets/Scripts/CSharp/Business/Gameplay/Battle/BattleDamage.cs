@@ -86,6 +86,10 @@ namespace Business.Gameplay.Battle
     {
         /// <summary>结算一次伤害并返回实际伤害；目标无效或战斗未激活返回 0。</summary>
         public static int Apply(CombatService controller, in BattleDamageRequest request)
+            => Apply(controller, request, 1);
+
+        // 每枚弹丸独立暴击与命中，按整枪计算减防和属性后分摊，避免每枚重复扣除完整防御。
+        internal static int Apply(CombatService controller, in BattleDamageRequest request, int pellets)
         {
             BattleUnitState target = request.Target;
             BattleUnitState source = request.StatSource ?? request.Attacker;
@@ -123,6 +127,8 @@ namespace Business.Gameplay.Battle
                 double scaled = Math.Round(amount * (double)multiplier);
                 amount = (int)Math.Min(int.MaxValue, Math.Max(1d, scaled));
             }
+
+            if (pellets > 1) amount = Math.Max(1, (int)Math.Round((double)amount / pellets));
 
             // 免疫不扣血，也不改变最近一次伤害的归属。
             target.Hp = Math.Max(0, target.Hp - amount);

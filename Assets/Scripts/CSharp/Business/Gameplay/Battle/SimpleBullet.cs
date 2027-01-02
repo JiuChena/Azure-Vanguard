@@ -12,7 +12,7 @@ namespace Business.Gameplay.Battle
     /// </summary>
     public class SimpleBullet : CombatBullet
     {
-        /// <summary>供 Lua 时间事件按角色普攻配置从枪口发射单颗子弹。</summary>
+        /// <summary>供 Lua 时间事件按角色普攻配置发射一枪，弹丸数由命中效果指定。</summary>
         /// <param name="owner">触发普攻的角色物体。</param>
         /// <param name="ownerContext">发射者的能力上下文。</param>
         /// <param name="position">枪口的世界位置。</param>
@@ -34,9 +34,15 @@ namespace Business.Gameplay.Battle
             // 按枪口位姿直接出池，由已有子弹逻辑接管飞行和命中。
             UnitConfig config = behavior.UnitConfig;
             ownerContext.TryGet(out BattleUnitRuntimeData data);
+            int effect = config.ShotEffect(data?.Unit);
             Spawn(config.NormalAttackBulletPrefab.gameObject, owner, ownerContext, position, rotation, scale,
-                config.ShotEffect(data?.Unit), config.NormalAttackHitSounds, config.NormalAttackHitVolume);
+                effect, config.NormalAttackHitSounds, config.NormalAttackHitVolume, PelletCount(effect));
         }
+
+        // 每枪弹数为全等级共用参数。旧效果缺省单发，限制误填造成的出池数量。
+        internal static int PelletCount(int effectId) =>
+            EffectDataLibrary.TryGetParameter(effectId, "pelletCount", 0, out float count)
+                ? Mathf.Clamp(Mathf.RoundToInt(count), 1, 32) : 1;
 
         /// <summary>
         /// 命中处理：先生成层级匹配的命中特效再立即回收；不可穿透，同帧后续命中由基类在回收后终止派发。

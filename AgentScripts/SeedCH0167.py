@@ -43,7 +43,7 @@ def translated(value):
                      ("pool","field"), ("水池","标记区"), ("水柱","弹幕"), ("水量","星能"),
                      ("水弹","弹丸"), ("Volley-7 Rifle","Starlight Shotgun"),
                      ("Rapid-fire training rifle tuned for suppression. (placeholder)","A shotgun tuned for short bursts."),
-                     ("训练步枪","霰弹枪"), ("Triple Shot","Double Tap")]:
+                     ("训练步枪","霰弹枪")]:
         value = value.replace(src, dst)
     return value
 
@@ -81,18 +81,30 @@ def shotgun():
         for row in list(ws.rows)[3:]:
             key = row[0].value
             if key in (16701,1670101) and ws.cell(row[0].row,fields["name"]).value in ("Triple Shot","Double Tap"):
-                ws.cell(row[0].row,fields["name"]).value = "Double Tap"
-                if key == 16701:
-                    ws.cell(row[0].row,fields["desc"]).value = "Fires twice. Each shot deals {effect:1670101.multiplier:percent} ATK plus {effect:1670101.flatDamage} damage."
-                ws.cell(row[0].row,fields["#descZh"]).value = "每轮两枪，每枪造成150%至258%攻击力加75至345点伤害。"
-                dirty = True
-            elif str(key).startswith("1670101."):
+                desc = ("Fires three shots. Each shot splits {effect:1670101.multiplier:percent} ATK plus "
+                        "{effect:1670101.flatDamage} damage between two pellets." if key == 16701
+                        else "Deals one pellet's share of the shot's damage.")
+                for field, value in [("name", "Triple Shot"), ("desc", desc),
+                                     ("#descZh", "每轮三枪，每枪两枚弹丸平分本枪伤害。")]:
+                    cell = ws.cell(row[0].row, fields[field])
+                    if cell.value != value:
+                        cell.value = value
+                        dirty = True
+            elif key in ("1670101.multiplier", "1670101.flatDamage"):
                 from decimal import Decimal
                 cell = ws.cell(row[0].row,fields["values"])
                 src = next(r[fields["values"]-1].value for r in ws.rows if r[0].value==key.replace("1670","2090"))
-                if cell.value == src:
-                    cell.value = ",".join(str(round(Decimal(v)*Decimal("1.5"),4)) for v in src.split(","))
+                # 仅迁移旧双发版系数。恢复每枪基准，三枪的整轮面板伤害保持不变。
+                if cell.value == ",".join(str(round(Decimal(v)*Decimal("1.5"),4)) for v in src.split(",")):
+                    cell.value = src
                     dirty = True
+                desc = ws.cell(row[0].row, fields["#descZh"])
+                if "花子" in str(desc.value):
+                    desc.value = "玲纱普攻每枪的" + ("攻击倍率。" if key.endswith("multiplier") else "额外固定伤害。")
+                    dirty = True
+        if path.name == "EffectParameterTable.xlsx" and not any(r[0].value == "1670101.pelletCount" for r in ws.rows):
+            ws.append(["1670101.pelletCount", 1670101, "pelletCount", "2", "玲纱普攻每枪弹丸数。", "CH0167"])
+            dirty = True
         if dirty:
             save(book,path)
 
