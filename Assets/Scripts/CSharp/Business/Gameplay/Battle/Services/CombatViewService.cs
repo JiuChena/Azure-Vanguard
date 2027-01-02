@@ -107,7 +107,8 @@ namespace Business.Gameplay.Battle
                 BattleAttributeResult.Immune => FloaterSpecialType.Immune,
                 _ => null
             };
-            service.Floater.ApplyFloater_Number(FloaterNumberType.Damage, hit.Amount, position, hit.IsCrit, special);
+            service.Floater.ApplyFloater_Number(FloaterNumberType.Damage, hit.Amount, position, hit.IsCrit,
+                hit.StatSource?.Stats.AttackAttribute);
             if (special.HasValue) service.Floater.ApplyFloater_Special(special.Value, position);
         }
 

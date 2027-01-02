@@ -22,7 +22,9 @@
       "maxEnergy": 80,
       "moveSpeed": 3.2,
       "range": 6.5,
-      "effectIds": "2210101,2210201,2210202,2210203,2210301,2210303,2210401,2211101"
+      "effectIds": "2210101,2210201,2210202,2210203,2210301,2210303,2210401,2211101",
+      "attackAttribute": "Piercing",
+      "armorAttribute": "General"
     },
     {
       "id": "CH0209",
@@ -44,7 +46,9 @@
       "maxEnergy": 80,
       "moveSpeed": 3,
       "range": 6.5,
-      "effectIds": "2090101,2090201,2090202,2090301,2090302,2090401"
+      "effectIds": "2090101,2090201,2090202,2090301,2090302,2090401",
+      "attackAttribute": "Special",
+      "armorAttribute": "Special"
     },
     {
       "id": "CH0167",
@@ -66,7 +70,9 @@
       "maxEnergy": 80,
       "moveSpeed": 3,
       "range": 6.5,
-      "effectIds": "1670101,1670201,1670202,1670301,1670302,1670401"
+      "effectIds": "1670101,1670201,1670202,1670301,1670302,1670401",
+      "attackAttribute": "Explosive",
+      "armorAttribute": "BlastProof"
     }
   ]
 }

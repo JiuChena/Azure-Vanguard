@@ -57,7 +57,7 @@ updated: 2026-12-19
 | `Assets/Module/Unit/Character/` | CharacterTable、CharacterLevelTable（含升级经验/消耗）、CharacterSkillTable、CharacterSkillLevelTable、BreakthroughTable |
 | `Assets/Module/Effects/` | EffectsTable、EffectParameterTable |
 | `Assets/Module/Unit/Enemy/` | EnemyTable、EnemyLevelTable |
-| `Assets/Module/Battle/` | StageTable、Wave_LV_0001（按需波次） |
+| `Assets/Module/Battle/` | StageTable、Wave_LV_0001（按需波次）、[[04-模块/战斗框架#攻防倍率与跳字|BattleAttributeTable]]（战斗预热，护甲 ID 为主键） |
 | `Assets/Module/Unit/Character/ConfigTables/Growth/` | CH0209_BaseStatsTable、CH0221_BaseStatsTable（按需，不入全局缓存） |
 | `Assets/Module/Unit/Trinket/` | TrinketTable、EnsembleTable |
 | `Assets/Module/Unit/Weapon/` | WeaponTable、WeaponLevelTable |

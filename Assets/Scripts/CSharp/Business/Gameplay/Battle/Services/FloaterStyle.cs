@@ -13,6 +13,16 @@ namespace Business.Gameplay.Battle
     [Serializable]
     internal struct FloaterStyle
     {
+        internal const string CriticalPlate = "Crit";
+
+        // 兼容旧预制体中被清空或误配的底板，保留原有尺寸和定位。
+        internal void NormalizeDamageIcon()
+        {
+            if (Id != FloaterStyleId.Damage && Id != FloaterStyleId.Critical) return;
+            IconSprite = null;
+            LegacyIcon = Id == FloaterStyleId.Critical ? CriticalPlate : string.Empty;
+        }
+
         // 运行时查找样式的类型。
         [Tooltip("这组设置适用的跳字类型")]
         public FloaterStyleId Id;
@@ -63,7 +73,7 @@ namespace Business.Gameplay.Battle
             Id = id,
             MinScale = 1f,
             MaxScale = id == FloaterStyleId.Critical ? 1.45f : 1.16f,
-            LegacyIcon = id == FloaterStyleId.Critical ? "Crit" : string.Empty,
+            LegacyIcon = id == FloaterStyleId.Critical ? CriticalPlate : string.Empty,
             IconHeight = 60f,
             Anchor = FloaterAnchor.BottomRight
         };

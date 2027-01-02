@@ -31,6 +31,9 @@ namespace Business.Gameplay.Battle
         // 敌人独立等级倍率表，与角色逐级基础属性表无关。
         private static DataTable<EnemyLevelRow, int> levelTable;
 
+        // 按护甲主键查攻防乘区，关卡可单独覆盖某一格。
+        private static DataTable<BattleAttributeRow, string> attributeTable;
+
         // 当前战斗波次表行列表（LoadRowsAsync 按需读取，不进 ConfigLoader 缓存；Clear 释放）
         private static IReadOnlyList<WaveRow> waveRows;
 
@@ -73,18 +76,20 @@ namespace Business.Gameplay.Battle
                 ConfigLoader.Instance.LoadTableAsync<EnemyRow, string>("EnemyTable");
             Task<DataTable<EnemyLevelRow, int>> levelTask =
                 ConfigLoader.Instance.LoadTableAsync<EnemyLevelRow, int>("EnemyLevelTable");
+            var attributeTask = ConfigLoader.Instance.LoadTableAsync<BattleAttributeRow, string>("BattleAttributeTable");
 
             characterTable = await characterTask;
             enemyTable = await enemyTask;
             // 敌人成长与角色成长完全分开；逐级角色属性不进入此常驻表缓存。
             levelTable = await levelTask;
+            attributeTable = await attributeTask;
 
             // 技能描述和效果命名参数必须全部校验成功，才允许战斗准备完成。
             await SkillDataLibrary.EnsureLoadedAsync();
             await EffectDataLibrary.EnsureLoadedAsync();
 
             if (characterTable == null || enemyTable == null
-                || levelTable == null)
+                || levelTable == null || attributeTable == null)
             {
                 Debug.LogError("[BattleData] 战斗表加载未全部就位（缺失表见上方 LogError），预热中止。");
                 loadTask = null;
@@ -267,12 +272,20 @@ namespace Business.Gameplay.Battle
 
         #endregion
 
+        internal static float AttributeMultiplier(string attack, string armor)
+        {
+            if (attributeTable == null || !attributeTable.TryGet(armor, out var row)) return 1f;
+            float value = row.Multiplier(attack);
+            return value >= 0f && !float.IsInfinity(value) ? value : 1f;
+        }
+
         /// <summary>失效域：清空全部战斗缓存（战斗结束调用；常驻表留在 ConfigLoader，不清）。</summary>
         public static void Clear()
         {
             statsCache.Clear();
             waveCache.Clear();
             waveRows = null;
+            attributeTable = null;
             loadTask = null;
             EffectContentCatalog.ClearBattle();
         }

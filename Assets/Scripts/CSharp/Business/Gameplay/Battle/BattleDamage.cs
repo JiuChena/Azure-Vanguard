@@ -141,17 +141,18 @@ namespace Business.Gameplay.Battle
         /// <param name="rules">当前关卡的有序规则。</param>
         /// <param name="attack">攻击属性 ID。</param>
         /// <param name="armor">护甲属性 ID。</param>
-        /// <returns>第一个有效匹配项的最终伤害倍率。</returns>
+        /// <returns>首个有效关卡覆盖值，否则取全局攻防表。</returns>
         private static float ResolveMultiplier(IReadOnlyList<BattleAttributeRule> rules, string attack, string armor)
         {
-            if (rules == null || string.IsNullOrEmpty(attack) || string.IsNullOrEmpty(armor)) return 1f;
-            for (int i = 0; i < rules.Count; i++)
+            if (string.IsNullOrEmpty(attack) || string.IsNullOrEmpty(armor)) return 1f;
+            int count = rules?.Count ?? 0;
+            for (int i = 0; i < count; i++)
             {
                 BattleAttributeRule rule = rules[i];
                 if (rule.attackAttribute == attack && rule.armorAttribute == armor &&
                     rule.multiplier >= 0f && !float.IsInfinity(rule.multiplier)) return rule.multiplier;
             }
-            return 1f;
+            return BattleDataModule.AttributeMultiplier(attack, armor);
         }
     }
 }

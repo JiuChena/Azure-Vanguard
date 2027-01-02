@@ -27,7 +27,9 @@
       "skillQId": 90103,
       "talentSkillId": 90104,
       "maxEnergy": 30,
-      "effectIds": "9010101,9010201,9010301,9010401"
+      "effectIds": "9010101,9010201,9010301,9010401",
+      "attackAttribute": "Normal",
+      "armorAttribute": "Heavy"
     }
   ]
 }

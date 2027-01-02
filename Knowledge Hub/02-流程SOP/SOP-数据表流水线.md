@@ -31,6 +31,12 @@ Assets/Module/<模块>/Excel/*.xlsx   ← 唯一真源（git 管理，手改这�
 
 ## 常用操作
 
+### 调整攻防倍率
+
+1. 在 `CharacterTable` 或 `EnemyTable` 填写 `attackAttribute` 和 `armorAttribute`。攻击取攻防表列名，护甲取第一列 ID，区分大小写。
+2. 打开 [BattleAttributeTable.xlsx](<../../Assets/Module/Battle/Excel/BattleAttributeTable.xlsx>)，按护甲行、攻击列直接填写非负倍率。例如 `0.85` 表示承受 85% 伤害。`×` 由数字格式显示，无需输入。中文护甲名列只用于读表。
+3. 按下方 A 节导出。若关卡表现与表不一致，先查 `LevelConfig.attributeRules` 的单格覆盖。检查跳字时用 `Tools → 战斗 → 战斗跳字设置与预览`，切换攻击属性与暴击，见 [[04-模块/战斗框架#攻防倍率与跳字]]。
+
 ### A. 改现有表的数值（最常见）
 
 1. 手改 xlsx 对应单元格（**不直接改 json/bytes**——它们是产物，下次导出被覆盖）

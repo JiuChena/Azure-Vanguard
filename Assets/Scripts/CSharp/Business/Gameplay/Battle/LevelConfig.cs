@@ -52,8 +52,8 @@ namespace Business.Gameplay.Battle
         [Tooltip("胜负策略资产（普通关=守点默认实现；挑战关引用继承变体）")]
         [SerializeField] private GuardPointEvaluatorAsset evaluatorAsset;
 
-        // 有序属性规则，未匹配时伤害倍率为 1。
-        [SerializeField, Tooltip("攻击属性对护甲属性的最终伤害倍率，按顺序使用第一个匹配项")]
+        // 仅覆盖本关需要改动的组合。
+        [SerializeField, Tooltip("优先使用首个匹配项，其他组合读取 BattleAttributeTable")]
         private BattleAttributeRule[] attributeRules = Array.Empty<BattleAttributeRule>();
 
         /// <summary>当前关卡启用的属性克制规则。</summary>

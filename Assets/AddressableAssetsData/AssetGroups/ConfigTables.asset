@@ -23,6 +23,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - DataTable
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 267957d7473149709558334fa7c21480
+    m_Address: ConfigTables/BattleAttributeTable
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - DataTable
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 29cd88e3284eb94438423391b4e66531
     m_Address: ConfigTables/EnemyTable
     m_ReadOnly: 0

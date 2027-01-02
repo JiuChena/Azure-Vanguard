@@ -25,7 +25,7 @@ namespace Business.Gameplay.Battle
         // 缓存当前图集解析的字形和精灵副本。
         private readonly Dictionary<string, FloaterView.Glyph> glyphs = new Dictionary<string, FloaterView.Glyph>();
         private readonly List<Sprite> sprites = new List<Sprite>();
-        private readonly FloaterView.Glyph[][] digits = new FloaterView.Glyph[4][];
+        private readonly FloaterView.Glyph[][] digits = new FloaterView.Glyph[3][];
         private RectTransform root;
         private Canvas canvas;
         private int sequence;
@@ -54,8 +54,12 @@ namespace Business.Gameplay.Battle
             for (int i = 0; i < styles.Length; i++) styles[i] = FloaterStyle.DefaultFor((FloaterStyleId)i);
             if (overrides != null)
             {
-                foreach (var style in overrides)
+                foreach (var entry in overrides)
+                {
+                    var style = entry;
+                    style.NormalizeDamageIcon();
                     if ((uint)style.Id < (uint)styles.Length && style.IsValid) styles[(int)style.Id] = style;
+                }
             }
 
             LoadGlyphs(atlas);
@@ -77,7 +81,7 @@ namespace Business.Gameplay.Battle
                 string name = sprite.name.Replace("(Clone)", "");
                 glyphs[name] = new FloaterView.Glyph(sprite);
             }
-            string[] families = { "Normal", "Effective", "Weak", "Resist" };
+            string[] families = { "Normal", "Weak", "Resist" };
             for (int family = 0; family < families.Length; family++)
             {
                 digits[family] = new FloaterView.Glyph[10];
@@ -90,17 +94,32 @@ namespace Business.Gameplay.Battle
         }
 
 #if UNITY_EDITOR
+        // 保存前检查底板能与四套数字合绘，切换到其他样式后也不能绕过。
+        internal bool CanDrawCriticalPlate(FloaterStyle style)
+        {
+            var plate = ResolveIcon(style);
+            if (plate == null) return false;
+            foreach (var family in digits)
+            {
+                if (family == null) return false;
+                foreach (var digit in family)
+                    if (digit == null || digit.Texture != plate.Texture) return false;
+            }
+            return true;
+        }
+
         /// <summary>用战斗实际字形、尺寸和排版填充编辑器预览网格。</summary>
         /// <param name="mesh">用于读取实际 UI 顶点和索引的网格。</param>
         /// <param name="buffer">复用的十位数字字形缓冲区。</param>
         /// <param name="amount">示例数值，状态样式忽略此参数。</param>
         /// <param name="style">要预览的跳字类型和外观。</param>
+        /// <param name="attackAttribute">示例攻击属性，与暴击样式独立。</param>
         /// <param name="bounds">主内容网格边界。</param>
         /// <param name="reference">偏移前的参考点。</param>
         /// <param name="hasIcon">附加图标是否确实绘入预览。</param>
         /// <returns>预览网格使用的图集纹理，缺少字形时为空。</returns>
         internal Texture BuildPreview(VertexHelper mesh, FloaterView.Glyph[] buffer, int amount, FloaterStyle style,
-            out Rect bounds, out Vector2 reference, out bool hasIcon)
+            string attackAttribute, out Rect bounds, out Vector2 reference, out bool hasIcon)
         {
             bounds = default;
             reference = default;
@@ -113,7 +132,7 @@ namespace Business.Gameplay.Battle
             Color32 tint = Color.white;
             if (IsNumber(style.Id))
             {
-                var family = GetNumberAppearance(style.Id, null, out height, out tint);
+                var family = GetNumberAppearance(style.Id, attackAttribute, out height, out tint);
                 if (family == null) return null;
                 spacing = style.EffectiveDigitSpacing;
                 first = FloaterView.WriteDigits(amount, family, buffer);
@@ -141,9 +160,9 @@ namespace Business.Gameplay.Battle
         /// <param name="amount">实际结算的正整数。</param>
         /// <param name="worldPosition">本次事件发生时单位的世界坐标。</param>
         /// <param name="isCritical">是否播放暴击表现。</param>
-        /// <param name="attribute">伤害的克制结果，可用于选择数字字形。</param>
+        /// <param name="attackAttribute">伤害属性来源的攻击属性，留空显示白字。</param>
         public void ApplyFloater_Number(FloaterNumberType type, int amount, Vector3 worldPosition,
-            bool isCritical = false, FloaterSpecialType? attribute = null)
+            bool isCritical = false, string attackAttribute = null)
         {
             if (root == null || amount <= 0) return;
             var id = type switch
@@ -153,7 +172,7 @@ namespace Business.Gameplay.Battle
                 _ => isCritical ? FloaterStyleId.Critical : FloaterStyleId.Damage
             };
 
-            var family = GetNumberAppearance(id, attribute, out float height, out Color32 tint);
+            var family = GetNumberAppearance(id, attackAttribute, out float height, out Color32 tint);
             var style = styles[(int)id];
             var view = TakeView();
             view.SetNumber(amount, family, tint, height, style.EffectiveDigitSpacing, icons[(int)id], style);
@@ -222,11 +241,11 @@ namespace Business.Gameplay.Battle
 
         /// <summary>按类型确定数字字形、排版参数和颜色。</summary>
         /// <param name="id">数字跳字类型。</param>
-        /// <param name="attribute">伤害的克制关系，普通情况为空。</param>
+        /// <param name="attackAttribute">决定数字颜色的攻击属性。</param>
         /// <param name="height">字形原始高度。</param>
         /// <param name="tint">数字顶点颜色。</param>
         /// <returns>当前样式的十个字形。</returns>
-        private FloaterView.Glyph[] GetNumberAppearance(FloaterStyleId id, FloaterSpecialType? attribute,
+        private FloaterView.Glyph[] GetNumberAppearance(FloaterStyleId id, string attackAttribute,
             out float height, out Color32 tint)
         {
             bool damage = id == FloaterStyleId.Damage || id == FloaterStyleId.Critical;
@@ -238,15 +257,18 @@ namespace Business.Gameplay.Battle
                 _ => Color.white
             };
 
-            // 克制字形优先于暴击字形，缩放和附加图标仍按数字类型读取。
-            int family = 0;
-            if (damage)
+            if (!damage) return digits[0];
+
+            // 图集旧名仅代表字形。暴击底板和克制标签独立绘制，均不改变数字颜色。
+            switch (attackAttribute)
             {
-                if (attribute == FloaterSpecialType.Weak) family = 2;
-                else if (attribute == FloaterSpecialType.Resist) family = 3;
-                else if (id == FloaterStyleId.Critical) family = 1;
+                case "Piercing": return digits[1]; // Weak 黄字
+                case "Special": return digits[2];  // Resist 蓝字
+                case "Explosive":
+                    tint = new Color32(255, 84, 84, 255);
+                    return digits[0]; // 白色字面染红，保留深色描边以区分红色暴击底板
+                default: return digits[0];
             }
-            return digits[family];
         }
 
         /// <summary>取得状态标签在图集中的固定主字形名称。</summary>

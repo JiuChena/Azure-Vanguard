@@ -15,11 +15,12 @@ internal sealed class CombatFloaterSetting : EditorWindow
 {
     // Preload 使用的 StatPanel 预制体，通过 GUID 跟随资产移动。
     private const string StatPanelGuid = "52255dfaad3ed8e4ba06b4e547db1585";
-    // 类型下拉顺序对应 FloaterStyleId。
+    // 两种伤害共用一个入口，预制体中的样式编号保持不变。
     private static readonly List<string> TypeLabels = new List<string>
     {
-        "普通伤害", "暴击伤害", "回血", "护盾", "Weak", "Resist", "Block", "Immune", "Miss"
+        "伤害", "回血", "护盾", "Weak", "Resist", "Block", "Immune", "Miss"
     };
+    private static readonly string[] AttackIds = { "Normal", "Piercing", "Special", "Explosive" };
     // 下拉选项与实际写入预制体的枚举值一一对应。
     private static readonly List<string> AnchorLabels = new List<string> { "左上", "右上", "左下", "右下", "中心" };
     private static readonly FloaterAnchor[] Anchors =
@@ -34,7 +35,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
     private VertexHelper mesh;
     private SerializedObject panel;
     // 每个类型的未保存设置，切换类型时保留。
-    private readonly FloaterStyle[] drafts = new FloaterStyle[TypeLabels.Count];
+    private readonly FloaterStyle[] drafts = new FloaterStyle[(int)FloaterStyleId.Miss + 1];
     // 战斗使用的图集，读取旧配置时从打包源恢复 Sprite 引用。
     private SpriteAtlas atlas;
     // 预览绘制所需的纹理、主内容边界和参考点。
@@ -45,6 +46,11 @@ internal sealed class CombatFloaterSetting : EditorWindow
     private Vector2 extent;
     // 当前类型的设置、示例和双档预览控件。
     private PopupField<string> typeField;
+    private PopupField<string> attackField;
+    private Toggle criticalField;
+    private int StyleIndex => typeField.index == 0
+        ? (int)(criticalField.value ? FloaterStyleId.Critical : FloaterStyleId.Damage)
+        : typeField.index + 1;
     private FloatField minField;
     private FloatField maxField;
     // 数字类型的缩放前额外字间距。
@@ -72,7 +78,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
     private static void Open()
     {
         var window = GetWindow<CombatFloaterSetting>("CombatFloaterSetting");
-        window.minSize = new Vector2(570f, 410f);
+        window.minSize = new Vector2(570f, 490f);
     }
 
     /// <summary>创建调参控件和网格预览，并读取 StatPanel 的已保存值。</summary>
@@ -104,7 +110,11 @@ internal sealed class CombatFloaterSetting : EditorWindow
         mesh ??= new VertexHelper();
 
         // 附图可直接从 Project 拖入持久化的 Sprite 资源。
-        typeField = new PopupField<string>("跳字类型", TypeLabels, (int)FloaterStyleId.Critical);
+        typeField = new PopupField<string>("跳字类型", TypeLabels, 0);
+        attackField = new PopupField<string>("预览攻击属性", new List<string>
+            { "普通 · 白", "贯穿 · 黄", "特殊 · 蓝", "爆炸 · 红" }, 0)
+        { tooltip = "攻击属性只决定数字颜色。四种属性共用非暴击与暴击两套样式。" };
+        criticalField = new Toggle("暴击（显示底板）") { value = true };
         minField = new FloatField("最小缩放") { tooltip = "跳字出现时的倍率，1 为原始排版尺寸" };
         maxField = new FloatField("最大缩放") { tooltip = "跳字弹出到峰值时的倍率" };
         spacingField = new FloatField("数字字间距")
@@ -117,7 +127,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
         spacingRow.Add(new Button(ApplySpacingToAllNumbers)
         {
             text = "应用到所有数字跳字",
-            tooltip = "将当前字间距同步到普通伤害、暴击、回血和护盾。"
+            tooltip = "将当前字间距同步到非暴击伤害、暴击伤害、回血和护盾。"
         });
         iconField = new ObjectField("附加图标")
         {
@@ -132,6 +142,8 @@ internal sealed class CombatFloaterSetting : EditorWindow
         amountField = new IntegerField("示例数值") { value = 1234 };
         guidesField = new Toggle("显示辅助线") { value = true, tooltip = "蓝色为主内容参考点，黄色为图标轴心" };
         root.Add(typeField);
+        root.Add(attackField);
+        root.Add(criticalField);
         root.Add(minField);
         root.Add(maxField);
         root.Add(spacingRow);
@@ -159,12 +171,14 @@ internal sealed class CombatFloaterSetting : EditorWindow
         root.Add(status);
 
         typeField.RegisterValueChangedCallback(_ => ShowStyle());
+        attackField.RegisterValueChangedCallback(_ => RefreshPreview());
+        criticalField.RegisterValueChangedCallback(_ => ShowStyle());
         minField.RegisterValueChangedCallback(_ => EditStyle());
         maxField.RegisterValueChangedCallback(_ => EditStyle());
         spacingField.RegisterValueChangedCallback(change =>
         {
             // 只有编辑间距才覆盖该类型的原有默认值。
-            ref var style = ref drafts[typeField.index];
+            ref var style = ref drafts[StyleIndex];
             style.OverrideDigitSpacing = true;
             style.DigitSpacing = change.newValue;
             RefreshPreview();
@@ -172,7 +186,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
         iconField.RegisterValueChangedCallback(change =>
         {
             // 清空旧名称，显式清除引用时不会恢复旧图标。
-            ref var style = ref drafts[typeField.index];
+            ref var style = ref drafts[StyleIndex];
             style.IconSprite = (Sprite)change.newValue;
             style.LegacyIcon = string.Empty;
             RefreshPreview();
@@ -232,6 +246,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
         for (int i = 0; i < drafts.Length; i++)
         {
             ref var style = ref drafts[i];
+            style.NormalizeDamageIcon();
             if (style.IconSprite != null || string.IsNullOrEmpty(style.LegacyIcon)) continue;
             style.IconSprite = FindLegacyIcon(style.LegacyIcon);
             if (style.IconSprite != null) style.LegacyIcon = string.Empty;
@@ -258,7 +273,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
     /// <summary>将选中类型的草稿显示到控件。</summary>
     private void ShowStyle()
     {
-        var style = drafts[typeField.index];
+        var style = drafts[StyleIndex];
         minField.SetValueWithoutNotify(style.MinScale);
         maxField.SetValueWithoutNotify(style.MaxScale);
         spacingField.SetValueWithoutNotify(style.EffectiveDigitSpacing);
@@ -269,6 +284,12 @@ internal sealed class CombatFloaterSetting : EditorWindow
         offsetField.SetValueWithoutNotify(style.Offset);
         var numberFieldDisplay = CombatFloaterService.IsNumber(style.Id) ? DisplayStyle.Flex : DisplayStyle.None;
         spacingRow.style.display = amountField.style.display = numberFieldDisplay;
+        attackField.style.display = criticalField.style.display = typeField.index == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        iconField.style.display = style.Id == FloaterStyleId.Damage ? DisplayStyle.None : DisplayStyle.Flex;
+        iconField.SetEnabled(style.Id != FloaterStyleId.Critical);
+        iconField.label = style.Id == FloaterStyleId.Critical ? "暴击底板" : "附加图标";
+        iconField.tooltip = style.Id == FloaterStyleId.Critical ? "所有暴击固定使用红色 Crit 底板，可调整尺寸与位置。"
+            : "从 Project 拖入 Floater 图集中的 Sprite，清空后隐藏。";
         RefreshPreview();
     }
 
@@ -292,7 +313,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
     /// <summary>将窗口输入更新到当前类型的草稿并刷新参考图。</summary>
     private void EditStyle()
     {
-        ref var style = ref drafts[typeField.index];
+        ref var style = ref drafts[StyleIndex];
         style.MinScale = minField.value;
         style.MaxScale = maxField.value;
         style.IconHeight = heightField.value;
@@ -358,7 +379,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
     private void RefreshPreview()
     {
         amountField.SetValueWithoutNotify(Mathf.Max(1, amountField.value));
-        var style = drafts[typeField.index];
+        var style = drafts[StyleIndex];
         bool wantsIcon = style.HasIcon;
         iconOptions.style.display = wantsIcon ? DisplayStyle.Flex : DisplayStyle.None;
         guidesField.style.display = wantsIcon ? DisplayStyle.Flex : DisplayStyle.None;
@@ -369,7 +390,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
         triangles.Clear();
         extent = Vector2.zero;
         texture = style.IsValid ? previewService.BuildPreview(mesh, glyphBuffer, amountField.value, style,
-            out contentBounds, out referencePoint, out hasIcon) : null;
+            AttackIds[attackField.index], out contentBounds, out referencePoint, out hasIcon) : null;
         if (texture != null)
         {
             mesh.GetUIVertexStream(triangles);
@@ -379,11 +400,17 @@ internal sealed class CombatFloaterSetting : EditorWindow
 
         int invalid = Array.FindIndex(drafts, draft => !draft.IsValid);
         bool missingIcon = texture != null && wantsIcon && !hasIcon;
-        saveButton.SetEnabled(invalid < 0 && texture != null);
-        status.style.display = invalid < 0 && texture != null && !missingIcon ? DisplayStyle.None : DisplayStyle.Flex;
+        bool missingPlate = !previewService.CanDrawCriticalPlate(drafts[(int)FloaterStyleId.Critical]);
+        saveButton.SetEnabled(invalid < 0 && texture != null && !missingPlate);
+        status.style.display = invalid < 0 && texture != null && !missingIcon && !missingPlate ? DisplayStyle.None : DisplayStyle.Flex;
         status.messageType = HelpBoxMessageType.Warning;
         if (invalid >= 0)
-            status.text = $"{TypeLabels[invalid]}的设置无效。最小倍率须大于 0，最大倍率须大于或等于最小倍率，图标高度须为正数，字间距与偏移须为有限数值。";
+        {
+            string label = invalid == 0 ? "非暴击伤害" : invalid == 1 ? "暴击伤害" : TypeLabels[invalid - 1];
+            status.text = $"{label}的设置无效。最小倍率须大于 0，最大倍率须大于或等于最小倍率，图标高度须为正数，字间距与偏移须为有限数值。";
+        }
+        else if (missingPlate)
+            status.text = "请检查 Floater 图集，红色 Crit 底板与四套数字必须在同一图集页。";
         else if (texture == null)
             status.text = "Floater 图集中找不到该类型使用的字形。";
         else if (missingIcon)
@@ -402,7 +429,7 @@ internal sealed class CombatFloaterSetting : EditorWindow
         if (texture == null || triangles.Count == 0 || area.width <= 32f || area.height <= 32f) return;
 
         // 以较大档的占位取景，再应用各自实际倍率。
-        var style = drafts[typeField.index];
+        var style = drafts[StyleIndex];
         float fit = Mathf.Min(2f, Mathf.Min((area.width * 0.5f - 16f) / extent.x / style.MaxScale,
             (area.height * 0.5f - 16f) / extent.y / style.MaxScale));
         float scale = fit * (minimum ? style.MinScale : style.MaxScale);
