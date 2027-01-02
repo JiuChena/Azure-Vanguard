@@ -218,6 +218,18 @@ function update(tab){
  if(title.startsWith("Wave_"))rows[2][6]="留空表示上波出兵后计时，clear 表示清场后计时";
  if(title==="StageTable")rows[2][2]="关卡对应的波次页签名";
  tab.getRangeByIndexes(2,0,1,labels.length).values=[rows[2]];
+ if(title==="CharacterSkillTable"&&process.argv.includes("--soaked")){
+   const i=rows.findIndex(row=>row[0]===20902);
+   assert.ok(i>=3);
+   const col=labels.indexOf("#descZh");
+   assert.equal(labels[col+1],"desc");
+   const desc=[
+     "在最近的敌人脚下留下固定水池，半径3米，持续20秒。\n落地时造成一次攻击力118%～225%的范围伤害。\n池内敌人防御力降低10.9%～20.7%，离开后解除。",
+     "Creates a stationary pool with a {effect:2090202.radius} m radius at the nearest enemy for {effect:2090202.duration}s. The splash deals {effect:2090201.multiplier:percent} ATK damage once. Enemies lose {effect:2090202.defDown:percent} DEF only while inside."
+   ];
+   rows[i].splice(col,2,...desc);
+   tab.getRangeByIndexes(i,col,1,2).values=[desc];
+ }
  if(["EffectsTable","CharacterSkillTable"].includes(title)){
    layout(tab,rows,labels.indexOf("#descZh"));return {rows};
  }
@@ -252,6 +264,7 @@ await fs.mkdir(out,{recursive:true});
 const ready=[];
 for(const file of files){
  const isParameter=file.endsWith("/EffectParameterTable.xlsx");
+ if(process.argv.includes("--soaked")&&!file.endsWith("/CharacterSkillTable.xlsx"))continue;
  if(process.argv.includes("--parameters")&&!isParameter)continue;
  const sha=await hash(file);
  const source=await load(file);

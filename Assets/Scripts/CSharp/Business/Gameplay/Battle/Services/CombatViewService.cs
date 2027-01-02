@@ -118,6 +118,41 @@ namespace Business.Gameplay.Battle
                 service.Floater.ApplyFloater_Number(FloaterNumberType.Heal, amount, target.transform.position);
         }
 
+        /// <summary>将预置的地面特效移到战场，脱离角色运动，效果结束时归还。</summary>
+        /// <param name="instance">负责回收节点的效果实例。</param>
+        /// <param name="node">GroundFX 内按一米半径制作的表现节点名。</param>
+        /// <param name="center">效果作用的世界坐标。</param>
+        /// <param name="radius">效果作用半径。</param>
+        internal void PlayGroundEffect(EffectInstance instance, string node, Vector3 center, float radius)
+        {
+            if (instance.Source == null || string.IsNullOrEmpty(node) || node.Contains("/") || !(radius > 0f)
+                || !views.TryGetValue(instance.Source, out GameObject owner) || owner == null) return;
+
+            Transform anchor = owner.transform.Find("GroundFX");
+            Transform fx = anchor != null ? anchor.Find(node) : null;
+            if (fx == null || fx.gameObject.activeSelf) return;
+
+            // 用同一个预制体节点重复播放，提前结束、倒地或退出战斗也走效果的释放路径。
+            Vector3 scale = fx.localScale;
+            instance.Own(() =>
+            {
+                if (fx == null) return;
+                fx.gameObject.SetActive(false);
+                if (anchor == null)
+                {
+                    UnityEngine.Object.Destroy(fx.gameObject);
+                    return;
+                }
+                fx.SetParent(anchor, false);
+                fx.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                fx.localScale = scale;
+            });
+            fx.SetParent(viewRoot, false);
+            fx.SetPositionAndRotation(center, Quaternion.identity);
+            fx.localScale = scale * radius;
+            fx.gameObject.SetActive(true);
+        }
+
         /// <summary>
         /// 视图实例反查单位（调试面板点击选中用）；命中碰撞体可能在子骨骼，沿父链上溯。
         /// </summary>

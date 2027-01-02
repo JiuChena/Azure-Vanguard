@@ -135,4 +135,8 @@ CH0209 战斗光环由 HaloRoot 上的 HaloHelper 跟随 Bip001 Head，偏移和
 
 CH0209 的普攻在 CharacterUnitConfig 上引用三条 SFX_Hit_Water_Pop，命中存活敌方时随机播放一条，音量倍率为 0.55。声音挂在 AudioManager 的根节点，子弹回池不截断尾音。未配置的角色不播放额外命中声。NormalReload 和 CrouchReload 分别在 0.4 秒播放专属 Cart_01 和 Cart_02，未增加换弹触发条件。
 
+CH0209 小技能的 BE 事件 `pool` 在 1.2 秒触发 2090202。施法者的 Lua 效果锁定最近敌人的地面位置，使用同一个中心和半径执行减防判定和 `PlayGroundEffect`。初次伤害仍经 `skillHit` 命中框。后续进入只减防，离开后在下一次检查解除。半径取自参数表，当前为 3 米，效果持续 20 秒，检查间隔 0.2 秒。
+
+角色预制体的 `GroundFX/Soaked` 默认隐藏，内含 `FX_CH0209_Public_Hit_Start` 和 `FX_CH0209_Public_Debuff_Start`。每米半径的缩放由预制体子节点配置。播放时暂挂到战场的视图根，效果实例释放时隐藏并归还，不随施法者转向。变更时长时应同步核对水波粒子的寿命。
+
 Hitbox 轨道的 maxOverlapResults 是物理查询容量，包含同层场景物体。默认 16，多轨合并导出取最大值。CH0209 的 Skill 和 EX 设为 128。改动后用 BE 重新导出，按目标检查每段实际伤害。见[验收记录](<../../production/qa/evidence/2026-12-19-ch0209-combat.md>)。

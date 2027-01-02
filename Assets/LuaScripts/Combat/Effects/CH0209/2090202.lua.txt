@@ -3,6 +3,12 @@ local stat = CS.Business.Gameplay.GAS.Stat.StatType
 local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
 local module = {}
 
+-- 地面范围按水平距离计算，避免地形高度差缩小实际减防圈。
+local function distanceSq(a, b)
+    local dx, dz = a.x - b.x, a.z - b.z
+    return dx * dx + dz * dz
+end
+
 function module.activate(context)
     context:Apply(context.Source)
 end
@@ -21,15 +27,19 @@ function module.create()
         -- 选取最近敌人的落点，敌人移动后水池留在原地。
         local nearest = math.huge
         self.children = {}
-        self.radiusSq = api.Parameter(instance, "radius") ^ 2
+        local radius = api.Parameter(instance, "radius")
+        self.radiusSq = radius * radius
         for i = 0, api.UnitCount(instance) - 1 do
             local unit = api.UnitAt(instance, i)
             if api.Alive(unit) and not api.SameCamp(source, unit) then
-                local d = (source.Position - unit.Position).sqrMagnitude
+                local d = distanceSq(source.Position, unit.Position)
                 if d < nearest then nearest, self.center = d, unit.Position end
             end
         end
-        self:tick()
+        if self.center then
+            api.PlayGroundEffect(instance, "Soaked", self.center, radius)
+            self:tick()
+        end
     end
 
     function state:tick()
@@ -37,7 +47,7 @@ function module.create()
         local instance = self.instance
         local source = api.Source(instance)
         local function inside(unit)
-            return api.Alive(unit) and (unit.Position - self.center).sqrMagnitude <= self.radiusSq
+            return api.Alive(unit) and distanceSq(unit.Position, self.center) <= self.radiusSq
         end
         for unit, child in pairs(self.children) do
             if not inside(unit) or not api.OwnedChild(instance, child) then

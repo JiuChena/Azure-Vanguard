@@ -32,6 +32,14 @@ namespace Business.Gameplay.Battle
         /// <summary>读取实例的命名参数。</summary>
         public static float Parameter(EffectInstance instance, string key) => instance.Parameter(key);
 
+        /// <summary>在效果判定中心播放施法者预制体上的地面表现，随效果释放。</summary>
+        /// <param name="instance">持有该表现的持续效果实例。</param>
+        /// <param name="node">施法者 GroundFX 下的直属子节点名。</param>
+        /// <param name="center">效果脚本已确定的世界坐标。</param>
+        /// <param name="radius">判定半径，单位为米。</param>
+        public static void PlayGroundEffect(EffectInstance instance, string node, UnityEngine.Vector3 center, float radius)
+            => instance.Battle.Views?.PlayGroundEffect(instance, node, center, radius);
+
         /// <summary>撤销当前实例的全部属性修正。</summary>
         public static void ClearModifiers(EffectInstance instance) => instance.Host.StatData.RemoveBySource(instance.ResourceId);
 

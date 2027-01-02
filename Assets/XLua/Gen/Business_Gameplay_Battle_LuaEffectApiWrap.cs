@@ -31,11 +31,12 @@ namespace XLua.CSObjectWrap
 			Utils.EndObjectRegister(type, L, translator, null, null,
 			    null, null, null);
 
-		    Utils.BeginClassRegister(type, L, __CreateInstance, 28, 0, 0);
+		    Utils.BeginClassRegister(type, L, __CreateInstance, 29, 0, 0);
 			Utils.RegisterFunc(L, Utils.CLS_IDX, "TriggerFromBehavior", _m_TriggerFromBehavior_xlua_st_);
             Utils.RegisterFunc(L, Utils.CLS_IDX, "Health", _m_Health_xlua_st_);
             Utils.RegisterFunc(L, Utils.CLS_IDX, "Stat", _m_Stat_xlua_st_);
             Utils.RegisterFunc(L, Utils.CLS_IDX, "Parameter", _m_Parameter_xlua_st_);
+            Utils.RegisterFunc(L, Utils.CLS_IDX, "PlayGroundEffect", _m_PlayGroundEffect_xlua_st_);
             Utils.RegisterFunc(L, Utils.CLS_IDX, "ClearModifiers", _m_ClearModifiers_xlua_st_);
             Utils.RegisterFunc(L, Utils.CLS_IDX, "AddModifier", _m_AddModifier_xlua_st_);
             Utils.RegisterFunc(L, Utils.CLS_IDX, "Stacks", _m_Stacks_xlua_st_);
@@ -183,6 +184,35 @@ namespace XLua.CSObjectWrap
                     
                     
                     return 1;
+                }
+                
+            } catch(System.Exception gen_e) {
+                return LuaAPI.luaL_error(L, "c# exception:" + gen_e);
+            }
+            
+        }
+        
+        [MonoPInvokeCallbackAttribute(typeof(LuaCSFunction))]
+        static int _m_PlayGroundEffect_xlua_st_(RealStatePtr L)
+        {
+		    try {
+            
+                ObjectTranslator translator = ObjectTranslatorPool.Instance.Find(L);
+            
+            
+            
+                
+                {
+                    Business.Gameplay.GAS.Buff.EffectInstance _instance = (Business.Gameplay.GAS.Buff.EffectInstance)translator.GetObject(L, 1, typeof(Business.Gameplay.GAS.Buff.EffectInstance));
+                    string _node = LuaAPI.lua_tostring(L, 2);
+                    UnityEngine.Vector3 _center;translator.Get(L, 3, out _center);
+                    float _radius = (float)LuaAPI.lua_tonumber(L, 4);
+                    
+                    Business.Gameplay.Battle.LuaEffectApi.PlayGroundEffect( _instance, _node, _center, _radius );
+                    
+                    
+                    
+                    return 0;
                 }
                 
             } catch(System.Exception gen_e) {

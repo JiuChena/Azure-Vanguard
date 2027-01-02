@@ -71,7 +71,7 @@
       "energyCost": 0,
       "energyGain": 10,
       "requiresTarget": true,
-      "desc": "Deals {effect:2090201.multiplier:percent} ATK damage around the target. Enemies inside the pool lose {effect:2090202.defDown:percent} DEF. The pool lasts {effect:2090202.duration}s.",
+      "desc": "Creates a stationary pool with a {effect:2090202.radius} m radius at the nearest enemy for {effect:2090202.duration}s. The splash deals {effect:2090201.multiplier:percent} ATK damage once. Enemies lose {effect:2090202.defDown:percent} DEF only while inside.",
       "icon": "CH0209_Skill"
     },
     {
