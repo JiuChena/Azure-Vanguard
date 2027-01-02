@@ -34,4 +34,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6d7ebe968ca5a7de42a136a885ce5fc7, type: 2}
   normalAttackBulletPrefab: {fileID: 6446921699568542146, guid: 36ba956664d8c524483e29bd15b0527d, type: 3}
   normalAttackHitEffectId: 2090101
+  normalAttackHitSounds:
+  - {fileID: 8300000, guid: 1c3d52b89b9827d448d7b4ef23e2c971, type: 3}
+  - {fileID: 8300000, guid: 35872fb205f4b0749809f4187637c655, type: 3}
+  - {fileID: 8300000, guid: 80e80c1113ffbb649a40fa421ce17023, type: 3}
+  normalAttackHitVolume: 0.55
   skillPolicy: {fileID: 4900000, guid: ef462214e2194210bfcc69826b3903ad, type: 3}

@@ -33,7 +33,7 @@ namespace Business.Gameplay.Battle
 
             // 按枪口位姿直接出池，由已有子弹逻辑接管飞行和命中。
             Spawn(config.NormalAttackBulletPrefab.gameObject, owner, ownerContext, position, rotation, scale,
-                config.NormalAttackHitEffectId);
+                config.NormalAttackHitEffectId, config.NormalAttackHitSounds, config.NormalAttackHitVolume);
         }
 
         /// <summary>

@@ -50,15 +50,15 @@ MonoBehaviour:
       data:
         executionOrder: 0
         tracks:
-        - trackName: SFX_Common_AR_Reload_01
+        - trackName: SFX_Common_AR_Reload_CH0209_Cart_01
           targetPath:
           volume: 1
           stereoPan: 0
           spatialBlend: 0
           segments:
-          - clip: {fileID: 8300000, guid: f5246e2be83e8884d808e2b33ff5b199, type: 3}
-            start: 0.1
-            duration: 0.6425396800041199
+          - clip: {fileID: 8300000, guid: 4c010267c934e53488a86fbd382e7910, type: 3}
+            start: 0.4
+            duration: 1.7924716472625732
             clipIn: 0
             timeScale: 1
             loop: 0

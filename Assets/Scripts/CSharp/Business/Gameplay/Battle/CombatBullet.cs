@@ -55,6 +55,9 @@ namespace Business.Gameplay.Battle
         private BattleUnitState attacker;
         // 命中效果 ID，0 表示只做表现。
         private int hitEffectId;
+        // 共用子弹预制体时，命中音效只借用本次发射者的配置。
+        private AudioClip[] hitSounds;
+        private float hitVolume;
         private string poolName;
         // 发射者所属战斗，命中时交给统一效果服务。
         private CombatService controller;
@@ -85,8 +88,10 @@ namespace Business.Gameplay.Battle
         /// <param name="rotation">枪口的世界旋转。</param>
         /// <param name="scale">发射缩放，单位缩放时使用预制体尺寸。</param>
         /// <param name="hitEffectId">子弹命中单位时触发的效果 ID。</param>
+        /// <param name="hitSounds">命中敌方单位时可选的音效。</param>
+        /// <param name="hitVolume">命中音量倍率。</param>
         internal static void Spawn(GameObject prefab, GameObject owner, AbilityOwnerContext ownerContext,
-            Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId)
+            Vector3 position, Quaternion rotation, Vector3 scale, int hitEffectId, AudioClip[] hitSounds, float hitVolume)
         {
             string sourcePool = nameof(CombatBullet) + "_" + prefab.name;
             ObjectsPool.Instance.Get(sourcePool, prefab, callback: instance =>
@@ -108,6 +113,8 @@ namespace Business.Gameplay.Battle
                 bullet.poolName = sourcePool;
                 bullet.Init(direction, ownerColliders, shooter: shooter,
                     hitEffectId: hitEffectId, controller: controller);
+                bullet.hitSounds = hitSounds;
+                bullet.hitVolume = hitVolume;
             });
         }
 
@@ -203,6 +210,8 @@ namespace Business.Gameplay.Battle
             // 池中常驻子弹不得保活来源单位、GAS、战斗或命中目标。
             attacker = null;
             hitEffectId = 0;
+            hitSounds = null;
+            hitVolume = 0f;
             controller = null;
             ignoredColliders = null;
             effectLevel = 0;
@@ -242,6 +251,13 @@ namespace Business.Gameplay.Battle
                 if (recycled) break;
                 if (IsIgnored(hitBuffer[i].collider)) continue;
                 BattleUnitState target = ResolveHitUnit(hitBuffer[i]);
+                if (hitVolume > 0f && hitSounds != null && hitSounds.Length > 0 &&
+                    attacker != null && target != null && target.IsAlive && target.Camp != attacker.Camp)
+                {
+                    // 不挂在即将回池的子弹上，音源由音频管理器播完回收。选音不消耗战斗随机序列。
+                    AudioClip clip = hitSounds[Random.Range(0, hitSounds.Length)];
+                    AudioManager.Instance.AudioPlay(clip, Core.Base.AudioType.Sound, null, volumeMultiplier: hitVolume);
+                }
                 // 命中回能（表驱动 2026-10-28：攻击者普攻技能行 energyGain，配 0 不回能）+ 击杀归属
                 if (attacker != null && attacker.IsAlive && attacker.MaxEnergy > 0)
                 {

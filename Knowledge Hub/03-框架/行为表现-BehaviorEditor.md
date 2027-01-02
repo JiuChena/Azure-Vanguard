@@ -133,4 +133,6 @@ return {
 
 CH0209 战斗光环由 HaloRoot 上的 HaloHelper 跟随 Bip001 Head，偏移和旋转均以 CH0209 模型根为基准。调整姿态时同步更新绑定值。网格子节点 HaloMesh 保持局部原点，避免使用普攻间隔动画中仍有位移曲线的旧路径 HaloRoot/Hanako_Original_Halo。
 
+CH0209 的普攻在 CharacterUnitConfig 上引用三条 SFX_Hit_Water_Pop，命中存活敌方时随机播放一条，音量倍率为 0.55。声音挂在 AudioManager 的根节点，子弹回池不截断尾音。未配置的角色不播放额外命中声。NormalReload 和 CrouchReload 分别在 0.4 秒播放专属 Cart_01 和 Cart_02，未增加换弹触发条件。
+
 Hitbox 轨道的 maxOverlapResults 是物理查询容量，包含同层场景物体。默认 16，多轨合并导出取最大值。CH0209 的 Skill 和 EX 设为 128。改动后用 BE 重新导出，按目标检查每段实际伤害。见[验收记录](<../../production/qa/evidence/2026-12-19-ch0209-combat.md>)。
