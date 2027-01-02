@@ -5,8 +5,7 @@ using UnityEngine;
 namespace Business.Gameplay.Battle
 {
     /// <summary>
-    /// 角色侧索敌策略（2026-11-06：仅 AttackStart/Attacking 经 CombatStateContext.AcquireAttackTarget 调用；
-    /// 感知层只用 HasCandidate 判断有没有可打候选，不写目标）：按角色表 targetingPolicy 选择目标。
+    /// 角色侧索敌策略：感知层只查候选，普攻写入目标，技能在施放时只读取选中目标的位置。
     /// Nearest = 射程内最近；LowestHP = 射程内血量最低（同血量取更近）；
     /// Middle = 最近与最远敌人连线的中点，取离中点最近的候选（“打中间”）。
     /// 只写攻击目标意图；角色移动由玩家指令驱动，策略不碰 MoveDestination。
@@ -32,6 +31,18 @@ namespace Business.Gameplay.Battle
             if (unit == null || context == null) return;
             if (unit.Camp != BattleCamp.Character || !unit.IsAlive) return;
 
+            BattleUnitState best = FindTarget(unit, context);
+            unit.TargetUnit = best;
+            unit.TargetUnitId = best?.UnitId;
+            unit.TargetIsGuardPoint = false;
+        }
+
+        /// <summary>按角色表策略查询射程内的目标，不改变当前普攻意图。</summary>
+        /// <param name="unit">发起索敌的角色。</param>
+        /// <param name="context">本次查询的战场单位集合。</param>
+        /// <returns>选中的敌人，没有候选时返回空。</returns>
+        internal static BattleUnitState FindTarget(BattleUnitState unit, BattleIntentContext context)
+        {
             float rangeSq = unit.Stats.Range * unit.Stats.Range;
             var candidates = new List<BattleUnitState>();
             foreach (BattleUnitState enemy in context.EnumerateEnemies(unit.Camp))
@@ -40,10 +51,7 @@ namespace Business.Gameplay.Battle
                 if ((enemy.Position - unit.Position).sqrMagnitude <= rangeSq) candidates.Add(enemy);
             }
 
-            BattleUnitState best = Select(unit, candidates);
-            unit.TargetUnit = best;
-            unit.TargetUnitId = best?.UnitId;
-            unit.TargetIsGuardPoint = false;
+            return Select(unit, candidates);
         }
 
         private static BattleUnitState Select(BattleUnitState unit, List<BattleUnitState> candidates)

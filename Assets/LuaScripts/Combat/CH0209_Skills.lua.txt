@@ -10,7 +10,7 @@ function skill:talent(ctx)
     battle.LuaEffectApi.TriggerFromBehavior(ctx.ownerContext, 2090401)
 end
 
--- 泼水落地时锁定水池位置。命中框只负责初次伤害，后续减防由水池管理。
+-- 落地时按施法起点选定的坐标生成水池。命中框只负责初次伤害，后续减防由水池管理。
 function skill:pool(ctx)
     battle.LuaEffectApi.TriggerFromBehavior(ctx.ownerContext, 2090202)
 end

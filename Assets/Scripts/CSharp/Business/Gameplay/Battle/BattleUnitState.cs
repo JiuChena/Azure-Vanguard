@@ -153,6 +153,9 @@ namespace Business.Gameplay.Battle
         // 当前释放中的技能 id（skill 态进入写、结束清；技能效果执行器读它取 effectIds）
         public int CastingSkillId;
 
+        // 施法确认时复制的世界坐标。清除普攻目标或敌人离场都不影响本次落点。
+        public Vector3? CastTargetPosition { [UnityEngine.Scripting.Preserve] get; internal set; }
+
         // 能量上限（装配自角色表 maxEnergy 列；能量管理器注册时传参依据）
         public int MaxEnergy => Stats.MaxEnergy;
 

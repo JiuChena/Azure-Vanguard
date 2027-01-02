@@ -120,7 +120,16 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
                 SkillSlot.Q => unit?.Stats.SkillQId ?? 0,
                 _ => 0,
             };
-            if (worldData.Controller == null || !worldData.Controller.Resources.TryStartSkillCast(unit, skillId))
+            // 在扣费前确认目标，只保留位置，投掷途中不再依赖目标的存活状态。
+            bool requiresTarget = SkillTargetPolicy.RequiresTarget(skillId);
+            Vector3? targetPosition = null;
+            if (requiresTarget && unit != null && worldData.Controller != null)
+            {
+                var intent = new BattleIntentContext { Units = worldData.Controller.Units };
+                targetPosition = DefaultTargetingStrategy.FindTarget(unit, intent)?.Position;
+            }
+            if (worldData.Controller == null || (requiresTarget && !targetPosition.HasValue) ||
+                !worldData.Controller.Resources.TryStartSkillCast(unit, skillId))
             {
                 // 意图到状态进入之间可能发生资源变化，拒绝后等待感知重新评估。
                 WantSkill = false;
@@ -131,6 +140,7 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
             // 技能态结束时清除此锁定，BE回调只在本次技能窗口获取上下文。
             if (slot == SkillSlot.E) AttackRoundsSinceE = 0;
             unit.CastingSkillId = skillId;
+            unit.CastTargetPosition = targetPosition;
             return true;
         }
 
@@ -187,6 +197,7 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
                 && unitData.Unit != null)
             {
                 unitData.Unit.CastingSkillId = 0;
+                unitData.Unit.CastTargetPosition = null;
             }
         }
     }
