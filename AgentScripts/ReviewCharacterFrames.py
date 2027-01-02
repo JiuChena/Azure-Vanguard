@@ -19,6 +19,10 @@ def contact(name, files, rect, columns):
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["ReisaDelay"]:
+        contact("ReisaDelay", [f"Attack167_{i}" for i in range(5)], (530,298,830,508), 5)
+        sys.exit()
     contact("ReisaFaces", [f"FaceQA{i}" for i in (1,2,3,4,5,8,9,6,10)], (170,180,735,900), 3)
     contact("DrumLights", [f"Drum{phase}{i}" for phase in ("Before","Final") for i in (2,3,4,5)],
             (440,215,852,627), 4)

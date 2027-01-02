@@ -45,6 +45,14 @@ $unity = "$env:LOCALAPPDATA/Unity/bin/unity.exe"
 | 战备与选关 | FormationPanel 用 Formation 标签及待机动作，CombatSelectPanel 用 CombatSelect 标签及 Idle、Walk、Reaction。组名沿用 Prefab-Unit-Character-CombateSelect 的现有拼写。三套非战斗模型都继承样板的 Non-Combat、UI 等标签。 |
 | 图标 | 生成到 Assets/Art/Sprites/Unit/Character，按 Small、Collection、SpecialPopup、PlayerAvatar、Weapon 分组。Sprite 单图的文件名、地址和子资源名都要相同，如 CHAvatar_Small_CH0167。只改地址会在运行时加载失败。 |
 
+### 普攻循环
+
+依次对照 CH0221 和 CH0209 的 Timelines、BehaviorClips 和 Animator 实播。起手 NormalAttackStart 单独播 Start，NormalAttacking 在同一动画轨上先放 Ing 再放 Delay，播放模式 Loop。连续攻击按整轮回绕，退出攻击时由状态图进入 NormalAttackEnd。技能可按现有门控转出，别把 End 插进每轮。检查 Playback 时长覆盖两段，枪口、发射事件只落在 Ing 内。Delay 如有上膛声，按枪械骨骼的实际往复时间对齐。
+
+以 CH0167 为例，30 fps 下第 5、13 帧出弹，第 36 帧进入拉栓，第 64 帧回绕。仅复建此角色普攻可用 `BuildCH0167.UpdateAttack`，无需重建其他预制体。导出后检查动画轨有两个片段，实测连续两轮、失去目标及技能插入。见 [普攻实测](<../../production/qa/evidence/2027-01-02-ReisaDelay.md>)。
+
+逐条核对枪声音频里的主起音。CH0167 的 Auto 录音已经包含两响，每轮只播一次，提前约 83 毫秒起播。不要按枪数叠播完整录音。验收时分别统计录音启动、枪焰、出弹和命中，不能用其中一项代替其他项。
+
 ### 养成动作与表情
 
 从 CH0221、CH0209 的 CultivateModelDisplay.pages 逐槽回读 Timeline 内的 AnimationClip，动作前缀替换为新角色 ID。缺动作时先核对资源，不自行改成换弹或呼号。

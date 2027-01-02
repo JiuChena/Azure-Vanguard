@@ -13,18 +13,18 @@ MonoBehaviour:
   m_Name: NormalAttacking
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937606984
-  - rid: 5985489549937606985
-  - rid: 5985489549937606986
-  - rid: 5985489549937606987
+  - rid: 5985489549937607014
+  - rid: 5985489549937607015
+  - rid: 5985489549937607016
+  - rid: 5985489549937607017
   playbackSettings:
-    duration: 1.2
+    duration: 2.1333334
     wrapMode: 2
     speedMultiplier: 1
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937606984
+    - rid: 5985489549937607014
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -35,8 +35,14 @@ MonoBehaviour:
           crossFadeDuration: 0
           layer: 0
           startTime: 0
+        - authoringTrackName: Animation
+          clip: {fileID: 7268209390310600557, guid: fb3ee1246be6b86428ecfc36a1e6faf2,
+            type: 3}
+          crossFadeDuration: 0
+          layer: 0
+          startTime: 1.2
         logPlayback: 0
-    - rid: 5985489549937606985
+    - rid: 5985489549937607015
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 10
@@ -58,7 +64,7 @@ MonoBehaviour:
           luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
           luaEntry: fire
         logEvents: 0
-    - rid: 5985489549937606986
+    - rid: 5985489549937607016
       type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: -100
@@ -69,7 +75,7 @@ MonoBehaviour:
           intervals:
           - {x: 0.16666667, y: 0.36666667}
           - {x: 0.43333334, y: 0.6333333}
-    - rid: 5985489549937606987
+    - rid: 5985489549937607017
       type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -81,71 +87,8 @@ MonoBehaviour:
           spatialBlend: 0
           segments:
           - clip: {fileID: 8300000, guid: 30ddde2aa0cb52d4d94108e8b04752ed, type: 3}
-            start: 0.16666666666666666
+            start: 0.08366666666666665
             duration: 0.8176417350769043
-            clipIn: 0
-            timeScale: 1
-            loop: 0
-            volume: 1
-            mixInDuration: 0
-            mixOutDuration: 0
-            mixInCurve:
-              serializedVersion: 2
-              m_Curve:
-              - serializedVersion: 3
-                time: 0
-                value: 0
-                inSlope: 0
-                outSlope: 0
-                tangentMode: 0
-                weightedMode: 0
-                inWeight: 0
-                outWeight: 0
-              - serializedVersion: 3
-                time: 1
-                value: 1
-                inSlope: 0
-                outSlope: 0
-                tangentMode: 0
-                weightedMode: 0
-                inWeight: 0
-                outWeight: 0
-              m_PreInfinity: 2
-              m_PostInfinity: 2
-              m_RotationOrder: 4
-            mixOutCurve:
-              serializedVersion: 2
-              m_Curve:
-              - serializedVersion: 3
-                time: 0
-                value: 1
-                inSlope: 0
-                outSlope: 0
-                tangentMode: 0
-                weightedMode: 0
-                inWeight: 0
-                outWeight: 0
-              - serializedVersion: 3
-                time: 1
-                value: 0
-                inSlope: 0
-                outSlope: 0
-                tangentMode: 0
-                weightedMode: 0
-                inWeight: 0
-                outWeight: 0
-              m_PreInfinity: 2
-              m_PostInfinity: 2
-              m_RotationOrder: 4
-        - trackName: SFX_Common_SG_Auto_CH0167_02
-          targetPath: 
-          volume: 0.72
-          stereoPan: 0
-          spatialBlend: 0
-          segments:
-          - clip: {fileID: 8300000, guid: f8c6df0ca5d43bf4a832d475137bf715, type: 3}
-            start: 0.43333333333333335
-            duration: 0.7666667143506667
             clipIn: 0
             timeScale: 1
             loop: 0
@@ -207,8 +150,8 @@ MonoBehaviour:
           spatialBlend: 0
           segments:
           - clip: {fileID: 8300000, guid: e3d7d4a743884584c94aee9da3660078, type: 3}
-            start: 0.83
-            duration: 0.3700000476840001
+            start: 1.2000000476837158
+            duration: 0.6765533089637756
             clipIn: 0
             timeScale: 1
             loop: 0

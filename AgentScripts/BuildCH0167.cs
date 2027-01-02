@@ -183,7 +183,7 @@ public static class BuildCH0167
         if (errors.Any()) throw new Exception(path+string.Join(",",errors));
         if (clip.trackData.Count < 1) throw new Exception(path);
         EditorUtility.SetDirty(clip);
-        unit.BehaviorClips.Add(clip);
+        if (!unit.BehaviorClips.Contains(clip)) unit.BehaviorClips.Add(clip);
     }
 
     static void Event(TimelineAsset tl, TextAsset lua, string entry, string bone, params double[] times)
@@ -258,6 +258,68 @@ public static class BuildCH0167
         }
     }
 
+    // 一轮只触发两枪，随后完整播放拉栓复位。End 仍由攻击状态机在离开攻击时播放。
+    static readonly double[] AttackShots = {5/30d,13/30d};
+
+    static void SetAttackCycle(TimelineAsset tl, AnimationClip delay)
+    {
+        var track = tl.GetOutputTracks().OfType<AnimationTrack>().Single();
+        var ing = track.GetClips().Single(c=>c.animationClip.name==Id+"_Normal_Attack_Ing");
+        var recovery = track.GetClips().SingleOrDefault(c=>c.animationClip==delay) ?? track.CreateClip(delay);
+        recovery.start = ing.end;
+        recovery.duration = delay.length;
+        var meta = tl.GetOutputTracks().OfType<BehaviorTimelineMetaTrack>().Single().GetClips().Single();
+        meta.duration = recovery.end;
+        // Auto 是双响录音，两次主起音约在 85 和 340 ms。每轮只播一次。
+        const string burstSound = "SFX_Common_SG_Auto_CH0167_01";
+        double burstStart = AttackShots[0] - .083;
+        if (!tl.GetOutputTracks().OfType<AudioTrack>().Any(t=>t.name==burstSound))
+            Sound(tl,burstSound,.72f,burstStart);
+        var burst = tl.GetOutputTracks().OfType<AudioTrack>().Single(t=>t.name==burstSound);
+        burst.GetClips().Single().start = burstStart;
+        const string pumpSound = "SFX_Common_SG_Delay_CH0167_01";
+        if (!tl.GetOutputTracks().OfType<AudioTrack>().Any(t=>t.name==pumpSound))
+            Sound(tl,pumpSound,.4f,recovery.start);
+        var sound = tl.GetOutputTracks().OfType<AudioTrack>().Single(t=>t.name==pumpSound);
+        var pump = sound.GetClips().Single();
+        pump.start = recovery.start;
+        pump.duration = Math.Min(((AudioPlayableAsset)pump.asset).clip.length,recovery.duration);
+        foreach (var t in new TrackAsset[]{track,meta.GetParentTrack(),burst,sound}) EditorUtility.SetDirty(t);
+        EditorUtility.SetDirty(tl);
+    }
+
+    // 已接入的角色只重导普攻，移除旧的重复双响轨及其绑定。
+    public static string UpdateAttack()
+    {
+        if (Application.isPlaying) throw new InvalidOperationException("请先退出 Play");
+        const string folder = Base+"Combat/"+Id+"/";
+        var tl = Load<TimelineAsset>(folder+"Timelines/NormalAttacking.playable");
+        var unit = Load<CharacterUnitConfig>(Config);
+        var dir = Load<GameObject>(folder+Id+".prefab").GetComponent<PlayableDirector>();
+        var delay = AssetDatabase.LoadAllAssetsAtPath(Model).OfType<AnimationClip>()
+            .Single(a=>a.name==Id+"_Normal_Attack_Delay");
+        const string path = folder+"BehaviorClips/NormalAttacking.asset";
+        var clip = Load<BehaviorClip>(path);
+        if (!unit.BehaviorClips.Contains(clip)) throw new InvalidOperationException(path);
+        var duplicate = tl.GetOutputTracks().OfType<AudioTrack>()
+            .SingleOrDefault(t=>t.name=="SFX_Common_SG_Auto_CH0167_02");
+        if (duplicate)
+        {
+            dir.ClearGenericBinding(duplicate);
+            if (!tl.DeleteTrack(duplicate)) throw new InvalidOperationException("重复音轨删除失败");
+            PrefabUtility.SavePrefabAsset(dir.gameObject);
+        }
+        SetAttackCycle(tl,delay);
+        Export(tl,dir,path,unit);
+        var segments = clip.trackData.OfType<AnimationTrackData>().Single().segments;
+        if (segments.Length!=2 || segments[1].clip!=delay || clip.playbackSettings.wrapMode!=WrapMode.Loop
+            || !Mathf.Approximately(segments[1].startTime,segments[0].clip.length)
+            || !Mathf.Approximately(clip.playbackSettings.duration,segments[1].startTime+delay.length))
+            throw new InvalidOperationException("普攻循环与动画片段不符");
+        AssetDatabase.SaveAssets();
+        return string.Join(", ",segments.Select(s=>s.clip.name+"@"+s.startTime))+" / "+clip.playbackSettings.duration;
+    }
+
     static void Combat(GameObject obj, GameObject sample, PlayableDirector dir, string folder)
     {
         var config = Load<CharacterUnitConfig>(Config);
@@ -317,12 +379,9 @@ public static class BuildCH0167
             EditorUtility.SetDirty(meta.asset);
             if (key=="NormalAttacking")
             {
-                double[] shots = {5/30d,13/30d};
-                Event(tl,lua,"fire",Id+"/"+Muzzle,shots);
-                Flash(tl,dir,Fx(muzzle,"Assets/Art/VFX/General/Gun/Generic_Shoot_Muzzle"),.2,shots);
-                Sound(tl,"SFX_Common_SG_Auto_CH0167_01",.72f,shots[0]);
-                Sound(tl,"SFX_Common_SG_Auto_CH0167_02",.72f,shots[1]);
-                Sound(tl,"SFX_Common_SG_Delay_CH0167_01",.4f,.83);
+                Event(tl,lua,"fire",Id+"/"+Muzzle,AttackShots);
+                Flash(tl,dir,Fx(muzzle,"Assets/Art/VFX/General/Gun/Generic_Shoot_Muzzle"),.2,AttackShots);
+                SetAttackCycle(tl,clips[Id+"_Normal_Attack_Delay"]);
             }
             if (key=="Talent")
             {
