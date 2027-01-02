@@ -104,10 +104,11 @@ namespace Business.Gameplay.Battle
             Collider[] ownerColliders = owner != null ? owner.GetComponentsInChildren<Collider>(true) : null;
             void Launch(GameObject instance)
             {
-                // 在对象池交付前设置枪口位姿和当前目标。
-                instance.transform.SetPositionAndRotation(position, rotation);
-                instance.transform.localScale = scale == Vector3.one ? prefab.transform.localScale : scale;
+                // 散射只采样一次。让曳光的局部 +Z 沿实际弹道，保留枪口绕轴旋转。
                 Vector3 direction = ResolveAimDirection(owner, position, rotation);
+                Quaternion facing = Quaternion.FromToRotation(rotation * Vector3.forward, direction) * rotation;
+                instance.transform.SetPositionAndRotation(position, facing);
+                instance.transform.localScale = scale == Vector3.one ? prefab.transform.localScale : scale;
 
                 // 保留发射者和战斗归属，供子弹命中时结算。
                 BattleUnitState shooter = ownerContext != null

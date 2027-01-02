@@ -20,6 +20,9 @@ def contact(name, files, rect, columns):
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:] == ["SoldierAim"]:
+        contact("SoldierAim", ["ARBefore3", "ARAfter3"], (540,290,1140,478), 1)
+        sys.exit()
     if sys.argv[1:] == ["ReisaTriple"]:
         contact("ReisaTriple", [f"Triple167_{i}" for i in range(6)], (520,295,970,515), 3)
         sys.exit()

@@ -572,14 +572,33 @@ public static class BuildCH0167
         return Id;
     }
 
+    const string SoldierFolder = "Assets/Prefabs/Unit/Enemy/Solider_AR/";
+    const string SoldierId = "EN_Solider_AR_0001";
+    const string SoldierFirePoint = "bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint";
+
+    static void AlignSoldierMuzzle(GameObject soldier)
+    {
+        // 弹匣骨的 +Y 指向枪口、+X 指向枪顶。统一为特效和发射事件使用的 +Z 朝前。
+        var point = soldier.transform.Find(SoldierFirePoint);
+        if (!point || !point.Find("Generic_Shoot_Muzzle")) throw new InvalidOperationException(SoldierFirePoint);
+        point.localRotation = Quaternion.LookRotation(Vector3.up,Vector3.right);
+    }
+
+    public static void UpdateSoldierMuzzle()
+    {
+        if (Application.isPlaying) throw new InvalidOperationException("请先退出播放");
+        using (var prefab = new PrefabUtility.EditPrefabContentsScope(SoldierFolder+SoldierId+".prefab"))
+            AlignSoldierMuzzle(prefab.prefabContentsRoot);
+    }
+
     // 独立入口。复用本文件的 Timeline、BE 编译和音轨接线，不重建角色。
     public static string BuildARSoldier()
     {
         if (Application.isPlaying) throw new InvalidOperationException("请先退出播放");
-        const string enemy = "EN_Solider_AR_0001";
-        const string dir = "Assets/Prefabs/Unit/Enemy/Solider_AR/";
+        const string enemy = SoldierId;
+        const string dir = SoldierFolder;
         const string guns = "Assets/Art/VFX/General/Gun/";
-        const string point = "bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint";
+        const string point = SoldierFirePoint;
         const string path = dir+enemy+".prefab";
         var settings = AddressableAssetSettingsDefaultObject.Settings;
         const string prefix = "LuaScripts-Combat-Effects-";
@@ -626,6 +645,7 @@ public static class BuildCH0167
         {
             if (!obj.TryGetComponent<PlayableDirector>(out var director)) director = obj.AddComponent<PlayableDirector>();
             director.playOnAwake = false;
+            AlignSoldierMuzzle(obj);
             var muzzle = obj.transform.Find(point+"/Generic_Shoot_Muzzle").gameObject;
             muzzle.SetActive(false);
             foreach (string key in new[]{"NormalAttacking","Skill","EX","Talent"})
