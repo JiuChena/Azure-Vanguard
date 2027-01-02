@@ -1,16 +1,16 @@
 #if UNITY_EDITOR
-namespace Business.Gameplay.GAS.Editor
+namespace Core.Base.GAS.Editor
 {
     internal sealed partial class AbilityScriptCreatorWindow
     {
         /// <summary>生成能力配置资产脚本内容。</summary>
-        private static string BuildAbilitySO(string abilityName)
+        private static string BuildAbilitySO(string abilityName, string targetNamespace)
         {
             string assetName = $"{abilityName}Ability";
             return $@"using Core.Base.GAS;
 using UnityEngine;
 
-namespace Business.Gameplay.GAS.Configuration
+namespace {targetNamespace}.Configuration
 {{
     /// <summary>保存 {abilityName} 能力的静态配置。</summary>
     [CreateAssetMenu(fileName = ""{assetName}"", menuName = ""Framework/Gameplay/Abilities/{abilityName}"")]
@@ -28,11 +28,11 @@ namespace Business.Gameplay.GAS.Configuration
         }
 
         /// <summary>生成能力运行时数据脚本内容。</summary>
-        private static string BuildAbilityRuntimeData(string abilityName)
+        private static string BuildAbilityRuntimeData(string abilityName, string targetNamespace)
         {
             return $@"using Core.Base.GAS;
 
-namespace Business.Gameplay.GAS
+namespace {targetNamespace}
 {{
     /// <summary>保存 {abilityName} 能力向其他能力公开的运行时数据。</summary>
     public sealed class {abilityName}AbilityRuntimeData : IAbilityRuntimeData
@@ -47,12 +47,12 @@ namespace Business.Gameplay.GAS
         }
 
         /// <summary>生成能力运行时脚本内容。</summary>
-        private static string BuildAbilityRuntime(string abilityName)
+        private static string BuildAbilityRuntime(string abilityName, string targetNamespace)
         {
             return $@"using Core.Base.GAS;
-using Business.Gameplay.GAS.Configuration;
+using {targetNamespace}.Configuration;
 
-namespace Business.Gameplay.GAS
+namespace {targetNamespace}
 {{
     /// <summary>执行 {abilityName} 能力的单位独占运行时逻辑。</summary>
     public sealed class {abilityName}AbilityRuntime : AbilityRuntime

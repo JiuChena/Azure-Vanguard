@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Text;
 using BehaviorEditor;
@@ -37,7 +38,8 @@ public static class VerifyBehaviorNativeTracks
         var temporary = new List<Object>();
         var executors = new List<IBehaviorTrackExecutor>();
         Scene preview = default;
-        string folder = "Assets/Editor/NativeTracksVerify_" + Guid.NewGuid().ToString("N");
+        string folderName = "NativeTracksVerify_" + Guid.NewGuid().ToString("N");
+        string folder = null;
         BehaviorExecutor scheduler = null;
         try
         {
@@ -52,13 +54,10 @@ public static class VerifyBehaviorNativeTracks
             AudioSource binding = sound.AddComponent<AudioSource>();
             binding.playOnAwake = false;
             binding.volume = 0.8f;
-            AudioClip audioClip = null;
-            foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets" }))
-            {
-                audioClip = AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));
-                if (audioClip != null && audioClip.length > 1f) break;
-            }
-            if (audioClip == null) throw new InvalidOperationException("测试需要项目已有音频资源。");
+            // 在本次临时目录导入静音片段，确保空工程也可以验证音频引用的序列化。
+            folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", folderName));
+            if (string.IsNullOrEmpty(folder)) throw new IOException("无法创建轨道测试目录。");
+            AudioClip audioClip = CreateSilentClip(folder);
             binding.clip = audioClip;
             var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             temporary.Add(timeline);
@@ -122,7 +121,6 @@ public static class VerifyBehaviorNativeTracks
             check(((IList)contextType.GetProperty("Warnings").GetValue(context)).Count == 0, "有效原生轨道无导出警告");
 
             // 真正落盘后卸载重载，验证 SerializeReference 和音频资产引用。
-            AssetDatabase.CreateFolder("Assets/Editor", folder.Substring("Assets/Editor/".Length));
             string assetPath = folder + "/Native.asset";
             AssetDatabase.CreateAsset(clip, assetPath);
             AssetDatabase.SaveAssetIfDirty(clip);
@@ -261,7 +259,7 @@ public static class VerifyBehaviorNativeTracks
             foreach (IBehaviorTrackExecutor executor in executors) executor.Stop();
             if (preview.IsValid()) EditorSceneManager.ClosePreviewScene(preview);
             foreach (Object item in temporary) if (item != null) Object.DestroyImmediate(item);
-            if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+            if (!string.IsNullOrEmpty(folder) && AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
         }
         log.AppendLine($"TOTAL {passed} PASS / {failed} FAIL");
         return log.ToString();
@@ -269,6 +267,33 @@ public static class VerifyBehaviorNativeTracks
     #endregion
 
     #region 测试辅助
+    /// <summary>生成两秒单声道静音 WAV，随测试目录一起清理。</summary>
+    private static AudioClip CreateSilentClip(string folder)
+    {
+        const int sampleRate = 8000;
+        const int dataSize = sampleRate * 2 * sizeof(short);
+        string path = folder + "/Silence.wav";
+        using (var writer = new BinaryWriter(File.Create(path)))
+        {
+            writer.Write(Encoding.ASCII.GetBytes("RIFF"));
+            writer.Write(36 + dataSize);
+            writer.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(sampleRate);
+            writer.Write(sampleRate * sizeof(short));
+            writer.Write((short)sizeof(short));
+            writer.Write((short)16);
+            writer.Write(Encoding.ASCII.GetBytes("data"));
+            writer.Write(dataSize);
+            writer.Write(new byte[dataSize]);
+        }
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+        return AssetDatabase.LoadAssetAtPath<AudioClip>(path)
+            ?? throw new InvalidOperationException("导入静音测试片段失败。");
+    }
+
     /// <summary>读取 AudioManager 当前活跃的池化源快照。</summary>
     private static List<AudioSource> ActivePoolSources()
     {

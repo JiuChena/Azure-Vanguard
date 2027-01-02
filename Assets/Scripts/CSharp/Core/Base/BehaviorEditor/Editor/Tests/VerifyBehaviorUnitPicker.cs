@@ -30,7 +30,8 @@ public static class VerifyBehaviorUnitPicker
         int failed = 0;
         var temporary = new List<Object>();
         Object[] selection = Selection.objects;
-        string folder = "Assets/Editor/BehaviorPickerVerify_" + Guid.NewGuid().ToString("N");
+        string folderName = "BehaviorPickerVerify_" + Guid.NewGuid().ToString("N");
+        string folder = null;
         ScriptableObject window = null;
         Scene previewScene = default;
         Type collection = typeof(EditorWindow).Assembly.GetType("BehaviorEditor.BehaviorUnitAssetCollection");
@@ -85,10 +86,10 @@ public static class VerifyBehaviorUnitPicker
             MethodInfo collect = collection.GetMethod("Collect", Members);
             IList collected = (IList)collect.Invoke(null, new object[] { fixture, null });
             check(collected.Count == 2 && collected.Contains(idle) && collected.Contains(idleClip), "配置数组引用收集、重复去重、自循环终止");
-            var config = ScriptableObject.CreateInstance<Business.Gameplay.Unit.UnitConfig>();
+            var config = ScriptableObject.CreateInstance<BehaviorPickerReferenceFixture>();
             temporary.Add(config);
-            config.BehaviorClips.Add(idleClip);
-            check(((IList)collect.Invoke(null, new object[] { config, null })).Contains(idleClip), "项目 UnitConfig 行为列表 SO 引用可收集");
+            config.Clips.Add(idleClip);
+            check(((IList)collect.Invoke(null, new object[] { config, null })).Contains(idleClip), "序列化行为列表中的 SO 引用可收集");
 
             // 临时单位的非激活子节点也应被收集，其他单位不在遍历范围。
             previewScene = EditorSceneManager.NewPreviewScene();
@@ -108,7 +109,8 @@ public static class VerifyBehaviorUnitPicker
             check(((IList)collect.Invoke(null, new object[] { null, "Assets" })).Count == 0, "拒绝扫描 Assets 根目录");
 
             // 临时单位目录验证两种资产过滤及子目录递归，绝不使用真实单位资产。
-            AssetDatabase.CreateFolder("Assets/Editor", folder.Substring("Assets/Editor/".Length));
+            folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", folderName));
+            if (string.IsNullOrEmpty(folder)) throw new InvalidOperationException("无法创建行为选择测试目录。");
             AssetDatabase.CreateFolder(folder, "Timelines");
             AssetDatabase.CreateFolder(folder, "BehaviorClips");
             AssetDatabase.CreateAsset(idle, folder + "/Timelines/Idle.playable");
@@ -169,7 +171,7 @@ public static class VerifyBehaviorUnitPicker
             for (int i = temporary.Count - 1; i >= 0; i--)
                 if (temporary[i] != null && !EditorUtility.IsPersistent(temporary[i])) Object.DestroyImmediate(temporary[i]);
             if (previewScene.IsValid()) EditorSceneManager.ClosePreviewScene(previewScene);
-            if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+            if (!string.IsNullOrEmpty(folder) && AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
             Selection.objects = selection;
         }
         return log.AppendLine($"RESULT: {passed} PASS / {failed} FAIL").ToString();

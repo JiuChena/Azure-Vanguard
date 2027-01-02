@@ -11,7 +11,7 @@ $editor = (Resolve-Path -LiteralPath $UnityEditor).Path
 $source = Join-Path $root 'Assets/Scripts/CSharp/Core'
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $root 'Packages/manifest.json') | ConvertFrom-Json
 $dependencies = [ordered]@{}
-foreach ($name in @('addressables', 'cinemachine', 'timeline', 'ugui', 'modules.physics', 'modules.imgui', 'modules.ui')) {
+foreach ($name in @('addressables', 'cinemachine', 'timeline', 'ugui', 'textmeshpro', 'modules.physics', 'modules.imgui', 'modules.ui')) {
     $id = "com.unity.$name"
     $version = $manifest.dependencies.$id
     if (-not $version) { throw "缺少依赖 $id" }

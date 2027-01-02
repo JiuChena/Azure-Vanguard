@@ -6,7 +6,7 @@ updated: 2026-10-14
 
 # SpriteAtlas 三坑
 
-> 项目：Azure Vanguard · Unity 2022.3.55f1c1（Asset Pipeline V2）。三坑：①文件夹 packable 的 fileID、②脚本 `Add()` 不落盘、③图集渗色。图集管线操作见 [[02-流程SOP/SOP-数据表流水线]] 同级工具节；工具入口 `Tools/Sprite Atlas Injector`（Assets/Editor/Art/）。
+> 项目：Azure Vanguard · Unity 2022.3.55f1c1（Asset Pipeline V2）。三坑：①文件夹 packable 的 fileID、②脚本 `Add()` 不落盘、③图集渗色。图集管线操作见 [[02-流程SOP/SOP-数据表流水线]] 同级工具节；工具入口 `Tools/Sprite Atlas Injector`（Assets/Scripts/CSharp/Core/Gear/Editor/）。
 
 ## 坑一：文件夹 packable 的 fileID
 
@@ -43,7 +43,7 @@ m_ImporterData:
 
 且 `Add()` **不去重**：同一批 sprite 重复 Add，`GetPackables()` 计数线性涨（内存垃圾，不落盘）。
 
-**解法：手写 YAML（可靠）**——直接改 `.spriteatlasv2` 文件的 `m_ImporterData.packables` 列表，然后 `AssetDatabase.ImportAsset(path, ForceUpdate | ForceSynchronousImport)` 触发重导入重打包。此方案已工具化为编辑器窗口 **`Tools/Sprite Atlas Injector`**（`Assets/Editor/Art/`），CLI 打包一律走它，别再裸调 `Add()`。
+**解法：手写 YAML（可靠）**——直接改 `.spriteatlasv2` 文件的 `m_ImporterData.packables` 列表，然后 `AssetDatabase.ImportAsset(path, ForceUpdate | ForceSynchronousImport)` 触发重导入重打包。此方案已工具化为编辑器窗口 **`Tools/Sprite Atlas Injector`**（`Assets/Scripts/CSharp/Core/Gear/Editor/`），CLI 打包一律走它，别再裸调 `Add()`。
 
 ### 通道结论（2026-09-22 实证）
 
@@ -81,7 +81,7 @@ Reimport 后：`GetPackables().Length`（从磁盘读回=真落盘）+ `atlas.sp
 
 ## Injector 窗口（批量注入工具）与现有图集清单
 
-**`Tools/Sprite Atlas Injector`（`Assets/Editor/Art/SpriteAtlasInjectorWindow.cs`，2026-10-05 交付）**——坑二的工程化封装，图集补充一律走它：
+**`Tools/Sprite Atlas Injector`（`Assets/Scripts/CSharp/Core/Gear/Editor/SpriteAtlasInjectorWindow.cs`，2026-10-05 交付）**——坑二的工程化封装，图集补充一律走它：
 
 - 编辑器窗口指定预制体 + 图集 → 「分析（不写入）」/「分析并注入」
 - 递归收集预制体**全部 Sprite 引用**（SerializedObject 全字段扫描，含嵌套预制体与未激活节点）

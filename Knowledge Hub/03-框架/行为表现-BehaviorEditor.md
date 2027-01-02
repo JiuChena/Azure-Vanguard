@@ -6,7 +6,7 @@ updated: 2026-12-19
 
 # 行为表现（BehaviorEditor，BE）
 
-运行时在 `Assets/Scripts/CSharp/Core/Base/BehaviorEditor/`，含 `Data/`、`Tracks/` 和 `Runtime/`。编辑窗口、脚本模板和时间轴编译器在同级 `Editor/`。已有资产通过 `SerializeReference` 记录 `BehaviorEditor` 类型名，移动脚本时保留命名空间和 GUID。六类轨道数据用 `MovedFrom` 兼容此前 `Core.Runtime` 中的托管引用，重导出前先检查旧资产是否有缺失类型。项目集成测试仍在 `Assets/Editor/Gameplay/BehaviorEditor/Tests/`。见 [[04-模块/GAS-能力与状态机]]。
+运行时在 `Assets/Scripts/CSharp/Core/Base/BehaviorEditor/`，含 `Data/`、`Tracks/` 和 `Runtime/`。编辑窗口、脚本模板和时间轴编译器在同级 `Editor/`。已有资产通过 `SerializeReference` 记录 `BehaviorEditor` 类型名，移动脚本时保留命名空间和 GUID。六类轨道数据用 `MovedFrom` 兼容此前 `Core.Runtime` 中的托管引用，重导出前先检查旧资产是否有缺失类型。模块测试在 `Editor/Tests/`，使用独立配置夹具和临时静音片段。见 [[04-模块/GAS-能力与状态机]]。
 
 ## 定位
 
@@ -99,7 +99,7 @@ return {
 **性能范围**：收集只在按钮触发时执行，配对缓存仅在引用变化/窗口启用时重建；不在重绘时扫描整个项目。序列化 SO 图有循环保护，发现行为资产后不再递归其内部图。显式目录只能选 Assets 子目录，不接受 Assets 根目录。
 
 技术 API 与完整操作说明：`Assets/Technical Documentation/编辑器工具/BehaviorEditor-单位行为快捷选择.md`。
-隔离验证脚本：`Assets/Editor/Gameplay/BehaviorEditor/Tests/VerifyBehaviorUnitPicker.cs`（入口 `VerifyBehaviorUnitPicker.Run`）；使用独立 Preview Scene 与唯一临时资产目录，不动真实单位行为资产。编译/脚本跑法见 [[08-踩坑与排查/UnityCLI工作流]]。
+隔离验证脚本：`Assets/Scripts/CSharp/Core/Base/BehaviorEditor/Editor/Tests/VerifyBehaviorUnitPicker.cs`（入口 `VerifyBehaviorUnitPicker.Run`）；使用独立 Preview Scene 与唯一临时资产目录，不动真实单位行为资产。编译/脚本跑法见 [[08-踩坑与排查/UnityCLI工作流]]。
 
 ## 原生 ActivationTrack / AudioTrack
 

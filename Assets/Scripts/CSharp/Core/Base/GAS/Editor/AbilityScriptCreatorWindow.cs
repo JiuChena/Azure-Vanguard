@@ -2,17 +2,20 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-namespace Business.Gameplay.GAS.Editor
+namespace Core.Base.GAS.Editor
 {
     /// <summary>创建能力配置、运行时数据和运行时脚本的编辑器工具。</summary>
     internal sealed partial class AbilityScriptCreatorWindow : EditorWindow
     {
         // 当前创建操作使用的目标文件夹资产路径。
         private string _targetFolderPath;
+        // 沿用当前工程最常见的能力命名空间，允许为新模块指定其他命名空间。
+        private string _targetNamespace;
         // 当前待生成能力的 C# 类型名称。
         private string _abilityName = string.Empty;
         // 用于让窗口打开后直接编辑能力名称。
@@ -27,6 +30,13 @@ namespace Business.Gameplay.GAS.Editor
             AbilityScriptCreatorWindow window =
                 GetWindow<AbilityScriptCreatorWindow>("Create New Ability Scripts");
             window._targetFolderPath = targetFolderPath;
+            window._targetNamespace = TypeCache.GetTypesDerivedFrom<AbilityRuntime>()
+                .Where(type => !type.IsAbstract && !string.IsNullOrEmpty(type.Namespace))
+                .GroupBy(type => type.Namespace)
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => group.Key)
+                .FirstOrDefault() ?? "Gameplay.GAS";
             window._abilityName = string.Empty;
             window._focusAbilityName = true;
             window.minSize = new Vector2(400f, 200f);
@@ -39,6 +49,7 @@ namespace Business.Gameplay.GAS.Editor
             EditorGUILayout.LabelField("Create New Ability Scripts", EditorStyles.boldLabel);
             EditorGUILayout.Space(4f);
             EditorGUILayout.LabelField("Target Folder", _targetFolderPath ?? string.Empty);
+            _targetNamespace = EditorGUILayout.TextField("Namespace", _targetNamespace);
 
             GUI.SetNextControlName("AbilityNameField");
             _abilityName = EditorGUILayout.TextField("Ability Name", _abilityName);
@@ -63,6 +74,13 @@ namespace Business.Gameplay.GAS.Editor
             if (!IsValidAbilityName(abilityName, out string validationError))
             {
                 ShowError(validationError);
+                return;
+            }
+
+            string targetNamespace = (_targetNamespace ?? string.Empty).Trim();
+            if (targetNamespace.Split('.').Any(part => !IsValidAbilityName(part, out _)))
+            {
+                ShowError("命名空间必须由有效的 C# 标识符组成，用点分隔。");
                 return;
             }
 
@@ -98,7 +116,7 @@ namespace Business.Gameplay.GAS.Editor
             try
             {
                 Directory.CreateDirectory(absoluteFolderPath);
-                WriteGeneratedScripts(absoluteFolderPath, abilityName, fileNames);
+                WriteGeneratedScripts(absoluteFolderPath, abilityName, targetNamespace, fileNames);
             }
             catch (Exception exception)
             {
@@ -199,14 +217,15 @@ namespace Business.Gameplay.GAS.Editor
         private static void WriteGeneratedScripts(
             string absoluteFolderPath,
             string abilityName,
+            string targetNamespace,
             IReadOnlyList<string> fileNames)
         {
             UTF8Encoding encoding = new UTF8Encoding(false);
             string[] contents =
             {
-                BuildAbilitySO(abilityName),
-                BuildAbilityRuntimeData(abilityName),
-                BuildAbilityRuntime(abilityName)
+                BuildAbilitySO(abilityName, targetNamespace),
+                BuildAbilityRuntimeData(abilityName, targetNamespace),
+                BuildAbilityRuntime(abilityName, targetNamespace)
             };
 
             for (int index = 0; index < fileNames.Count; index++)
