@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Skill
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937606973
-  - rid: 5985489549937606974
-  - rid: 5985489549937606975
-  - rid: 5985489549937606976
-  - rid: 5985489549937606977
+  - rid: 5985489549937606997
+  - rid: 5985489549937606998
+  - rid: 5985489549937606999
+  - rid: 5985489549937607000
+  - rid: 5985489549937607001
   playbackSettings:
     duration: 2.8333335
     wrapMode: 1
@@ -25,7 +25,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937606973
+    - rid: 5985489549937606997
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -37,7 +37,7 @@ MonoBehaviour:
           layer: 0
           startTime: 0
         logPlayback: 0
-    - rid: 5985489549937606974
+    - rid: 5985489549937606998
       type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: -100
@@ -47,7 +47,7 @@ MonoBehaviour:
           postPlaybackState: 1
           intervals:
           - {x: 0.73333335, y: 2.8333333}
-    - rid: 5985489549937606975
+    - rid: 5985489549937606999
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 10
@@ -61,7 +61,7 @@ MonoBehaviour:
           luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
           luaEntry: pool
         logEvents: 0
-    - rid: 5985489549937606976
+    - rid: 5985489549937607000
       type: {class: HitboxTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 20
@@ -84,7 +84,7 @@ MonoBehaviour:
         maxOverlapResults: 16
         drawGizmos: 1
         logHitResults: 0
-    - rid: 5985489549937606977
+    - rid: 5985489549937607001
       type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0

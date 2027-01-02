@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Talent
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937606955
-  - rid: 5985489549937606956
-  - rid: 5985489549937606957
+  - rid: 5985489549937606979
+  - rid: 5985489549937606980
+  - rid: 5985489549937606981
   playbackSettings:
     duration: 1.6666667
     wrapMode: 1
@@ -23,7 +23,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937606955
+    - rid: 5985489549937606979
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -35,7 +35,7 @@ MonoBehaviour:
           layer: 0
           startTime: 0
         logPlayback: 0
-    - rid: 5985489549937606956
+    - rid: 5985489549937606980
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 10
@@ -49,7 +49,7 @@ MonoBehaviour:
           luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
           luaEntry: talent
         logEvents: 0
-    - rid: 5985489549937606957
+    - rid: 5985489549937606981
       type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0

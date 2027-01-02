@@ -2183,7 +2183,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &7477365796467887829
 Transform:
   m_ObjectHideFlags: 0
@@ -4487,16 +4487,20 @@ PlayableDirector:
   m_DirectorUpdateMode: 1
   m_InitialTime: 0
   m_SceneBindings:
-  - key: {fileID: 7881786836251106922, guid: b0ff10919a663814eb53daf1a4914e71, type: 2}
+  - key: {fileID: 6581755670019890677, guid: b0ff10919a663814eb53daf1a4914e71, type: 2}
     value: {fileID: 7842616260244835940}
-  - key: {fileID: 5298402014760725157, guid: 24752ffd6831b87498c83713e182b4c8, type: 2}
+  - key: {fileID: 4066247036596499574, guid: 24752ffd6831b87498c83713e182b4c8, type: 2}
     value: {fileID: 7842616260244835940}
-  - key: {fileID: -1747144816242640413, guid: a041dc48fc1e7b647ba7e9080e302093, type: 2}
+  - key: {fileID: 5362269422547736480, guid: a041dc48fc1e7b647ba7e9080e302093, type: 2}
     value: {fileID: 7842616260244835940}
-  - key: {fileID: 3983337224023122583, guid: 4da30bb280369f64693dbe42bbce6e22, type: 2}
+  - key: {fileID: 6100965808511061372, guid: 4da30bb280369f64693dbe42bbce6e22, type: 2}
     value: {fileID: 7842616260244835940}
-  - key: {fileID: 2457639681339326620, guid: bebbcaf5e71fc3547957a17f2ebaddb7, type: 2}
+  - key: {fileID: 8053238849330723546, guid: bebbcaf5e71fc3547957a17f2ebaddb7, type: 2}
     value: {fileID: 7842616260244835940}
+  - key: {fileID: 3977144728200217086, guid: bebbcaf5e71fc3547957a17f2ebaddb7, type: 2}
+    value: {fileID: 4861940478562796231}
+  - key: {fileID: -6915252423144428394, guid: bebbcaf5e71fc3547957a17f2ebaddb7, type: 2}
+    value: {fileID: 3245242887349418906}
   m_ExposedReferences:
     m_References: []
 --- !u!114 &8560077136837856222

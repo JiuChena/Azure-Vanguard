@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: EX
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937606965
-  - rid: 5985489549937606966
-  - rid: 5985489549937606967
-  - rid: 5985489549937606968
-  - rid: 5985489549937606969
+  - rid: 5985489549937606989
+  - rid: 5985489549937606990
+  - rid: 5985489549937606991
+  - rid: 5985489549937606992
+  - rid: 5985489549937606993
   playbackSettings:
     duration: 4.9333334
     wrapMode: 1
@@ -25,7 +25,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937606965
+    - rid: 5985489549937606989
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -37,25 +37,21 @@ MonoBehaviour:
           layer: 0
           startTime: 0
         logPlayback: 0
-    - rid: 5985489549937606966
-      type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
-      data:
-        executionOrder: 10
-        events:
-        - authoringTrackName: aim
-          time: 0.01
-          referenceBone: 
-          positionOffset: {x: 0, y: 0, z: 0}
-          rotationOffset: {x: 0, y: 0, z: 0}
-          scaleOffset: {x: 1, y: 1, z: 1}
-          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
-          luaEntry: aim
-        logEvents: 0
-    - rid: 5985489549937606967
+    - rid: 5985489549937606990
       type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: -100
         tracks:
+        - trackName: CH0167_Body_Face_Outline
+          targetPath: CH0167_Body_Face_Outline
+          postPlaybackState: 0
+          intervals:
+          - {x: 2.8333333, y: 4.9333334}
+        - trackName: CH0167_Body_Face01_Outline
+          targetPath: CH0167_Body_Face01_Outline
+          postPlaybackState: 1
+          intervals:
+          - {x: 0, y: 2.8333333}
         - trackName: FX_CH0167_Ex01_Muzzle_01
           targetPath: FX_CH0167_Ex01_Muzzle_01
           postPlaybackState: 1
@@ -81,7 +77,21 @@ MonoBehaviour:
           postPlaybackState: 1
           intervals:
           - {x: 3.3333333, y: 4.9333334}
-    - rid: 5985489549937606968
+    - rid: 5985489549937606991
+      type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 10
+        events:
+        - authoringTrackName: aim
+          time: 0.01
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: aim
+        logEvents: 0
+    - rid: 5985489549937606992
       type: {class: HitboxTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 20
@@ -164,7 +174,7 @@ MonoBehaviour:
         maxOverlapResults: 16
         drawGizmos: 1
         logHitResults: 0
-    - rid: 5985489549937606969
+    - rid: 5985489549937606993
       type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0

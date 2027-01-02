@@ -2493,11 +2493,11 @@ PlayableDirector:
   m_DirectorUpdateMode: 1
   m_InitialTime: 0
   m_SceneBindings:
-  - key: {fileID: 1839874415890594328, guid: b261cd2f93ed2c049a56c1e2f634a9a1, type: 2}
+  - key: {fileID: -3159135413201174897, guid: b261cd2f93ed2c049a56c1e2f634a9a1, type: 2}
     value: {fileID: 7184851355278507180}
-  - key: {fileID: 3455818843257496161, guid: d1c1559dc74a1a845915057b56826f19, type: 2}
+  - key: {fileID: 3080949065313309535, guid: d1c1559dc74a1a845915057b56826f19, type: 2}
     value: {fileID: 7184851355278507180}
-  - key: {fileID: 4069983000224754834, guid: f9149273711deb348bc135fe2b8801e1, type: 2}
+  - key: {fileID: -102509630005713456, guid: f9149273711deb348bc135fe2b8801e1, type: 2}
     value: {fileID: 7184851355278507180}
   m_ExposedReferences:
     m_References: []
@@ -3369,7 +3369,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1092946064183426781
 Transform:
   m_ObjectHideFlags: 0

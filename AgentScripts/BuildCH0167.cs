@@ -106,6 +106,36 @@ public static class BuildCH0167
         EditorUtility.SetDirty(settings);
     }
 
+    static void FaceWindow(TimelineAsset tl, PlayableDirector dir, AnimationClip anim)
+    {
+        // 与录屏的伸展笑脸和 EX 收枪对齐，普通眨眼、星星眼仍由带眼球的常态网格承接。
+        int first, end;
+        if (anim.name==Id+"_Formation_Pickup") { first=96; end=363; }
+        else if (anim.name==Id+"_Exs") { first=0; end=85; }
+        else return;
+        for (int i=0;i<2;i++)
+        {
+            bool normal=i==0;
+            var face=dir.transform.Find(Id+(normal?"_Body_Face_Outline":"_Body_Face01_Outline"));
+            var track=tl.CreateTrack<ActivationTrack>(null,face.name);
+            dir.SetGenericBinding(track,face.gameObject);
+            track.postPlaybackState=normal?ActivationTrack.PostPlaybackState.Active:ActivationTrack.PostPlaybackState.Inactive;
+            void Window(double from,double to)
+            {
+                if (to<=from) return;
+                var clip=track.CreateDefaultClip();
+                clip.start=from;
+                clip.duration=to-from;
+            }
+            if (normal)
+            {
+                Window(0,first/30d);
+                Window(end/30d,anim.length);
+            }
+            else Window(first/30d,end/30d);
+        }
+    }
+
     static TimelineAsset Timeline(string path, PlayableDirector dir, AnimationClip anim)
     {
         Folder(path.Substring(0,path.LastIndexOf('/')));
@@ -119,6 +149,7 @@ public static class BuildCH0167
         var tr = tl.CreateTrack<AnimationTrack>(null,"Animation");
         tr.CreateClip(anim).duration = anim.length;
         dir.SetGenericBinding(tr,dir.GetComponent<Animator>());
+        FaceWindow(tl,dir,anim);
         EditorUtility.SetDirty(tl);
         return tl;
     }
@@ -368,6 +399,7 @@ public static class BuildCH0167
         {
             var obj = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(Model),scene);
             PrefabUtility.UnpackPrefabInstance(obj,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
+            obj.transform.Find(Id+"_Body_Face01_Outline").gameObject.SetActive(false);
             foreach (var t in obj.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = sample.layer;
             if (!obj.TryGetComponent<Animator>(out var anim)) anim = obj.AddComponent<Animator>();
             anim.runtimeAnimatorController = sample.GetComponent<Animator>().runtimeAnimatorController;
@@ -387,7 +419,7 @@ public static class BuildCH0167
                 so.FindProperty("director").objectReferenceValue = dir;
                 var pages = so.FindProperty("pages");
                 var names = new[]{"Stat","Gun","Trinket","Ability","Ascend"};
-                var acts = new[]{"Formation_Idle","Normal_Reload","Cafe_Idle","Normal_Callsign","Victory_End"};
+                var acts = new[]{"Formation_Idle","Normal_Idle","Cafe_Idle","Victory_End","Formation_Pickup"};
                 pages.arraySize = names.Length;
                 for (int i=0;i<names.Length;i++)
                 {

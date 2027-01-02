@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Death
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937606954
+  - rid: 5985489549937606978
   playbackSettings:
     duration: 2
     wrapMode: 1
@@ -21,7 +21,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937606954
+    - rid: 5985489549937606978
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0

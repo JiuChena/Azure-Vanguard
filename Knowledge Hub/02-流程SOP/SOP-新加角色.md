@@ -41,9 +41,23 @@ $unity = "$env:LOCALAPPDATA/Unity/bin/unity.exe"
 |---|---|
 | 单位 | Configurations/Unit/Character/<ID>.asset 入 Configuration-UnitConfig。BetterHSMAbility_<ID> 指向本单位，核对 GAS 能力、Animator 控制器、AnimatorSegmentPlayer、导航、碰撞体、子弹和命中效果。 |
 | 战斗 | Prefabs/Unit/Character/Combat/<ID>，标签 Combat。按状态图接 NormalIdle、Move、MoveEndToNormal、NormalAttackStart、NormalAttacking、NormalAttackEnd、Death、Skill、EX、Talent。按模型补 Reload、蹲姿等动作，CH0167 另有 NormalReload。 |
-| 养成 | Non-Combat/<ID>/CultivatePanel，标签 Cultivate。目录下 TimelineClips 依次接 Stat、Gun、Trinket、Ability、Ascend。页号按数组下标，每槽显式赋值，关闭 playOnAwake。 |
+| 养成 | Non-Combat/<ID>/CultivatePanel，标签 Cultivate。目录下 TimelineClips 按页号绑定，关闭 playOnAwake。按下表核对模型自身的动作名。 |
 | 战备与选关 | FormationPanel 用 Formation 标签及待机动作，CombatSelectPanel 用 CombatSelect 标签及 Idle、Walk、Reaction。组名沿用 Prefab-Unit-Character-CombateSelect 的现有拼写。三套非战斗模型都继承样板的 Non-Combat、UI 等标签。 |
 | 图标 | 生成到 Assets/Art/Sprites/Unit/Character，按 Small、Collection、SpecialPopup、PlayerAvatar、Weapon 分组。Sprite 单图的文件名、地址和子资源名都要相同，如 CHAvatar_Small_CH0167。只改地址会在运行时加载失败。 |
+
+### 养成动作与表情
+
+从 CH0221、CH0209 的 CultivateModelDisplay.pages 逐槽回读 Timeline 内的 AnimationClip，动作前缀替换为新角色 ID。缺动作时先核对资源，不自行改成换弹或呼号。
+
+| 页号 | 页面 | 动作后缀 | 朝向 |
+|---|---|---|---|
+| 0 | Stat | Formation_Idle | Front |
+| 1 | Gun | Normal_Idle | Left |
+| 2 | Trinket | Cafe_Idle | Front |
+| 3 | Ability | Victory_End | Front |
+| 4 | Ascend | Formation_Pickup | Front |
+
+若模型有互斥的脸部网格，逐个单独预览，再依据演示视频的动作节点切换。四套预制体都要检查初始状态。CH0167 常态只开 Body_Face_Outline，眯眼笑只开 Body_Face01_Outline。30 fps 下，突破页第 96 帧张开双臂起到第 363 帧前、EX 起手到第 85 帧前用笑脸。其余时段由常态网格承接眨眼与星星眼。两条 Activation 轨道互补，停止时恢复常态。验证中途换页、重复播放、收招和回池。见 [0167 复查](<../../production/qa/evidence/2027-01-02-ReisaFaces.md>)。
 
 - HaloHelper 跟随 Bip001 Head、偏移空间用 Bip001，绑定当前偏移。枪口必须从本模型读取。0167 路径为 bone_root/Bip001/Bip001_Weapon/fire_01。
 - 用 Timeline 的 Animation、Playback、Event、Hitbox、Activation、Audio 轨道配置动作和表现。绑定单位内对象及 AudioSource，激活节点默认关闭，退出时还原。通过 BE 编译器导出同名 BehaviorClips，读回运行时事件、层、路径和时长。仅修改 Timeline 不会改变战斗。

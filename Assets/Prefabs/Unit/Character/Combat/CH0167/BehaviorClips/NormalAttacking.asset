@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: NormalAttacking
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 5985489549937606960
-  - rid: 5985489549937606961
-  - rid: 5985489549937606962
-  - rid: 5985489549937606963
+  - rid: 5985489549937606984
+  - rid: 5985489549937606985
+  - rid: 5985489549937606986
+  - rid: 5985489549937606987
   playbackSettings:
     duration: 1.2
     wrapMode: 2
@@ -24,7 +24,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 5985489549937606960
+    - rid: 5985489549937606984
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
@@ -36,7 +36,7 @@ MonoBehaviour:
           layer: 0
           startTime: 0
         logPlayback: 0
-    - rid: 5985489549937606961
+    - rid: 5985489549937606985
       type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 10
@@ -58,7 +58,7 @@ MonoBehaviour:
           luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
           luaEntry: fire
         logEvents: 0
-    - rid: 5985489549937606962
+    - rid: 5985489549937606986
       type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: -100
@@ -69,7 +69,7 @@ MonoBehaviour:
           intervals:
           - {x: 0.16666667, y: 0.36666667}
           - {x: 0.43333334, y: 0.6333333}
-    - rid: 5985489549937606963
+    - rid: 5985489549937606987
       type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
