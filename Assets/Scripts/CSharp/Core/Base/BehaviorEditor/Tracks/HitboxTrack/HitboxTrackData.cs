@@ -7,7 +7,7 @@ namespace BehaviorEditor
     /// Hitbox 作者轨道导出的运行时命中判定集合。
     /// </summary>
     [Serializable]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Assembly-CSharp", "HitboxTrackData")]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Core.Runtime", "HitboxTrackData")]
     public sealed class HitboxTrackData : BehaviorTrackData
     {
         // 当前轨道导出的命中判定定义集合。

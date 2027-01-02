@@ -7,7 +7,7 @@ namespace BehaviorEditor
     /// 定时行为事件作者轨道导出的运行时事件集合。
     /// </summary>
     [Serializable]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Assembly-CSharp", "EventTrackData")]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Core.Runtime", "EventTrackData")]
     public sealed class EventTrackData : BehaviorTrackData
     {
         // 当前轨道导出的定时行为事件集合。

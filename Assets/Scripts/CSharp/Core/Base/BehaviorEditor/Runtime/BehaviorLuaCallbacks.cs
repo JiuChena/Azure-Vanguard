@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using BehaviorEditor;
+using Core.Base;
 using UnityEngine;
 using XLua;
 
-namespace Integrations.Lua
+namespace BehaviorEditor
 {
     /// <summary>管理一次行为播放中由时间事件和 HitBox 共享的 Lua 实例。</summary>
-    internal sealed class BehaviorLuaCallbacks : IBehaviorScriptCallbacks
+    internal sealed class BehaviorLuaCallbacks : IDisposable
     {
         // 播放宿主，用于构建回调上下文及输出诊断。
         private readonly BehaviorExecutionContext playback;
@@ -17,23 +17,16 @@ namespace Integrations.Lua
         private readonly Dictionary<(TextAsset, string), LuaFunction> callbacks =
             new Dictionary<(TextAsset, string), LuaFunction>();
 
-        /// <summary>编辑器预览和运行时共用同一适配器，注册时不创建虚拟机。</summary>
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-#endif
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Register() => BehaviorExecutionContext.CreateCallbacks = context => new BehaviorLuaCallbacks(context);
-
-        /// <inheritdoc/>
-        public void OnEvent(BehaviorEvent data, Transform reference, Vector3 position, Quaternion rotation, float elapsedTime)
+        /// <summary>把时间事件的触发位置和时刻交给本次播放的脚本。</summary>
+        internal void OnEvent(BehaviorEvent data, Transform reference, Vector3 position, Quaternion rotation, float elapsedTime)
         {
             using var context = CreateContext(reference, data.referenceBone, position, rotation,
                 data.scaleOffset, data.time, elapsedTime);
             Invoke(data.luaScript, data.luaEntry, context);
         }
 
-        /// <inheritdoc/>
-        public int OnHit(HitboxDef data, Transform reference, Vector3 center, Quaternion rotation, Vector3 size,
+        /// <summary>复制命中目标并调用脚本，返回有效目标数。</summary>
+        internal int OnHit(HitboxDef data, Transform reference, Vector3 center, Quaternion rotation, Vector3 size,
             float elapsedTime, Collider[] colliders, int hitCount)
         {
             using var context = CreateContext(reference, data.referenceBone, center, rotation,
@@ -46,7 +39,7 @@ namespace Integrations.Lua
         }
 
         /// <summary>将 Lua 实例绑定到指定播放上下文。</summary>
-        private BehaviorLuaCallbacks(BehaviorExecutionContext playback)
+        internal BehaviorLuaCallbacks(BehaviorExecutionContext playback)
         {
             this.playback = playback;
         }

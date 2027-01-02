@@ -8,13 +8,9 @@ namespace BehaviorEditor
     /// </summary>
     public sealed class BehaviorExecutionContext
     {
-        /// <summary>由脚本适配层在首次播放之前设置。未使用脚本轨道时无需配置。</summary>
-        public static System.Func<BehaviorExecutionContext, IBehaviorScriptCallbacks> CreateCallbacks { get; set; }
-
-        // 时间事件与命中框复用同一个播放实例，避免重复加载脚本。
-        private IBehaviorScriptCallbacks callbacks;
-        internal IBehaviorScriptCallbacks Callbacks => callbacks ??= CreateCallbacks?.Invoke(this)
-            ?? throw new System.InvalidOperationException("行为使用了脚本轨道，请先注册 BehaviorExecutionContext.CreateCallbacks。");
+        // 首次触发时创建，时间事件和命中框复用本轮播放的 Lua 实例。
+        private BehaviorLuaCallbacks callbacks;
+        internal BehaviorLuaCallbacks Callbacks => callbacks ??= new BehaviorLuaCallbacks(this);
 
         /// <summary>播放停止或循环结束时，释放本轮脚本实例。</summary>
         internal void ReleaseCallbacks()

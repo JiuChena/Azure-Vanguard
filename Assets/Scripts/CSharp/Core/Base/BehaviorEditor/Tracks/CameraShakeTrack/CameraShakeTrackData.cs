@@ -6,7 +6,7 @@ namespace BehaviorEditor
 {
     /// <summary>同一行为中所有震屏片段的运行时数据，不持有场景引用。</summary>
     [Serializable]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Assembly-CSharp", "CameraShakeTrackData")]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "BehaviorEditor", "Core.Runtime", "CameraShakeTrackData")]
     public sealed class CameraShakeTrackData : BehaviorTrackData
     {
         // 全景镜头的增益上限，限制曲线过冲和手填的异常大值。

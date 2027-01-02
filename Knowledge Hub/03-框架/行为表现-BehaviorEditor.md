@@ -6,7 +6,7 @@ updated: 2026-12-19
 
 # 行为表现（BehaviorEditor，BE）
 
-运行时在 `Assets/Scripts/CSharp/Core/Base/BehaviorEditor/`，含 `Data/`、`Tracks/` 和 `Runtime/`。编辑窗口、脚本模板和时间轴编译器在同级 `Editor/`。已有资产通过 `SerializeReference` 记录 `BehaviorEditor` 类型名，移动脚本时保留命名空间和 GUID。六类轨道数据用 `MovedFrom` 兼容原 `Assembly-CSharp` 中的托管引用，重导出前先检查旧资产是否有缺失类型。项目集成测试仍在 `Assets/Editor/Gameplay/BehaviorEditor/Tests/`。见 [[04-模块/GAS-能力与状态机]]。
+运行时在 `Assets/Scripts/CSharp/Core/Base/BehaviorEditor/`，含 `Data/`、`Tracks/` 和 `Runtime/`。编辑窗口、脚本模板和时间轴编译器在同级 `Editor/`。已有资产通过 `SerializeReference` 记录 `BehaviorEditor` 类型名，移动脚本时保留命名空间和 GUID。六类轨道数据用 `MovedFrom` 兼容此前 `Core.Runtime` 中的托管引用，重导出前先检查旧资产是否有缺失类型。项目集成测试仍在 `Assets/Editor/Gameplay/BehaviorEditor/Tests/`。见 [[04-模块/GAS-能力与状态机]]。
 
 ## 定位
 
@@ -23,7 +23,7 @@ updated: 2026-12-19
 时间事件由 `EventTrackExecutor` 排序、到点分发并解析骨骼位姿。HitBox 由 `HitboxTrackExecutor` 在时间窗内按 Tick 规则查询碰撞。两种 Timeline 片段的回调字段均为 `Lua Script`（`.lua.txt`）和 `Lua Entry`（留空调用 `execute`）。执行时把本次事件或命中数据传给 Lua，业务入口由脚本选择。
 
 - 修改 Timeline 配置后用 **End Editing And Export** 重新导出。`BehaviorClip` 随轨道数据保存 Lua 入口和 `TextAsset` 引用，脚本随 `BehaviorClip` 依赖加载。
-- 时间事件和命中框共用 `IBehaviorScriptCallbacks`。本项目由 `Integrations/XLua/BehaviorLuaCallbacks.cs` 在编辑器加载和运行时初始化时注册 `BehaviorExecutionContext.CreateCallbacks`，通过 [[03-框架/其他基建#Lua 运行时（LuaService）]] 执行脚本。未配置适配器时，使用脚本回调会报缺少注册。同一次播放中，同一 `TextAsset` 首次触发时执行脚本主体，两个轨道共用本轮的 `self`。停止、播完和回卷会释放本轮实例。脚本或入口报错时输出资源名和函数名，同一失败项本轮只记一次。
+- 时间事件和命中框直接共用 `BehaviorExecutionContext` 首次触发时创建的 `BehaviorLuaCallbacks`，通过 [[03-框架/其他基建#Lua 运行时（LuaService）]] 执行脚本。同一次播放中，同一 `TextAsset` 首次触发时执行脚本主体，两个轨道共用本轮的 `self`。停止、播完和回卷会释放本轮实例。脚本或入口报错时输出资源名和函数名，同一失败项本轮只记一次。
 - HitBox 每次求交只做一轮查询。Lua 的 `ctx.targets` 是这批原始命中对象的 1-based 快照，施法者通过 `ctx.owner` 读取。Lua 保存快照后，下一帧复用的 C# 命中列表不会改写它。
 
 | Lua 上下文 | 字段 |

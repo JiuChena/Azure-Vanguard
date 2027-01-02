@@ -1,10 +1,9 @@
-using Core.Base;
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using XLua;
 
-namespace Integrations.Lua
+namespace Core.Base
 {
     /// <summary>持有项目主线程共享的 Lua 虚拟机并提供脚本加载入口。</summary>
     public sealed class LuaService

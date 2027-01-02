@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Core.Base;
-using Integrations.Lua;
 using XLua;
 
 namespace Business.Gameplay.Battle

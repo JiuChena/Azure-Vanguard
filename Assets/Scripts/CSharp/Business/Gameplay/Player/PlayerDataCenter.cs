@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Core.Base;
-using Integrations.Lua;
 using Business.Gameplay.Inventory;
 using Business.Gameplay.Item;
 using Business.Gameplay.Trinket;

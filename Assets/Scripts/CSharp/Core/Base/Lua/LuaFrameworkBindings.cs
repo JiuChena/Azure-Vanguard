@@ -1,13 +1,12 @@
 #if UNITY_EDITOR
 using System;
-using Core.Base;
 using UnityEngine;
 using UnityEngine.Events;
 using XLua;
 
-namespace Integrations.Lua
+namespace Core.Base
 {
-    /// <summary>集中声明框架对 Lua 开放的类型与回调，框架程序集不依赖 xLua。</summary>
+    /// <summary>集中声明框架对 Lua 开放的类型与回调，供 xLua 生成桥接代码。</summary>
     internal static class LuaFrameworkBindings
     {
         [LuaCallCSharp]
