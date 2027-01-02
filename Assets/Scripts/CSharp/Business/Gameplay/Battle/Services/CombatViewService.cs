@@ -133,6 +133,7 @@ namespace Business.Gameplay.Battle
             if (fx == null || fx.gameObject.activeSelf) return;
 
             // 用同一个预制体节点重复播放，提前结束、倒地或退出战斗也走效果的释放路径。
+            Vector3 offset = fx.localPosition;
             Vector3 scale = fx.localScale;
             instance.Own(() =>
             {
@@ -144,10 +145,12 @@ namespace Business.Gameplay.Battle
                     return;
                 }
                 fx.SetParent(anchor, false);
-                fx.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                fx.SetLocalPositionAndRotation(offset, Quaternion.identity);
                 fx.localScale = scale;
             });
             fx.SetParent(viewRoot, false);
+            // 视图根与战场底面同高。离地间隙由预制体指定，不叠加目标站高或半径缩放。
+            center.y = (viewRoot != null ? viewRoot.position.y : 0f) + offset.y;
             fx.SetPositionAndRotation(center, Quaternion.identity);
             fx.localScale = scale * radius;
             fx.gameObject.SetActive(true);
