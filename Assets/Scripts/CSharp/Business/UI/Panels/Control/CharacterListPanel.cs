@@ -125,6 +125,14 @@ namespace Business.UI
             //池化刷新：旧列表项全部入池（ObjectsPool 挂池根并禁用），再按新顺序取出重新赋值——
             //排序切换/仓库事件只重绑数据，不销毁重建
             int pooledCount = ReturnListItems();
+            var template = itemPrefab.GetComponent<CHListItem>();
+            if (template == null || template.iconImg == null || template.nameText == null ||
+                template.levelText == null || template.rarityBg == null || template.starIcon == null ||
+                template.starNumText == null || template.clickButton == null)
+            {
+                Debug.LogError("[CharacterListPanel] 卡片引用不完整，请检查 CHListItem 预制体及导入状态。", itemPrefab);
+                return;
+            }
             foreach ((CharacterEntry entry, CharacterRow row) in displayList)
             {
                 GameObject go = ObjectsPool.Instance.Get(CHListItem.PoolName, itemPrefab, chListView.scrollContent, worldPositionStays: false);
@@ -139,7 +147,7 @@ namespace Business.UI
                     go.transform.localPosition = Vector3.zero;
                 }
 
-                FillCell(cell, entry, row);
+                FillCell(cell, entry, row, template.rarityBg.sprite);
 
                 //点击 → 打开养成面板并绑定该角色（池化复用：清掉上一任数据的监听再重绑；
                 //按钮引用走 View 序列化字段拖赋值，不做运行时组件查找）
@@ -167,7 +175,12 @@ namespace Business.UI
                 if (cell.clickButton != null && cell.clickAction != null)
                     cell.clickButton.onClick.RemoveListener(cell.clickAction);
                 cell.clickAction = null;
-                if (cell.iconImg != null) cell.iconImg.sprite = null;
+                cell.bindingVersion++;
+                if (cell.iconImg != null)
+                {
+                    cell.iconImg.sprite = null;
+                    cell.iconImg.color = Color.clear;
+                }
                 if (cell.rarityBg != null) cell.rarityBg.sprite = null;
                 cell.unitId = null;
                 ObjectsPool.Existing?.Put(CHListItem.PoolName, child.gameObject, worldPositionStays: false);
@@ -189,12 +202,13 @@ namespace Business.UI
         }
 
         /// <summary>
-        /// 填充单个列表项：名字/等级/稀有度底图；角色图标列入表前保留默认图。
+        /// 填充单个列表项，头像按角色编号异步加载。
         /// </summary>
         /// <param name="cell">列表项 View；为 null 时跳过。</param>
         /// <param name="entry">仓库养成条目（等级等实时值）。</param>
         /// <param name="row">角色表行（名字/稀有度等静态值）。</param>
-        private void FillCell(CHListItem cell, CharacterEntry entry, CharacterRow row)
+        /// <param name="defaultBg">模板原始底图，用于未配置稀有度图片的卡片。</param>
+        private void FillCell(CHListItem cell, CharacterEntry entry, CharacterRow row, Sprite defaultBg)
         {
             if (cell == null) return;
 
@@ -206,26 +220,25 @@ namespace Business.UI
             if (cell.levelText != null) cell.levelText.text = $"Lv.{entry.level}";
 
             //稀有度背景：下标 = 稀有度-1，越界或未配置时保留默认图（与 HomePanel 名片同口径）
-            if (cell.rarityBg != null && rarityBgs != null
-                && row.Rarity >= 1 && row.Rarity <= rarityBgs.Length && rarityBgs[row.Rarity - 1] != null)
-            {
-                cell.rarityBg.sprite = rarityBgs[row.Rarity - 1];
-            }
+            var background = rarityBgs != null && row.Rarity >= 1 && row.Rarity <= rarityBgs.Length
+                ? rarityBgs[row.Rarity - 1] : null;
+            cell.rarityBg.sprite = background != null ? background : defaultBg;
 
             //星级角标：星数 = 稀有度；0 星时隐藏整个角标
             if (cell.starIcon != null) cell.starIcon.gameObject.SetActive(row.Rarity > 0);
             if (cell.starNumText != null) cell.starNumText.text = $"{row.Rarity}";
 
-            //头像：单图按需（CHAvatar_Collection_<unitId>）；未命中保留默认图
-            if (cell.iconImg != null) _ = FillAvatarAsync(cell, entry.unitId);
+            _ = FillAvatarAsync(cell, entry.unitId, cell.bindingVersion);
         }
 
         /// <summary>异步填充单元格头像；回包时单元格已改绑其他角色（池化复用）则丢弃结果。</summary>
-        private async Task FillAvatarAsync(CHListItem cell, string unitId)
+        private async Task FillAvatarAsync(CHListItem cell, string unitId, int version)
         {
             Sprite avatar = await LoadSpriteAsync($"CHAvatar_Collection_{unitId}");
-            if (this == null || closing || avatar == null || cell == null || cell.unitId != unitId) return;
-            if (cell.iconImg != null) cell.iconImg.sprite = avatar;
+            if (this == null || closing || avatar == null || cell == null ||
+                cell.bindingVersion != version || cell.unitId != unitId) return;
+            cell.iconImg.sprite = avatar;
+            cell.iconImg.color = Color.white;
         }
 
         #endregion

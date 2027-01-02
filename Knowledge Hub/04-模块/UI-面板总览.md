@@ -99,9 +99,9 @@ View 分区脚本在 `Panels/View/<面板名>/`，复用组件在 `Panels/View/G
 - **MVC**：`Control/CharacterListPanel.cs`（PanelBase）+ `View/CharacterList/CHListView.cs`（挂 CHList 页根：scrollContent + sortType）+ `View/CharacterList/CHListItem.cs`（列表项卡片纯引用：rarityBg/iconImg/nameText/levelText）；列表项预制体 `CHListItem.prefab`（215×245，按 Content 格子尺寸生成，字体取面板 Title）
 - **数据链**：`CharacterWarehouseManager.Snapshot()` × `CharacterTable`（ConfigLoader 直载，表系统首个 UI 消费者）→ 名字/`Lv.{level}`/稀有度底图（rarityBgs 下标=稀有度-1，与 HomePanel 名片同口径）。角色列表用 `CHAvatar_Collection_<unitId>`，战备底栏和编队编辑的小头像使用 `CHAvatar_Small_<unitId>`。
 - **行为**。排序下拉框支持 Default、Rarity、Level。角色获取及成长广播驱动列表刷新，销毁时退订。返回按钮绑定 `Reback`。
-- **池化刷新**：见"共性运作流程"第 3 条（本面板是先例出处）
+- **池化刷新**。独立卡片模板不预填角色。首次加载和排序重绑都从模板恢复默认底图，配置了稀有度图时优先使用配置。归池清空头像并递增绑定版本，加载完成时同时核对面板、版本和角色编号。
 - **点击入口**。`OpenCultivate(unitId)` 复用已打开的养成面板，或在 `UILayer.Top, 4` 打开新实例并绑定角色。
-- **接线**：`AgentScripts/SetupCharacterListPanel.cs`（幂等）——生成 cell 预制体 + LoadPrefabContents 挂 CHListView/CharacterListPanel 并回写 gearBar/chListView/itemPrefab/avatarAtlas（Control 私有字段走 SerializedObject）
+- **接线**。CHListItem 预制体保存底图、头像、名字、等级、星标、星数和按钮七项引用。磁盘引用正确但 Inspector 读空时，重新导入该预制体并检查运行实例。
 
 ## CombatSelectPanel（出战选择，2026-10-13 前后落地）
 

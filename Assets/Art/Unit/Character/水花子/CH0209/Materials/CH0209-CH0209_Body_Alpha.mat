@@ -41,7 +41,8 @@ Material:
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: 3000
   stringTagMap: {}
-  disabledShaderPasses: []
+  disabledShaderPasses:
+  - UnitContourMask
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3

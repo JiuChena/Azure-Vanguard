@@ -14,10 +14,12 @@ namespace Business.UI
         string Core.Base.IPoolPrewarm.PrewarmPoolName => PoolName;
 
         internal UnityEngine.Events.UnityAction clickAction;
+        // 同一张卡可能连续绑定同一个角色，旧请求也需要失效。
+        internal int bindingVersion;
         [Header("展示")]
         //稀有度底图：按稀有度换 sprite（下标 = 稀有度-1），素材未配置时保留默认图
         public Image rarityBg;
-        //角色图标：CharacterTable 暂无 icon 列，接入前保留默认图
+        // 头像加载前保持透明，保留按钮的射线检测。
         public Image iconImg;
         //角色名
         public TMP_Text nameText;
