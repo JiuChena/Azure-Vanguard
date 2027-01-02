@@ -116,7 +116,7 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.235
+      scalar: 0.145
       minScalar: 0.2
       maxCurve:
         serializedVersion: 2
@@ -169,8 +169,8 @@ ParticleSystem:
     startSpeed:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 58
-      minScalar: 34.800003
+      scalar: 22.5
+      minScalar: 13.500001
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -287,7 +287,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 1.8000001
+      scalar: 0.65
       minScalar: 0.07
       maxCurve:
         serializedVersion: 2
@@ -551,8 +551,8 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotation:
       serializedVersion: 2
-      minMaxState: 0
-      scalar: 0
+      minMaxState: 3
+      scalar: 3.1415927
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -665,7 +665,7 @@ ParticleSystem:
     serializedVersion: 6
     enabled: 1
     type: 4
-    angle: 73
+    angle: 84
     length: 5
     boxThickness: {x: 0, y: 0, z: 0}
     radiusThickness: 1
@@ -980,7 +980,7 @@ ParticleSystem:
       countCurve:
         serializedVersion: 2
         minMaxState: 0
-        scalar: 7
+        scalar: 3
         minScalar: 5
         maxCurve:
           serializedVersion: 2
@@ -1384,8 +1384,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.93, b: 0.28, a: 1}
-        key1: {r: 1, g: 0.15, b: 0.015, a: 0.95}
+        key0: {r: 1, g: 0.79, b: 0.055, a: 1}
+        key1: {r: 1, g: 0.38, b: 0.016, a: 0.95}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -4893,7 +4893,7 @@ ParticleSystemRenderer:
   m_MaxParticleSize: 5
   m_CameraVelocityScale: 0
   m_VelocityScale: 0.023
-  m_LengthScale: 1.4
+  m_LengthScale: 1.1
   m_SortingFudge: 0
   m_NormalDirection: 1
   m_ShadowBias: 0
@@ -5036,7 +5036,7 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.17
+      scalar: 0.09
       minScalar: 0.15
       maxCurve:
         serializedVersion: 2
@@ -5207,7 +5207,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 4.3
+      scalar: 6.2
       minScalar: 2.2
       maxCurve:
         serializedVersion: 2
@@ -5471,9 +5471,9 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotation:
       serializedVersion: 2
-      minMaxState: 0
-      scalar: 0
-      minScalar: 6.283185
+      minMaxState: 3
+      scalar: 3.1415927
+      minScalar: 0
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -5585,7 +5585,7 @@ ParticleSystem:
     serializedVersion: 6
     enabled: 0
     type: 4
-    angle: 73
+    angle: 84
     length: 5
     boxThickness: {x: 0, y: 0, z: 0}
     radiusThickness: 1
@@ -6295,8 +6295,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.52, b: 0.025, a: 1}
-        key1: {r: 1, g: 0.15, b: 0.015, a: 0.95}
+        key0: {r: 1, g: 0.13, b: 0.02, a: 1}
+        key1: {r: 1, g: 0.05, b: 0.005, a: 0.95}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -9804,7 +9804,7 @@ ParticleSystemRenderer:
   m_MaxParticleSize: 5
   m_CameraVelocityScale: 0
   m_VelocityScale: 0.023
-  m_LengthScale: 1.4
+  m_LengthScale: 1.1
   m_SortingFudge: 0
   m_NormalDirection: 1
   m_ShadowBias: 0
@@ -9856,7 +9856,7 @@ Transform:
   m_GameObject: {fileID: 1782451455230326633}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.90000004, z: 0}
+  m_LocalPosition: {x: 0, y: 0.35, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9945,7 +9945,7 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.21
+      scalar: 0.105
       minScalar: 0.12
       maxCurve:
         serializedVersion: 2
@@ -10116,7 +10116,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 11.2
+      scalar: 3.4
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -10380,8 +10380,8 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotation:
       serializedVersion: 2
-      minMaxState: 0
-      scalar: 0
+      minMaxState: 3
+      scalar: 3.1415927
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -10494,7 +10494,7 @@ ParticleSystem:
     serializedVersion: 6
     enabled: 0
     type: 4
-    angle: 73
+    angle: 84
     length: 5
     boxThickness: {x: 0, y: 0, z: 0}
     radiusThickness: 1
@@ -11204,8 +11204,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.95, b: 0.58, a: 1}
-        key1: {r: 1, g: 0.15, b: 0.015, a: 0.95}
+        key0: {r: 1, g: 1, b: 0.055, a: 1}
+        key1: {r: 1, g: 0.79, b: 0.055, a: 0.95}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -14713,7 +14713,7 @@ ParticleSystemRenderer:
   m_MaxParticleSize: 5
   m_CameraVelocityScale: 0
   m_VelocityScale: 0.023
-  m_LengthScale: 1.4
+  m_LengthScale: 1.1
   m_SortingFudge: 0
   m_NormalDirection: 1
   m_ShadowBias: 0

@@ -51,7 +51,7 @@ Material:
     - _ColorMode: 0
     - _Cull: 0
     - _Cutoff: 0.5
-    - _DepthBias: 0.08
+    - _DepthBias: 0.05
     - _DistortionBlend: 0.5
     - _DistortionEnabled: 0
     - _DistortionStrength: 1

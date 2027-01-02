@@ -29,6 +29,6 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _DepthBias: 0.58
+    - _DepthBias: 0.34
     m_Colors: []
   m_BuildTextureStacks: []

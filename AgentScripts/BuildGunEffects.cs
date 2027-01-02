@@ -2,10 +2,34 @@ using System;
 using UnityEngine;
 using UnityEditor;
 
-// 在原预制体内保留挂点和 GUID。自绘四角闪光、柔边火团和细长火星。
+// 俯视镜头中沿枪管方向展开短焰，命中点独立使用放射碎光。保留原挂点与 GUID。
 public static class BuildGunEffects
 {
     const string Root="Assets/Art/VFX/General/Gun/";
+    static Mesh FlameMesh()
+    {
+        const string path=Root+"BarrelFlash.asset";
+        var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if(mesh) return mesh;
+        mesh=new Mesh { name="BarrelFlash" };
+        mesh.vertices=new[]{
+            new Vector3(-.4f,0,-.14f),new Vector3(.4f,0,-.14f),new Vector3(.4f,0,.86f),new Vector3(-.4f,0,.86f),
+            new Vector3(0,-.28f,-.14f),new Vector3(0,.28f,-.14f),new Vector3(0,.28f,.86f),new Vector3(0,-.28f,.86f)};
+        mesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up,Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
+        mesh.triangles=new[]{0,1,2,0,2,3,4,5,6,4,6,7};
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh,path);
+        return mesh;
+    }
+
+    static float Sliver(float x,float y,float angle,float length,float width)
+    {
+        float dx=Mathf.Cos(angle),dy=Mathf.Sin(angle);
+        float t=(dx*x+dy*y)/length;
+        if(t<0 || t>1) return 2;
+        return Mathf.Abs(dy*x-dx*y)/(width*Mathf.Max(.01f,1-t));
+    }
+
     static Material Paint(string name, int shape, bool impact=false)
     {
         string path=Root+name+".png";
@@ -16,9 +40,25 @@ public static class BuildGunEffects
             {
                 float u=(x-63.5f)/64,v=(y-63.5f)/64;
                 float r=Mathf.Sqrt(u*u+v*v);
-                float edge=shape==0 ? Mathf.Sqrt(Mathf.Abs(u))+Mathf.Sqrt(Mathf.Abs(v)) :
-                    shape==1 ? r+.055f*Mathf.Sin(7*Mathf.Atan2(v,u)+.8f)*r : Mathf.Sqrt(u*u+5*v*v);
-                float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(shape==1?.46f:.71f,1,edge));
+                float edge;
+                if(shape==3)
+                {
+                    // 贴图纵轴沿枪管，靠近出口有短侧焰，前端分叉。
+                    float a=(v+1)*.5f-.14f;
+                    edge=Mathf.Min(Sliver(a,u,.04f,.86f,.26f),Sliver(a-.05f,u-.10f,.41f,.47f,.125f));
+                    edge=Mathf.Min(edge,Sliver(a-.07f,u+.10f,-.45f,.41f,.105f));
+                    edge=Mathf.Min(edge,Sliver(a,u,1.12f,.56f,.09f));
+                    edge=Mathf.Min(edge,Sliver(a,u,-1.19f,.48f,.075f));
+                    edge=Mathf.Min(edge,Sliver(a,u,2.03f,.29f,.063f));
+                    edge=Mathf.Min(edge,Sliver(a,u,-2.12f,.25f,.062f));
+                }
+                else if(shape==0)
+                {
+                    // 四个宽尖围出实心亮部，边缘略收弧，避免细线叠在脸上。
+                    edge=Mathf.Pow(Mathf.Pow(Mathf.Abs(u),.72f)+Mathf.Pow(Mathf.Abs(v),.72f),1/.72f);
+                }
+                else edge=shape==1?r:Mathf.Abs(v)*3.7f+Mathf.Abs(u);
+                float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(shape==1?0:shape==0?.9f:.62f,1,edge));
                 texture.SetPixel(x,y,new Color(1,1,1,alpha));
             }
             System.IO.File.WriteAllBytes(path,texture.EncodeToPNG());
@@ -35,7 +75,7 @@ public static class BuildGunEffects
         }
         mat.shader=shader;
         mat.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(path));
-        mat.SetFloat("_DepthBias",impact?.58f:.08f);
+        mat.SetFloat("_DepthBias",impact?.34f:.05f);
         mat.renderQueue=3000+shape;
         EditorUtility.SetDirty(mat);
         return mat;
@@ -57,7 +97,7 @@ public static class BuildGunEffects
         main.startSpeed=new ParticleSystem.MinMaxCurve(speed*.6f,speed);
         main.startLifetime=life;
         main.startRotation3D=false;
-        main.startRotation=0;
+        main.startRotation=impact?new ParticleSystem.MinMaxCurve(0,Mathf.PI):new ParticleSystem.MinMaxCurve(0);
         main.startColor=Color.white;
         main.gravityModifier=0;
         main.maxParticles=16;
@@ -70,7 +110,7 @@ public static class BuildGunEffects
         shape.enabled=sparks;
         shape.shapeType=ParticleSystemShapeType.Cone;
         shape.radius=.05f;
-        shape.angle=impact?73:25;
+        shape.angle=impact?84:17;
         shape.rotation=impact?new Vector3(-90,0,0):Vector3.zero;
         var sizeModule=ps.sizeOverLifetime;
         sizeModule.enabled=true;
@@ -94,7 +134,7 @@ public static class BuildGunEffects
         rend.alignment=ParticleSystemRenderSpace.View;
         rend.pivot=Vector3.zero;
         rend.velocityScale=.023f;
-        rend.lengthScale=1.4f;
+        rend.lengthScale=1.1f;
         rend.sortingOrder=order;
         rend.sharedMaterial=mat;
         rend.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream>{
@@ -106,7 +146,8 @@ public static class BuildGunEffects
         if(Application.isPlaying) throw new Exception("请退出播放模式");
         foreach(bool impact in new[]{false,true})
         {
-            var star=Paint("ImpactStar",0,impact);
+            if(!impact) Paint("ImpactStar",0);
+            var star=impact?Paint("ImpactStar",0,true):Paint("BarrelFlash",3);
             var cloud=Paint("FlareCloud",1,impact);
             var streak=Paint("HotShard",2,impact);
             string path=Root+"Generic_Shoot_"+(impact?"Hit":"Muzzle")+".prefab";
@@ -117,14 +158,24 @@ public static class BuildGunEffects
                 var core=obj.GetComponent<ParticleSystem>();
                 var shell=obj.transform.Find("flash_front").GetComponent<ParticleSystem>();
                 var sparks=obj.transform.Find("particle").GetComponent<ParticleSystem>();
-                var amber=new Color(1,.52f,.025f);
-                var orange=new Color(1,.15f,.015f);
-                var yellow=new Color(1,.93f,.28f);
-                shell.transform.localPosition=impact?Vector3.up*(.09f*k):Vector3.forward*(.10f*k);
+                var gold=new Color(1,.79f,.055f);
+                var amber=new Color(1,.38f,.016f);
+                shell.transform.localPosition=impact?Vector3.up*(.035f*k):Vector3.forward*(.045f*k);
                 sparks.transform.localPosition=Vector3.zero;
-                Layer(core,impact?cloud:star,(impact?.43f:.59f)*k,impact?.17f:.13f,1,0,impact?amber:Color.white,impact?orange:yellow,5,false,impact);
-                Layer(shell,impact?star:cloud,(impact?1.12f:.36f)*k,impact?.21f:.14f,1,0,impact?new Color(1,.95f,.58f):amber,orange,impact?6:3,false,impact);
-                Layer(sparks,streak,(impact?.18f:.13f)*k,impact?.235f:.16f,impact?7:4,5.8f*k,yellow,orange,4,true,impact);
+                Layer(core,impact?cloud:star,(impact?.62f:.58f)*k,impact?.09f:.095f,1,0,
+                    impact?new Color(1,.13f,.02f,.83f):new Color(1,.85f,.12f),impact?new Color(1,.05f,.005f,.25f):gold,5,false,impact);
+                if (!impact)
+                {
+                    var renderer=core.GetComponent<ParticleSystemRenderer>();
+                    renderer.renderMode=ParticleSystemRenderMode.Mesh;
+                    renderer.alignment=ParticleSystemRenderSpace.Local;
+                    renderer.mesh=FlameMesh();
+                    renderer.enableGPUInstancing=false;
+                }
+                Layer(shell,impact?star:cloud,(impact?.34f:.19f)*k,.105f,1,0,
+                      impact?new Color(1,1,.055f):new Color(1,.83f,.32f),impact?gold:amber,6,false,impact);
+                Layer(sparks,streak,(impact?.065f:.064f)*k,impact?.145f:.085f,impact?3:2,
+                    (impact?2.25f:6f)*k,gold,amber,4,true,impact);
                 PrefabUtility.SaveAsPrefabAsset(obj,path);
             }
             finally { PrefabUtility.UnloadPrefabContents(obj); }
