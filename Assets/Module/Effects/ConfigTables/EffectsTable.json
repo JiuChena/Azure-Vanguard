@@ -214,9 +214,9 @@
     },
     {
       "effectId": 9010101,
-      "name": "Melee Strike",
-      "scriptKey": "Effects/Common/MeleeDamage",
-      "ownerId": "",
+      "name": "Rifle Burst",
+      "scriptKey": "Effects/EN_Solider_AR_0001/Round",
+      "ownerId": "EN_Solider_AR_0001",
       "lifetimeType": "Instant",
       "duration": 0,
       "reapplyPolicy": "Ignore",
@@ -224,7 +224,7 @@
       "tickInterval": 0,
       "showInUI": false,
       "icon": "",
-      "desc": "Submits a shared melee damage request to C#.",
+      "desc": "Deals normal damage on impact.",
       "hudIcon": ""
     },
     {
@@ -315,6 +315,51 @@
       "showInUI": true,
       "icon": "CH0209_Talent",
       "desc": "Increases ATK and Crit DMG. Other allies' EX skills charge the Star Gauge.",
+      "hudIcon": ""
+    },
+    {
+      "effectId": 9010201,
+      "name": "Focused Fire",
+      "scriptKey": "Effects/EN_Solider_AR_0001/SkillRound",
+      "ownerId": "EN_Solider_AR_0001",
+      "lifetimeType": "Instant",
+      "duration": 0,
+      "reapplyPolicy": "Ignore",
+      "maxStacks": 1,
+      "tickInterval": 0,
+      "showInUI": false,
+      "icon": "",
+      "desc": "Deals aimed shot damage on impact.",
+      "hudIcon": ""
+    },
+    {
+      "effectId": 9010301,
+      "name": "Suppressive Fire",
+      "scriptKey": "Effects/EN_Solider_AR_0001/SkillRound",
+      "ownerId": "EN_Solider_AR_0001",
+      "lifetimeType": "Instant",
+      "duration": 0,
+      "reapplyPolicy": "Ignore",
+      "maxStacks": 1,
+      "tickInterval": 0,
+      "showInUI": false,
+      "icon": "",
+      "desc": "Deals suppression damage on impact.",
+      "hudIcon": ""
+    },
+    {
+      "effectId": 9010401,
+      "name": "Dig In",
+      "scriptKey": "Effects/EN_Solider_AR_0001/DigIn",
+      "ownerId": "EN_Solider_AR_0001",
+      "lifetimeType": "Permanent",
+      "duration": 0,
+      "reapplyPolicy": "Ignore",
+      "maxStacks": 1,
+      "tickInterval": 0,
+      "showInUI": false,
+      "icon": "",
+      "desc": "Increases DEF until removed.",
       "hudIcon": ""
     }
   ]

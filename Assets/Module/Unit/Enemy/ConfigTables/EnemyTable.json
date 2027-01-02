@@ -9,20 +9,25 @@
       "hp": 3000,
       "atk": 50,
       "def": 10,
-      "atkInterval": 1.5,
+      "atkInterval": 2,
       "range": 3,
       "moveSpeed": 2,
       "rotateNode": "",
       "normalAtkId": 90101,
       "critRate": 0,
       "critDmg": 0,
-      "bulletSpread": 0.2,
+      "bulletSpread": 0.06,
       "headNode": "Bip001 Head",
       "stopLateralOffset": 0.15,
       "blockRadius": 0.8,
       "guardPointDamage": 1,
       "energyOnKill": 15,
-      "isBoss": ""
+      "isBoss": "",
+      "skillEId": 90102,
+      "skillQId": 90103,
+      "talentSkillId": 90104,
+      "maxEnergy": 30,
+      "effectIds": "9010101,9010201,9010301,9010401"
     }
   ]
 }

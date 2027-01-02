@@ -46,7 +46,7 @@ namespace Business.Gameplay.GAS
         private LuaTable _skillPolicy;
         private LuaTable _skillInputs;
         private LuaFunction _chooseSkill;
-        private CharacterUnitConfig _characterConfig;
+        private UnitConfig _unitConfig;
 
         /// <summary>创建感知能力运行时并保存配置引用。</summary>
         /// <param name="configuration">感知能力配置资产。</param>
@@ -116,7 +116,7 @@ namespace Business.Gameplay.GAS
         public override void AbilityDispose()
         {
             ReleaseSkillPolicy();
-            _characterConfig = null;
+            _unitConfig = null;
             _unit = null;
             _stateContext = null;
             _gate = null;
@@ -135,12 +135,12 @@ namespace Business.Gameplay.GAS
             BattleUnitStats stats = _unit.Stats;
             CombatResourceService resources = _controller.Resources;
             bool canE = resources.CanCastSkill(_unit, stats.SkillEId)
-                && _characterConfig.TryGetBehaviorClip(CombatSkillState<CombatStateContext>.BehaviorKeyE, out _);
+                && _unitConfig.TryGetBehaviorClip(CombatSkillState<CombatStateContext>.BehaviorKeyE, out _);
             bool canQ = resources.CanCastSkill(_unit, stats.SkillQId)
-                && _characterConfig.TryGetBehaviorClip(CombatSkillState<CombatStateContext>.BehaviorKeyQ, out _);
+                && _unitConfig.TryGetBehaviorClip(CombatSkillState<CombatStateContext>.BehaviorKeyQ, out _);
             bool canTalent = stats.TalentSkillId > 0 && stats.TalentSkillLevel > 0
                 && _unit.TalentCastOnReviveCount != _unit.ReviveCount
-                && _characterConfig.TryGetBehaviorClip(CombatTalentState<CombatStateContext>.BehaviorKey, out _);
+                && _unitConfig.TryGetBehaviorClip(CombatTalentState<CombatStateContext>.BehaviorKey, out _);
             if (!canE && !canQ && !canTalent) return SkillSlot.None;
 
             try
@@ -219,15 +219,14 @@ namespace Business.Gameplay.GAS
             }
             _stateContext = stateContext;
             _unit = unitData.Unit;
-            if (_unit.Camp == BattleCamp.Character &&
-                OwnerContext.TryGet(out BehaviorAbilityRuntimeData behavior))
+            if (OwnerContext.TryGet(out BehaviorAbilityRuntimeData behavior))
             {
-                _characterConfig = behavior.UnitConfig as CharacterUnitConfig;
-                if (_characterConfig != null && _characterConfig.SkillPolicy != null)
+                _unitConfig = behavior.UnitConfig;
+                if (_unitConfig != null && _unitConfig.SkillPolicy != null)
                 {
                     try
                     {
-                        _skillPolicy = LuaService.Instance.LoadInstance(_characterConfig.SkillPolicy);
+                        _skillPolicy = LuaService.Instance.LoadInstance(_unitConfig.SkillPolicy);
                         _chooseSkill = _skillPolicy.Get<LuaFunction>("chooseSkill")
                             ?? throw new System.InvalidOperationException("策略缺少 chooseSkill 函数。");
                         _skillInputs = LuaService.Instance.NewTable();

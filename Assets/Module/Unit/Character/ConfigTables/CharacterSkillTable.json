@@ -100,14 +100,14 @@
     },
     {
       "skillId": 90101,
-      "name": "Melee Strike",
+      "name": "Rifle Burst",
       "type": "normal",
-      "maxLevel": 10,
+      "maxLevel": 1,
       "cooldown": 0,
       "energyCost": 0,
-      "energyGain": 1,
+      "energyGain": 5,
       "requiresTarget": true,
-      "desc": "Deals {effect:9010101.multiplier:percent} ATK plus {effect:9010101.flatDamage} flat damage to the target hit.",
+      "desc": "Fires three rounds. Each hit deals {effect:9010101.multiplier:percent} ATK plus {effect:9010101.flatDamage} damage.",
       "icon": "NormalAttack"
     },
     {
@@ -157,6 +157,42 @@
       "requiresTarget": false,
       "desc": "Gains {effect:1670401.atkBonus:percent} ATK and {effect:1670401.critBonus:percent} Crit DMG. Each other ally's EX fills {effect:1670401.waterGain:percent} of a Star Gauge (max 2). Filling a gauge grants {effect:1670301.atkBonus:percent} ATK for {effect:1670301.duration}s.",
       "icon": "CH0209_Talent"
+    },
+    {
+      "skillId": 90102,
+      "name": "Focused Fire",
+      "type": "e",
+      "maxLevel": 1,
+      "cooldown": 8,
+      "energyCost": 0,
+      "energyGain": 15,
+      "requiresTarget": true,
+      "desc": "Aimed burst of three rounds, each dealing {effect:9010201.multiplier:percent} ATK plus {effect:9010201.flatDamage} damage.",
+      "icon": "NormalAttack"
+    },
+    {
+      "skillId": 90103,
+      "name": "Suppressive Fire",
+      "type": "burst",
+      "maxLevel": 1,
+      "cooldown": 12,
+      "energyCost": 30,
+      "energyGain": 0,
+      "requiresTarget": true,
+      "desc": "Fires two bursts of three rounds. Each hit deals {effect:9010301.multiplier:percent} ATK plus {effect:9010301.flatDamage} damage.",
+      "icon": "NormalAttack"
+    },
+    {
+      "skillId": 90104,
+      "name": "Dig In",
+      "type": "talent",
+      "maxLevel": 1,
+      "cooldown": 0,
+      "energyCost": 0,
+      "energyGain": 0,
+      "requiresTarget": false,
+      "desc": "Gains {effect:9010401.defBonus:percent} DEF on first contact.",
+      "icon": "NormalAttack"
     }
   ]
 }

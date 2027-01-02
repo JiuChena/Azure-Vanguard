@@ -1,0 +1,14 @@
+local battle = CS.Business.Gameplay.Battle
+local skill = {}
+
+function skill:fire(ctx)
+    local ok, source = battle.CombatService.Instance:TryGetUnitByView(ctx.owner)
+    if not ok or not source.IsAlive or not source.TargetUnit or not source.TargetUnit.IsAlive then return end
+    battle.SimpleBullet.FireNormalAttack(ctx.owner, ctx.ownerContext, ctx.position, ctx.rotation, ctx.scale)
+end
+
+function skill:talent(ctx)
+    battle.LuaEffectApi.TriggerFromBehavior(ctx.ownerContext, 9010401)
+end
+
+return skill

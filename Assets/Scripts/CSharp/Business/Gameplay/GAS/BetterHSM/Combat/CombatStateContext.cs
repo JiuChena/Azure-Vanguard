@@ -126,7 +126,10 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
             if (requiresTarget && unit != null && worldData.Controller != null)
             {
                 var intent = new BattleIntentContext { Units = worldData.Controller.Units };
-                targetPosition = DefaultTargetingStrategy.FindTarget(unit, intent)?.Position;
+                // 攻击态退出会清目标。敌人施法时重查阻挡者，禁止向无关的路旁单位开火。
+                targetPosition = unit.Camp == BattleCamp.Enemy
+                    ? EnemyMeleeIntentStrategy.FindPathBlocker(unit, unit.MoveDestination, intent)?.Position
+                    : DefaultTargetingStrategy.FindTarget(unit, intent)?.Position;
             }
             if (worldData.Controller == null || (requiresTarget && !targetPosition.HasValue) ||
                 !worldData.Controller.Resources.TryStartSkillCast(unit, skillId))

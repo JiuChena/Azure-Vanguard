@@ -13,29 +13,142 @@ MonoBehaviour:
   m_Name: NormalAttacking
   m_EditorClassIdentifier: 
   trackData:
-  - rid: 8829553688670371896
+  - rid: 5985489549937606950
+  - rid: 5985489549937606951
+  - rid: 5985489549937606952
+  - rid: 5985489549937606953
   playbackSettings:
-    duration: 2
+    duration: 2.0000002
     wrapMode: 2
     speedMultiplier: 1
   references:
     version: 2
     RefIds:
-    - rid: 8829553688670371896
+    - rid: 5985489549937606950
       type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
       data:
         executionOrder: 0
         segments:
-        - authoringTrackName: Animation Track
+        - authoringTrackName: Animation
           clip: {fileID: -5489754480868850348, guid: 2df7ea83321914a419f4812b7a83e0bd,
             type: 3}
           crossFadeDuration: 0
           layer: 0
           startTime: 0
-        - authoringTrackName: Animation Track
+        - authoringTrackName: Animation
           clip: {fileID: -5128795875270763844, guid: 2df7ea83321914a419f4812b7a83e0bd,
             type: 3}
           crossFadeDuration: 0
           layer: 0
-          startTime: 0.6666667
+          startTime: 0.6666668
         logPlayback: 0
+    - rid: 5985489549937606951
+      type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 10
+        events:
+        - authoringTrackName: fire
+          time: 0.01
+          referenceBone: bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 7410ec0a61dfb4a4293431d211cafe51, type: 3}
+          luaEntry: fire
+        - authoringTrackName: fire
+          time: 0.14333333
+          referenceBone: bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 7410ec0a61dfb4a4293431d211cafe51, type: 3}
+          luaEntry: fire
+        - authoringTrackName: fire
+          time: 0.24333334
+          referenceBone: bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 7410ec0a61dfb4a4293431d211cafe51, type: 3}
+          luaEntry: fire
+        logEvents: 0
+    - rid: 5985489549937606952
+      type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: -100
+        tracks:
+        - trackName: Generic_Shoot_Muzzle
+          targetPath: bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint/Generic_Shoot_Muzzle
+          postPlaybackState: 1
+          intervals:
+          - {x: 0.01, y: 0.082}
+          - {x: 0.14333333, y: 0.21533333}
+          - {x: 0.24333334, y: 0.31533334}
+    - rid: 5985489549937606953
+      type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        tracks:
+        - trackName: SFX_Common_AR_01
+          targetPath: 
+          volume: 0.37
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 24da5467dd08ae042866e9d35ef6d63d, type: 3}
+            start: 0.01
+            duration: 0.8560090661048889
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4

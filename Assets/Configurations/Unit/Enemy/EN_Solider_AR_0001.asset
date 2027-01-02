@@ -14,11 +14,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitId: EN_Solider_AR_0001
   unitName: AR Soldier
+  normalAttackBulletPrefab: {fileID: 6446921699568542146, guid: 4e0a0c10665f5204587aeeab00414b97,
+    type: 3}
+  normalAttackHitEffectId: 9010101
+  normalAttackHitSounds:
+  - {fileID: 8300000, guid: 7dcba3cfc7985be42b18a802560468ae, type: 3}
+  - {fileID: 8300000, guid: b6b0161be7fd3664e8bd5ef088291762, type: 3}
+  - {fileID: 8300000, guid: a136d3b54a78d9547a5f9a268725249b, type: 3}
+  normalAttackHitVolume: 0.22
+  skillPolicy: {fileID: 4900000, guid: 772666b290fc9094a87dc1d8b4b09b9f, type: 3}
   behaviorClips:
   - {fileID: 11400000, guid: acb52d5a31c1de0479ee3f4bf16954dd, type: 2}
   - {fileID: 11400000, guid: 2ab01ed0e80633c448acc87e097bb80d, type: 2}
   - {fileID: 11400000, guid: 22df56a04017d2d4dbcf79c495629a67, type: 2}
   - {fileID: 11400000, guid: 2c34335f7deb99b40956cce626129033, type: 2}
-  - {fileID: 11400000, guid: 3541bb60593a77e44aad709485485c00, type: 2}
   - {fileID: 11400000, guid: 42ac24c8d39fd784388a2d432f4474bd, type: 2}
   - {fileID: 11400000, guid: 6bb5ddec0216ddf468e85899a12476fb, type: 2}
+  - {fileID: 11400000, guid: 3541bb60593a77e44aad709485485c00, type: 2}
+  - {fileID: 11400000, guid: 99f158823357ba74c8879875c16fef38, type: 2}
+  - {fileID: 11400000, guid: d5fa68b33eaae6248941f85710a5d768, type: 2}
+  - {fileID: 11400000, guid: 261087c40a60f5944acae07a0ba43039, type: 2}
+  skillHitEffectId: 9010201
+  burstHitEffectId: 9010301

@@ -1,0 +1,8 @@
+return {
+    chooseSkill = function(self, context)
+        if not context.hasTarget then return end
+        if context.canTalent then return "Talent" end
+        if context.canQ then return "Q" end
+        if context.canE and context.attackRoundsSinceE >= 1 then return "E" end
+    end
+}

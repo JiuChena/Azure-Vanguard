@@ -138,13 +138,13 @@
       "paramId": "9010101.flatDamage",
       "effectId": 9010101,
       "key": "flatDamage",
-      "values": "30,45,60,75,90,105,120,135,150,165"
+      "values": "8"
     },
     {
       "paramId": "9010101.multiplier",
       "effectId": 9010101,
       "key": "multiplier",
-      "values": "1"
+      "values": "0.55"
     },
     {
       "paramId": "1670101.flatDamage",
@@ -205,6 +205,36 @@
       "effectId": 1670401,
       "key": "waterGain",
       "values": "0.4"
+    },
+    {
+      "paramId": "9010201.multiplier",
+      "effectId": 9010201,
+      "key": "multiplier",
+      "values": "0.85"
+    },
+    {
+      "paramId": "9010201.flatDamage",
+      "effectId": 9010201,
+      "key": "flatDamage",
+      "values": "10"
+    },
+    {
+      "paramId": "9010301.multiplier",
+      "effectId": 9010301,
+      "key": "multiplier",
+      "values": "0.7"
+    },
+    {
+      "paramId": "9010301.flatDamage",
+      "effectId": 9010301,
+      "key": "flatDamage",
+      "values": "10"
+    },
+    {
+      "paramId": "9010401.defBonus",
+      "effectId": 9010401,
+      "key": "defBonus",
+      "values": "0.2"
     }
   ]
 }

@@ -452,6 +452,110 @@ public static class BuildCH0167
         return Id;
     }
 
+    // 独立入口。复用本文件的 Timeline、BE 编译和音轨接线，不重建角色。
+    public static string BuildARSoldier()
+    {
+        if (Application.isPlaying) throw new InvalidOperationException("请先退出播放");
+        const string enemy = "EN_Solider_AR_0001";
+        const string dir = "Assets/Prefabs/Unit/Enemy/Solider_AR/";
+        const string guns = "Assets/Art/VFX/General/Gun/";
+        const string point = "bone_root/Bip001/Bip001_Weapon/bone_magazine/FirePoint";
+        const string path = dir+enemy+".prefab";
+        var settings = AddressableAssetSettingsDefaultObject.Settings;
+        const string prefix = "LuaScripts-Combat-Effects-";
+        var group = settings.FindGroup(prefix+enemy) ?? settings.CreateGroup(prefix+enemy,false,false,true,
+            settings.FindGroup(prefix+"CH0209").Schemas.ToList());
+        foreach (var file in Directory.GetFiles(Lua+"Effects/"+enemy,"*.lua.txt"))
+        {
+            string p = file.Replace('\\','/');
+            settings.CreateOrMoveEntry(AssetDatabase.AssetPathToGUID(p),group).address =
+                p.Substring(Lua.Length,p.Length-Lua.Length-8);
+        }
+        EditorUtility.SetDirty(group);
+        EditorUtility.SetDirty(settings);
+        const string bullet = guns+"Soldier_AR_Projectile.prefab";
+        if (!AssetDatabase.LoadMainAssetAtPath(bullet) && !AssetDatabase.CopyAsset(guns+"Generic_Shoot_Projectile.prefab",bullet))
+            throw new Exception(bullet);
+        using (var scope = new PrefabUtility.EditPrefabContentsScope(bullet))
+        {
+            var shot = new SerializedObject(scope.prefabContentsRoot.GetComponent<Business.Gameplay.Battle.SimpleBullet>());
+            shot.FindProperty("hitMask").intValue = 1<<6;
+            shot.ApplyModifiedPropertiesWithoutUndo();
+        }
+        var unit = Load<EnemyUnitConfig>("Assets/Configurations/Unit/Enemy/"+enemy+".asset");
+        var data = new SerializedObject(unit);
+        data.FindProperty("normalAttackBulletPrefab").objectReferenceValue =
+            Load<GameObject>(bullet).GetComponent<Business.Gameplay.Battle.SimpleBullet>();
+        data.FindProperty("normalAttackHitEffectId").intValue = 9010101;
+        data.FindProperty("skillHitEffectId").intValue = 9010201;
+        data.FindProperty("burstHitEffectId").intValue = 9010301;
+        data.FindProperty("skillPolicy").objectReferenceValue = Load<TextAsset>(Lua+enemy+"_SkillPolicy.lua.txt");
+        var sounds = data.FindProperty("normalAttackHitSounds");
+        sounds.arraySize = 3;
+        for (int i=0;i<3;i++)
+            sounds.GetArrayElementAtIndex(i).objectReferenceValue =
+                Load<AudioClip>("Assets/Art/AudioClips/武器/Hit/AudioClip/SFX_Common_Hit_Mech_Short_0"+(i+1)+".wav");
+        data.FindProperty("normalAttackHitVolume").floatValue = .22f;
+        data.ApplyModifiedPropertiesWithoutUndo();
+        var script = Load<TextAsset>(Lua+enemy+"_Skills.lua.txt");
+        var anims = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath("2df7ea83321914a419f4812b7a83e0bd"))
+            .OfType<AnimationClip>().Where(a=>a.name.StartsWith("Soldier_RedWinterYoheki_AR_"))
+            .ToDictionary(a=>a.name.Substring("Soldier_RedWinterYoheki_AR_".Length));
+        var obj = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            if (!obj.TryGetComponent<PlayableDirector>(out var director)) director = obj.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var muzzle = obj.transform.Find(point+"/Generic_Shoot_Muzzle").gameObject;
+            muzzle.SetActive(false);
+            foreach (string key in new[]{"NormalAttacking","Skill","EX","Talent"})
+            {
+                bool normal = key=="NormalAttacking", talent = key=="Talent";
+                string pose = key=="Skill" ? "Kneel_" : "Stand_";
+                var start = anims[pose+(talent?"Reload":normal?"Attack_Ing":"Attack_Start")];
+                var tl = Timeline(dir+"Timelines/"+key+".playable",director,start);
+                var track = tl.GetOutputTracks().OfType<AnimationTrack>().Single();
+                void Append(string suffix)
+                {
+                    var a = anims[pose+suffix];
+                    double at = track.end;
+                    var c = track.CreateClip(a);
+                    c.start = at;
+                    c.duration = a.length;
+                }
+                if (talent)
+                {
+                    Event(tl,script,"talent","",.55);
+                    Sound(tl,"SFX_Common_AR_CH0220_Reload_01",.30f,.1);
+                }
+                else
+                {
+                    if (!normal) Append("Attack_Ing");
+                    if (key=="EX") Append("Attack_Ing");
+                    Append(normal?"Attack_Delay":"Attack_End");
+                    // 每条 AR 音频是完整三连发。按动作帧安排三次枪焰与子弹，音频每轮只播一次。
+                    double t = normal ? .01 : 25/30d;
+                    var bursts = key=="EX"?new[]{t,t+20/30d}:new[]{t};
+                    var shots = bursts.SelectMany(x=>new[]{x,x+4/30d,x+7/30d}).ToArray();
+                    Event(tl,script,"fire",point,shots);
+                    Flash(tl,director,muzzle,.072,shots);
+                    Sound(tl,normal?"SFX_Common_AR_01":key=="Skill"?"SFX_Common_AR_02":"SFX_Common_AR_03",.37f,bursts);
+                }
+                var meta = tl.CreateTrack<BehaviorTimelineMetaTrack>(null,"Playback").CreateDefaultClip();
+                meta.duration = track.end;
+                if (normal) ((BehaviorTimelineMetaClipAsset)meta.asset).wrapMode = WrapMode.Loop;
+                EditorUtility.SetDirty(meta.asset);
+                unit.BehaviorClips.RemoveAll(c=>c && c.name==key);
+                Export(tl,director,dir+"BehaviorClips/"+key+".asset",unit);
+            }
+            PrefabUtility.SaveAsPrefabAsset(obj,path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(obj); }
+        EditorUtility.SetDirty(unit);
+        AssetDatabase.SaveAssets();
+        return string.Join(",",unit.BehaviorClips.Select(c=>c.name));
+    }
+
     public static string Run()
     {
         if (Application.isPlaying) throw new Exception("请退出播放模式");

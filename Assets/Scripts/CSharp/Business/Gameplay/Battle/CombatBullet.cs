@@ -55,6 +55,7 @@ namespace Business.Gameplay.Battle
         private BattleUnitState attacker;
         // 命中效果 ID，0 表示只做表现。
         private int hitEffectId;
+        private bool grantsAttackEnergy;
         // 共用子弹预制体时，命中音效只借用本次发射者的配置。
         private AudioClip[] hitSounds;
         private float hitVolume;
@@ -155,6 +156,8 @@ namespace Business.Gameplay.Battle
             currentSpeed = speedOverride > 0f ? speedOverride : moveSpeed;
             attacker = shooter;
             this.hitEffectId = hitEffectId;
+            // 角色沿用原先的命中回能。敌方技能也用实弹，必须在出膛时区分，避免技能额外回能。
+            grantsAttackEnergy = shooter != null && (shooter.Camp == BattleCamp.Character || shooter.CastingSkillId == 0);
             this.controller = controller;
             effectLevel = hitEffectId > 0 && shooter != null
                 ? new EffectActivationContext(hitEffectId, controller, shooter, null).Level : 1;
@@ -210,6 +213,7 @@ namespace Business.Gameplay.Battle
             // 池中常驻子弹不得保活来源单位、GAS、战斗或命中目标。
             attacker = null;
             hitEffectId = 0;
+            grantsAttackEnergy = false;
             hitSounds = null;
             hitVolume = 0f;
             controller = null;
@@ -259,7 +263,8 @@ namespace Business.Gameplay.Battle
                     AudioManager.Instance.AudioPlay(clip, Core.Base.AudioType.Sound, null, volumeMultiplier: hitVolume);
                 }
                 // 命中回能（表驱动 2026-10-28：攻击者普攻技能行 energyGain，配 0 不回能）+ 击杀归属
-                if (attacker != null && attacker.IsAlive && attacker.MaxEnergy > 0)
+                if (grantsAttackEnergy && attacker != null && attacker.IsAlive && attacker.MaxEnergy > 0 &&
+                    (attacker.Camp == BattleCamp.Character || (target != null && target.IsAlive && target.Camp != attacker.Camp)))
                 {
                     int hitGain = attacker.Stats.NormalAtkId > 0
                         && BattleDataModule.TryGetSkillEnergyGain(attacker.Stats.NormalAtkId, out int gain) ? gain : 0;
@@ -267,7 +272,7 @@ namespace Business.Gameplay.Battle
                         controller.Resources.AddEnergy(attacker, hitGain);
                 }
                 // 命中效果（2026-11-04）：把实际命中单位作为显式目标结算伤害/效果
-                if (hitEffectId > 0 && target != null && attacker != null)
+                if (hitEffectId > 0 && target != null && attacker != null && target.Camp != attacker.Camp)
                 {
                     controller?.Effects.Execute(hitEffectId, attacker, target, effectLevel);
                 }

@@ -105,7 +105,7 @@ namespace Business.Gameplay.Unit
         /// <summary>解析角色声明的效果依赖列表，非法 ID 作为配置错误拒绝。</summary>
         /// <param name="raw">逗号分隔的效果 ID 列。</param>
         /// <returns>效果 ID 数组；空配置返回空数组。</returns>
-        private static int[] ParseIdList(string raw)
+        internal static int[] ParseIdList(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return Array.Empty<int>();
             string[] parts = raw.Split(',');
@@ -114,7 +114,7 @@ namespace Business.Gameplay.Unit
             {
                 string token = part.Trim();
                 if (!int.TryParse(token, out int id) || id <= 0)
-                    throw new FormatException($"角色效果依赖含非法 ID：'{token}'。");
+                    throw new FormatException($"单位效果依赖含非法 ID：'{token}'。");
                 ids.Add(id);
             }
             return ids.ToArray();

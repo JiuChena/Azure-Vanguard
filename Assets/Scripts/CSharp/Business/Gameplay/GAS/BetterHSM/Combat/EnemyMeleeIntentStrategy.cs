@@ -8,7 +8,7 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
     /// 敌人意图策略（无状态，可全体共享，④ 感知能力按阵营调用）：路径阻挡语义——向目标点机动途中，
     /// 仅当有角色挡在去路上（位于「当前位置→移动目的地」线段上、垂距 ≤ 阻挡半径 📐0.8 占位）才停下
     /// 攻击最近阻挡者；不在去路上的角色无视、继续走（索敌范围（range 列）外的远处角色不算阻挡）；守点进索敌范围
-    /// 则改打守点；都无则路线制机动——沿配给路点（unit.Route）依次推进，严格走点、无视障碍、聚堆为
+    /// 也不攻击守点，抵达后按守点逻辑结算。未遇阻挡时沿配给路点（unit.Route）依次推进，严格走点、无视障碍、聚堆为
     /// 设计预期；停走距离 = 索敌范围（range 列）+ 每单位随机偏移（unit.StopRange），同种敌人停在略有差异的半径、聚堆点错开；
     /// 路点进度由 unit.RouteIndex 持有（抵达即前移、单调不减），途中停走/目标死后从当前
     /// 路点继续、走完转守点。
@@ -76,11 +76,12 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
         // 且已进入自身索敌范围（range 列）（三者齐备才算「撞上挡路人」）。
         // 索敌距离条件不可省——垂距只界定「挡路」，不保证够得着：远处挡路者若照锁，敌人会停走进不了的
         // 攻击态永久钉死；无视继续走、逼近进索敌范围自然命中本分支。命中者取离自身最近（多个阻挡先打贴脸的）。
-        private static BattleUnitState FindPathBlocker(BattleUnitState unit, Vector3 destination, BattleIntentContext context)
+        internal static BattleUnitState FindPathBlocker(BattleUnitState unit, Vector3 destination, BattleIntentContext context)
         {
             Vector3 origin = unit.Position;
             Vector3 segment = destination - origin;
             float segmentLengthSq = segment.sqrMagnitude;
+            if (segmentLengthSq <= WaypointArriveDistSq) return null;
             float blockRadius = unit.Stats.BlockRadius > 0f ? unit.Stats.BlockRadius : DefaultBlockRadius;
             float radiusSq = blockRadius * blockRadius;
             float rangeSq = unit.StopRange * unit.StopRange;

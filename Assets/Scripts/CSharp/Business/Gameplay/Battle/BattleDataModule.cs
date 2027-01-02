@@ -151,6 +151,7 @@ namespace Business.Gameplay.Battle
             if (!CacheWaves(stageId)) allOk = false;
 
             // 波次涉及的敌人：战斗数值（编组 → 行 → 时间点条目；同 id 可多等级，按 (id, 等级) 去重）
+            var effectIds = new HashSet<int>();
             if (waveCache.TryGetValue(stageId, out List<WaveGroup> groups))
             {
                 HashSet<(string EnemyId, int Level)> enemyKeys = new HashSet<(string, int)>();
@@ -170,6 +171,8 @@ namespace Business.Gameplay.Battle
 
                 foreach ((string enemyId, int level) in enemyKeys)
                 {
+                    if (enemyTable.TryGet(enemyId, out EnemyRow enemy))
+                        foreach (int id in CharacterRow.ParseIdList(enemy.EffectIds)) effectIds.Add(id);
                     string statsKey = EnemyCacheKey(enemyId, level);
                     if (statsCache.ContainsKey(statsKey)) continue;
                     if (!TryCacheEnemy(enemyId, level)) allOk = false;
@@ -179,7 +182,6 @@ namespace Business.Gameplay.Battle
             // 专属内容在战斗准备阶段按编队依赖准备，通用内容由目录常驻复用。
             if (allOk)
             {
-                var effectIds = new HashSet<int>();
                 for (int i = 0; i < unitIds.Count; i++)
                     if (characterTable.TryGet(unitIds[i], out CharacterRow row))
                         foreach (int effectId in row.EffectIdList) effectIds.Add(effectId);
@@ -326,7 +328,9 @@ namespace Business.Gameplay.Battle
                 row.MoveSpeed, row.AtkInterval, row.Range,
                 DefaultMoveRotateSpeed, row.RotateNode,
                 row.BulletSpread, row.HeadNode, row.StopLateralOffset, row.BlockRadius, row.GuardPointDamage,
-                maxEnergy: 0, energyRecharge: 1f, normalAtkId: row.NormalAtkId,
+                maxEnergy: row.MaxEnergy, energyRecharge: 1f, normalAtkId: row.NormalAtkId,
+                skillEId: row.SkillEId, skillQId: row.SkillQId,
+                talentSkillId: row.TalentSkillId, talentSkillLevel: row.TalentSkillId > 0 ? 1 : 0,
                 isBoss: !string.IsNullOrWhiteSpace(row.IsBoss),
                 attackAttribute: row.AttackAttribute, armorAttribute: row.ArmorAttribute);
 

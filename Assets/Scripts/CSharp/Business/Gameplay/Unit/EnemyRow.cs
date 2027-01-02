@@ -84,6 +84,12 @@ namespace Business.Gameplay.Unit
         [Key("normalAtkId")]
         public int NormalAtkId;
 
+        [Key("skillEId")] public int SkillEId;
+        [Key("skillQId")] public int SkillQId;
+        [Key("talentSkillId")] public int TalentSkillId;
+        [Key("maxEnergy")] public int MaxEnergy;
+        [Key("effectIds")] public string EffectIds;
+
         // 暴击率（0~1 小数）；v1 敌人不暴击，列先备
         [Key("critRate")]
         public float CritRate;

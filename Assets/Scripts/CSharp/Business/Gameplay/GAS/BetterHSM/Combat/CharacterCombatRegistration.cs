@@ -5,7 +5,7 @@ using Business.Gameplay.Battle;
 
 namespace Business.Gameplay.GAS.BetterHSM.Combat
 {
-    /// <summary>创建角色战斗状态图的固定注册方案：站姿循环 7 叶 + 门控 + 门控标脏入口注册，含复活回流。
+    /// <summary>创建角色战斗状态图的固定注册方案：站姿循环与技能 + 门控 + 门控标脏入口注册，含复活回流。
     /// 完成度规则（2026-10-20 拍板）：Idle/Move 可随时中断；分段状态（收势/攻击三段/倒地）必须播完一轮
     /// 才放行转移（SegmentFinished gate），其中循环攻击段按 80% 口径——圈内进度过八成即计一轮完成，
     /// 转出（含收招）不再死等整圈；仅 Downed 立即倒地豁免（priority 50，不读完成度 gate）；
@@ -19,27 +19,32 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
         /// <returns>已进入 Idle 初始状态的角色 BetterHSM 运行时包装。</returns>
         public static BetterHSMAbilityContext Create(AbilityOwnerContext ownerContext)
         {
-            // 创建当前实体独有的状态上下文和状态机。
-            CharacterCombatStateContext context = new CharacterCombatStateContext(ownerContext);
-            BetterHSM<CharacterCombatStateContext> betterHsm = new BetterHSM<CharacterCombatStateContext>(context);
+            return BuildCombatGraph(ownerContext, new CharacterCombatStateContext(ownerContext), false);
+        }
 
-            // 站姿循环 7 叶：Idle/Move 可中断；收势、攻击三段、倒地为分段状态（完成度 gate）。
-            CombatIdleState<CharacterCombatStateContext> idleState = new CombatIdleState<CharacterCombatStateContext>();
-            CombatMoveState<CharacterCombatStateContext> moveState = new CombatMoveState<CharacterCombatStateContext>();
-            CombatMoveEndState<CharacterCombatStateContext> moveEndState = new CombatMoveEndState<CharacterCombatStateContext>();
-            CombatAttackStartState<CharacterCombatStateContext> attackStartState = new CombatAttackStartState<CharacterCombatStateContext>();
-            CombatAttackingState<CharacterCombatStateContext> attackingState = new CombatAttackingState<CharacterCombatStateContext>();
-            CombatAttackEndState<CharacterCombatStateContext> attackEndState = new CombatAttackEndState<CharacterCombatStateContext>();
-            CombatDeathState<CharacterCombatStateContext> deathState = new CombatDeathState<CharacterCombatStateContext>();
+        // 双方共享分段、技能和天赋门控。敌方从移动开始，索敌仍由路径阻挡策略负责。
+        internal static BetterHSMAbilityContext BuildCombatGraph<TContext>(
+            AbilityOwnerContext ownerContext, TContext context, bool startMoving) where TContext : CombatStateContext
+        {
+            BetterHSM<TContext> betterHsm = new BetterHSM<TContext>(context);
+
+            // 站姿循环与技能：Idle/Move 可中断；收势、攻击三段、倒地为分段状态（完成度 gate）。
+            CombatIdleState<TContext> idleState = new CombatIdleState<TContext>();
+            CombatMoveState<TContext> moveState = new CombatMoveState<TContext>();
+            CombatMoveEndState<TContext> moveEndState = new CombatMoveEndState<TContext>();
+            CombatAttackStartState<TContext> attackStartState = new CombatAttackStartState<TContext>();
+            CombatAttackingState<TContext> attackingState = new CombatAttackingState<TContext>();
+            CombatAttackEndState<TContext> attackEndState = new CombatAttackEndState<TContext>();
+            CombatDeathState<TContext> deathState = new CombatDeathState<TContext>();
 
             // 技能态（2026-10-27 用户口径：按行为表现有 clip 分配状态——现有技能 clip 即 Skill/EX 单段）
-            CombatSkillState<CharacterCombatStateContext> skillState = new CombatSkillState<CharacterCombatStateContext>();
+            CombatSkillState<TContext> skillState = new CombatSkillState<TContext>();
 
             // 天赋态（2026-11-05）：进场播一次 Talent clip；Once 段，播完才放行，Attack/Skill/Move 不可打断
-            CombatTalentState<CharacterCombatStateContext> talentState = new CombatTalentState<CharacterCombatStateContext>();
+            CombatTalentState<TContext> talentState = new CombatTalentState<TContext>();
 
             // 注册状态节点；转移条件全部是图接线闭包，纯读上下文决策标志与分段完成度。
-            StateGraphBuilder<CharacterCombatStateContext> graph = betterHsm.BeginBuild();
+            StateGraphBuilder<TContext> graph = betterHsm.BeginBuild();
             graph.AddState(idleState).AddState(moveState).AddState(moveEndState)
                 .AddState(attackStartState).AddState(attackingState).AddState(attackEndState).AddState(deathState)
                 .AddState(skillState).AddState(talentState);
@@ -110,7 +115,8 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
             // 启用八叶中断门控：感知能力写标志并标脏、分段状态完成自标脏后，下帧才评估本层中断。
             graph.EnableInterruptGating(idleState, moveState, moveEndState,
                 attackStartState, attackingState, attackEndState, deathState, skillState, talentState);
-            graph.Build(idleState);
+            if (startMoving) graph.Build(moveState);
+            else graph.Build(idleState);
 
             // 门控标脏入口：感知能力写完决策标志后经此触发各门控层 MarkDirty（闭包绕开泛型擦除，随 HSM 能力销毁）。
             ownerContext.Register(new HSMGateRuntimeData(new Action[]
@@ -126,7 +132,7 @@ namespace Business.Gameplay.GAS.BetterHSM.Combat
                     () => talentState.MarkDirty(),
                 }));
 
-            return new BetterHSMAbilityContext<CharacterCombatStateContext>(context, betterHsm);
+            return new BetterHSMAbilityContext<TContext>(context, betterHsm);
         }
     }
 }

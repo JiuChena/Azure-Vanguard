@@ -24,16 +24,18 @@ namespace Business.Gameplay.Battle
         {
             if (ownerContext == null
                 || !ownerContext.TryGet(out BehaviorAbilityRuntimeData behavior)
-                || !(behavior.UnitConfig is CharacterUnitConfig config)
-                || config.NormalAttackBulletPrefab == null)
+                || behavior.UnitConfig == null
+                || behavior.UnitConfig.NormalAttackBulletPrefab == null)
             {
-                Debug.LogError("普攻发射失败，角色配置缺少普攻子弹预制体。", owner);
+                Debug.LogError("普攻发射失败，单位配置缺少普攻子弹预制体。", owner);
                 return;
             }
 
             // 按枪口位姿直接出池，由已有子弹逻辑接管飞行和命中。
+            UnitConfig config = behavior.UnitConfig;
+            ownerContext.TryGet(out BattleUnitRuntimeData data);
             Spawn(config.NormalAttackBulletPrefab.gameObject, owner, ownerContext, position, rotation, scale,
-                config.NormalAttackHitEffectId, config.NormalAttackHitSounds, config.NormalAttackHitVolume);
+                config.ShotEffect(data?.Unit), config.NormalAttackHitSounds, config.NormalAttackHitVolume);
         }
 
         /// <summary>

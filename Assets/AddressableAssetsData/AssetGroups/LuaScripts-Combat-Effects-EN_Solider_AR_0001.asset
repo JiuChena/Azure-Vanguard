@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: LuaScripts-Combat-Effects-EN_Solider_AR_0001
+  m_EditorClassIdentifier: 
+  m_GroupName: LuaScripts-Combat-Effects-EN_Solider_AR_0001
+  m_Data:
+    m_SerializedData: []
+  m_GUID: 24a5d8d9cd5021741b0923918ed3ef17
+  m_SerializeEntries:
+  - m_GUID: 1bceff27e153cc0419a4dfc2f69c084d
+    m_Address: Effects/EN_Solider_AR_0001/Round
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6b9568e2963f89843a5a5054c57a1101
+    m_Address: Effects/EN_Solider_AR_0001/SkillRound
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 84f9a3497964aea459ebff7e442f5813
+    m_Address: Effects/EN_Solider_AR_0001/DigIn
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: bd424d4a3e5db754bb0bab109a8b9154, type: 2}
+    - {fileID: 11400000, guid: 193d469d5de8619419ccc4b6d1fab0b3, type: 2}
