@@ -7,16 +7,14 @@ namespace Business.Gameplay.Unit
     [MessagePackObject]
     public sealed class EffectParameterRow : IConfigTableRow<string>
     {
-        // 导出行主键，固定为 effectId.key.level。
+        // 导出行主键，固定为 effectId.key。
         [Key("paramId")] public string ParamId;
         // 参数所属的效果编号。
         [Key("effectId")] public int EffectId;
         // 大小写敏感的参数名。
         [Key("key")] public string Key;
-        // 参数等级；零表示所有等级共用。
-        [Key("level")] public int Level;
-        // 参数数值，保持配置中的精度与量纲。
-        [Key("value")] public float Value;
+        // 单值各级共用，多值用英文逗号分隔，从 1 级连续排列。
+        [Key("values")] public string Values;
 
         /// <summary>导出的参数行编号作为配置表主键。</summary>
         [IgnoreMember] public string PrimaryKey => ParamId;

@@ -16,7 +16,7 @@ updated: 2026-12-19
 
 角色成长为 `Excel/Growth/<角色ID>_BaseStatsTable.xlsx`，文件名=页签名，顶层全部非锁文件自动转换。统一80级；角色主表无成长值/攻击周期/成长表名/版本。逐级成长按需读取，当前等级基础快照持久化，不把几百张成长表预热。战前只收集参战角色。固定移速/距离在主表，攻击时序在BE。
 
-技能只含冷却/能量等骨架；效果参数按(effectId,key,level)查询。全部专属依赖集中CharacterTable.effectIds，BE附加器只配置效果ID。当前内容、宿主与结算均为C#，Lua另阶段接入。表更新需要业务显式InvalidateSnapshots，不等同重新导出就自动清派生快照。
+技能表提供冷却和能量等基础字段。EffectParameterTable 每个 `effectId.key` 一行，`values` 用英文逗号分隔各等级数值，单值各级共用。运行时按 `(effectId,key,level)` 查询。角色依赖集中在 CharacterTable.effectIds，BE 附加器只配置效果 ID，Lua 消费命名参数。改表后重新导出，按需调用 InvalidateSnapshots 刷新派生快照。
 
 ## 管线全景
 

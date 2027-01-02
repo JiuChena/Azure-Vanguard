@@ -6,6 +6,13 @@ import openpyxl
 character = Path("Assets/Module/Unit/Character/Excel")
 effects = Path("Assets/Module/Effects/Excel")
 
+# 历史迁移脚本只支持旧版逐级表，必须在改写任何工作簿之前检查。
+source = openpyxl.load_workbook(effects / "EffectParameterTable.xlsx", read_only=True)
+legacy = source.worksheets[0]["D1"].value == "level"
+source.close()
+if not legacy:
+    raise SystemExit("This migration requires the legacy per-level parameter table.")
+
 
 def update(path, rows):
     book = openpyxl.load_workbook(path)

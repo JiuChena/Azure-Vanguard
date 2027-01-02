@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {FileBlob, SpreadsheetFile} from "@oai/artifact-tool";
+import {FileBlob, SpreadsheetFile, Workbook} from "@oai/artifact-tool";
 
 // 在工程根目录运行。默认在 Temp 中预览，确认后加 --apply 更新工作簿。
 // 仅处理下列正式页，保留已有字段、归档页和手写技能说明。
@@ -39,7 +39,7 @@ function costs(s){
  return s.split(",").map(t=>{const [id,n]=t.split(":");assert.ok(items.has(id),id);return items.get(id)+"×"+n;}).join("、");
 }
 
-// 说明中的数值从本行读取。百分数只改变显示方式，原值保持不变。
+// 参数表每行一个命名参数。--parameters 只处理这一本，旧版按等级分行的工作簿先合并。
 const meaning={
  "2210101.flatDamage":"夏普攻每发额外造成@点固定伤害。",
  "2210101.multiplier":"夏普攻每发按攻击力的%计算伤害，另加固定伤害。",
@@ -67,18 +67,72 @@ const meaning={
  "9010101.flatDamage":"敌人近战每次命中额外造成@点固定伤害。"
 };
 function parameter(r,i){
- const key=r.effectId+"."+r.key, sentence=meaning[key];
- assert.equal(r.paramId,key+"."+r.level);
- assert.ok(sentence,key);
+ const sentence=meaning[r.paramId];
+ assert.equal(r.paramId,r.effectId+"."+r.key);
+ assert.ok(sentence,r.paramId);
  const [,left,mark,right]=sentence.match(/^(.*?)([%@~])(.*)$/);
- const num=mark==="@"?r.value:r.value*100;
- const text=fmt(num)+(mark==="%"?"%":"");
- const value=mark==="@"?"E"+i:"ROUND(E"+i+"*100,4)";
- return {label:(r.level===0?"各级共用":r.level+"级")+"｜"+left+text+right,
-   formula:'=IF(D'+i+'=0,"各级共用",D'+i+'&"级")&"｜'+left+'"&'+value+'&"'+(mark==="%"?"%":"")+right+'"'};
+ const nums=String(r.values).split(",");
+ assert.ok(nums.every(n=>n.trim()&&Number.isFinite(Number(n))));
+ const scale=mark==="@"?1:100, unit=mark==="%"?"%":"";
+ const display=n=>fmt(Number(n)*scale)+unit;
+ const text=nums.length===1?"各级共用｜"+left+display(nums[0])+right:
+   "1～"+nums.length+"级｜"+left+display(nums[0])+"～"+display(nums.at(-1))+right;
+ const cell="D"+i;
+ const count='LEN('+cell+')-LEN(SUBSTITUTE('+cell+'&",",",",""))';
+ const first='LEFT('+cell+',FIND(",",'+cell+'&",")-1)';
+ const last='TRIM(RIGHT(SUBSTITUTE(","&'+cell+',",",REPT(" ",LEN('+cell+'))),LEN('+cell+')))';
+ const number=x=>'ROUND('+x+'*'+scale+',4)&"'+unit+'"';
+ const formula='=IF('+count+'=0,"各级共用","1～"&('+count+'+1)&"级")&"｜'+left+'"&'+number(first)
+   +'&IF('+count+'=0,"","～"&'+number(last)+')&"'+right+'"';
+ return {label:text,formula};
+}
+
+// 迁移只合并连续等级，兼顾原有单精度读数和数据来源。
+function compact(source){
+ assert.equal(source.worksheets.items.length,1);
+ const sheet=source.worksheets.getItemAt(0);
+ const rows=sheet.getUsedRange().values;
+ if(rows[0][3]==="values")return source;
+ assert.deepEqual(rows[0],["paramId","effectId","key","level","value","#descZh","#source"]);
+ const groups=new Map();
+ for(const [old,id,key,level,value,,origin] of rows.slice(3)){
+   const pk=id+"."+key;
+   assert.equal(old,pk+"."+level);
+   assert.ok(Number.isFinite(value)&&Number.isInteger(level)&&level>=0,old);
+   if(!groups.has(pk))groups.set(pk,{id,key,origin,levels:new Map()});
+   const group=groups.get(pk);
+   assert.equal(origin,group.origin);
+   assert.ok(!group.levels.has(level),old);
+   const n=Math.fround(value);
+   let digits=1;
+   while(Math.fround(Number(n.toPrecision(digits)))!==n)digits++;
+   group.levels.set(level,String(Number(n.toPrecision(digits))));
+ }
+ const data=[["paramId","effectId","key","values","#descZh","#source"],
+   ["string","int","string","string","string","string"],Array(6).fill("")];
+ for(const [pk,{id,key,levels,origin}] of groups){
+   const values=Array.from({length:levels.size},(_,j)=>levels.get(levels.size===1?0:j+1));
+   assert.ok(values.every(v=>v!==undefined),pk);
+   if(pk==="2090301.atkBonus"){
+     assert.equal(new Set(values).size,1);
+     values.length=1;
+   }
+   data.push([pk,id,key,values.join(","),"",origin]);
+ }
+ const order=[...new Set(data.slice(3).map(row=>Math.floor(row[1]/10000)))];
+ const sorted=data.slice(3).sort((a,b)=>order.indexOf(Math.floor(a[1]/10000))-order.indexOf(Math.floor(b[1]/10000))||a[1]-b[1]);
+ const book=Workbook.create();
+ const tab=book.worksheets.add(sheet.name);
+ tab.getRange("D4:D"+data.length).setNumberFormat("@");
+ tab.getRange("A1:F"+data.length).values=[...data.slice(0,3),...sorted];
+ tab.getRange("A1:F1").format.fill="#233746";
+ tab.getRange("A1:F1").format.font={bold:true,color:"#FFFFFF"};
+ tab.getRange("A2:F2").format.fill="#E4EBF0";
+ tab.getRange("A3:F3").format.fill="#F2F5F7";
+ return book;
 }
 const headers={
- EffectParameterTable:["参数主键，格式为效果ID.参数名.等级","所属效果ID","脚本读取的参数名","技能等级，0表示各级共用","实际数值，比例用小数","原始数据来源，不导出"],
+ EffectParameterTable:["参数主键，格式为效果ID.参数名","所属效果ID","脚本读取的参数名","单值共用，多值从1级起用英文逗号分隔。比例填小数。","中文效果说明（随数值更新，不导出）","原始数据来源，不导出"],
  CharacterSkillLevelTable:["目标等级，1为解锁天赋，2至10为技能升级","消耗材料及数量，按物品ID填写"],
  CharacterSkillTable:["技能ID","技能名","技能类型（普攻、小技能、大招、天赋）","等级上限","冷却时间（秒）","每次释放消耗的能量","基础回能值，普攻按命中计算","施放前是否需要目标","中文描述（不导出）。成长数值按1级至满级列出。","游戏内英文说明模板，引用技能字段和效果参数","技能图标","旧数据迁移说明，不导出"],
  EffectsTable:["效果ID，同一单位内唯一","效果名称","对应的 Lua 模块路径","所属角色ID，通用效果留空","生效方式（瞬时、限时、常驻）","持续时间（秒），非限时效果填0","重复施加（忽略、刷新、叠层并刷新）","叠层上限，不可叠加时填1","检查间隔（秒），0表示关闭周期检查","是否在面板显示状态图标","面板图标地址，空则使用默认图标","中文描述（不导出）。成长数值按1级至满级列出。","游戏内英文效果说明","旧数据迁移说明，不导出","战斗状态栏图标地址，空则不显示"]
@@ -152,7 +206,7 @@ function update(tab){
  const n=rows.length, labels=rows[0];
  if(headers[title]){
    rows[2]=headers[title].slice();
-   if(["EffectParameterTable","CharacterSkillLevelTable"].includes(title)&&labels.includes("#descZh"))
+   if(title==="CharacterSkillLevelTable"&&labels.includes("#descZh"))
      rows[2].splice(labels.indexOf("#descZh"),0,"");
    assert.equal(rows[2].length,labels.length);
  }
@@ -169,7 +223,7 @@ function update(tab){
  }
  let index=labels.indexOf("#descZh");
  const add=index<0;
- if(add)index=title==="EffectParameterTable"?5:labels.includes("desc")?labels.indexOf("desc"):labels.length;
+ if(add)index=labels.includes("desc")?labels.indexOf("desc"):labels.length;
  const notes=rows.slice(3).map((row,k)=>{
    const value=note(title,Object.fromEntries(labels.map((key,j)=>[key,row[j]])),k+4);
    const result=typeof value==="string"?{label:value}:value;
@@ -181,7 +235,7 @@ function update(tab){
  if(add)for(let j=labels.length-1;j>=index;j--){
    tab.getRangeByIndexes(0,j+1,n,1).copyFrom(tab.getRangeByIndexes(0,j,n,1),"all");
  }
- const caption=title==="EffectParameterTable"?"中文效果说明（随等级和数值更新，不导出）":"中文说明（不导出）";
+ const caption=title==="EffectParameterTable"?headers[title][index]:"中文说明（不导出）";
  const values=["#descZh","string",caption,...notes.map(x=>x.label)];
  rows.forEach((r,i)=>r.splice(index,add?0:1,values[i]));
  const block=tab.getRangeByIndexes(0,index,n,1);
@@ -197,8 +251,11 @@ function update(tab){
 await fs.mkdir(out,{recursive:true});
 const ready=[];
 for(const file of files){
+ const isParameter=file.endsWith("/EffectParameterTable.xlsx");
+ if(process.argv.includes("--parameters")&&!isParameter)continue;
  const sha=await hash(file);
- const book=await load(file);
+ const source=await load(file);
+ const book=isParameter?compact(source):source;
  const expected=book.worksheets.items.map(update);
  book.recalculate();
  const dest=out+"/"+file.split("/").at(-1);
@@ -214,8 +271,7 @@ for(const file of files){
    }
    if(tab.name==="EffectParameterTable"){
      assert.deepEqual(tab.getRangeByIndexes(3,index,rows.length-3,1).formulas,formulas);
-     const sample=rows.findIndex(row=>row[0]==="2090302.multiplier.1")+1;
-     if(sample)console.log((await check.inspect({kind:"table",sheetId:tab.name,range:"D"+sample+":F"+(sample+1),tableMaxRows:2,tableMaxCols:3,maxChars:320})).ndjson);
+     console.log((await check.inspect({kind:"table",sheetId:tab.name,range:"C4:E5",tableMaxRows:2,tableMaxCols:3,maxChars:320})).ndjson);
    }
    if(!tab.name.startsWith("#")&&(!tab.name.startsWith("Wave_")||tab.name.endsWith("0006"))){
      const start=index??rows[0].indexOf("#descZh");
@@ -224,10 +280,13 @@ for(const file of files){
      await fs.writeFile(out+"/"+tab.name+".png",new Uint8Array(await view.arrayBuffer()));
    }
    if(tab.name==="EffectParameterTable"){
-     const sample=rows.findIndex(row=>row[0]==="2090302.multiplier.1")+1;
+     const sample=rows.findIndex(row=>row[0]==="2090302.multiplier")+1;
      if(sample){
-       tab.getRange("E"+sample).values=[[4.5]];check.recalculate();
-       assert.ok(tab.getRange("F"+sample).values[0][0].includes("450%"));
+       const cell=tab.getRange("D"+sample);
+       cell.values=[["4.5,5,6.42"]];check.recalculate();
+       assert.ok(tab.getRange("E"+sample).values[0][0].includes("450%～642%"));
+       cell.values=[["4.5"]];check.recalculate();
+       assert.ok(tab.getRange("E"+sample).values[0][0].startsWith("各级共用｜"));
      }
    }
  }

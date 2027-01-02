@@ -11,8 +11,8 @@ namespace Business.Gameplay.Unit
     {
         // 效果编号到已校验定义的映射。
         private static Dictionary<int, EffectRow> definitions;
-        // 效果编号、参数名、等级到数值的映射。
-        private static Dictionary<(int EffectId, string Key, int Level), float> parameters;
+        // 每个参数只解析一次，数组长度为 1 时各级共用。
+        private static Dictionary<(int EffectId, string Key), float[]> parameters;
         // 合并并发请求的当前加载任务，失败后允许重试。
         private static Task loadTask;
 
@@ -57,26 +57,43 @@ namespace Business.Gameplay.Unit
                     throw new InvalidOperationException($"EffectsTable 效果编号重复：{row.EffectId}。");
             }
 
-            // 三元组与文本主键均查重，参数必须指向已声明的效果。
-            var newParameters = new Dictionary<(int, string, int), float>(parameterRows.Count);
-            var parameterIds = new HashSet<string>(StringComparer.Ordinal);
+            // 主键由效果编号和参数名唯一确定，校验格式后按二元组查重。
+            var newParameters = new Dictionary<(int, string), float[]>(parameterRows.Count);
             for (int i = 0; i < parameterRows.Count; i++)
             {
                 EffectParameterRow row = parameterRows[i];
                 if (row == null || !newDefinitions.ContainsKey(row.EffectId)
-                    || string.IsNullOrWhiteSpace(row.Key) || row.Level < 0
-                    || float.IsNaN(row.Value) || float.IsInfinity(row.Value))
-                    throw new InvalidOperationException($"EffectParameterTable 第 {i + 4} 行的效果引用、参数名、等级或数值无效。");
+                    || string.IsNullOrWhiteSpace(row.Key))
+                    throw new InvalidOperationException($"EffectParameterTable 第 {i + 4} 行的效果引用或参数名无效。");
 
-                string expectedId = row.EffectId.ToString(CultureInfo.InvariantCulture) + "." + row.Key + "." + row.Level.ToString(CultureInfo.InvariantCulture);
-                if (row.ParamId != expectedId || !parameterIds.Add(row.ParamId)
-                    || !newParameters.TryAdd((row.EffectId, row.Key, row.Level), row.Value))
-                    throw new InvalidOperationException($"EffectParameterTable 参数主键不匹配或重复：{row.ParamId}，应为 {expectedId}。");
+                string expectedId = row.EffectId.ToString(CultureInfo.InvariantCulture) + "." + row.Key;
+                if (row.ParamId != expectedId || !newParameters.TryAdd((row.EffectId, row.Key), ParseValues(row)))
+                    throw new InvalidOperationException($"EffectParameterTable 第 {i + 4} 行主键不匹配或重复：{row.ParamId}，应为 {expectedId}。");
             }
 
             // 发布顺序保证定义可查询时，参数已经全部可查询。
             parameters = newParameters;
             definitions = newDefinitions;
+        }
+
+        /// <summary>按等级顺序解析参数，保留空项并报错，避免后续等级错位。</summary>
+        /// <param name="row">已核对主键的效果参数行。</param>
+        /// <returns>单个共用值或从 1 级开始的连续数值。</returns>
+        private static float[] ParseValues(EffectParameterRow row)
+        {
+            if (string.IsNullOrWhiteSpace(row.Values))
+                throw new InvalidOperationException($"EffectParameterTable 参数 {row.ParamId} 的 values 不能为空。");
+
+            string[] parts = row.Values.Split(',');
+            var values = new float[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                    || float.IsNaN(value) || float.IsInfinity(value))
+                    throw new InvalidOperationException($"EffectParameterTable 参数 {row.ParamId} 的第 {i + 1} 项无效：'{parts[i]}'。");
+                values[i] = value;
+            }
+            return values;
         }
 
         /// <summary>拒绝不完整定义及无法由生命周期宿主解释的通用配置。</summary>
@@ -112,29 +129,31 @@ namespace Business.Gameplay.Unit
             return definitions != null && definitions.TryGetValue(effectId, out row);
         }
 
-        /// <summary>查询指定等级的参数，精确等级优先，其次只允许零级共用参数。</summary>
+        /// <summary>单值各级共用，多值按等级取对应项，越界时查询失败。</summary>
         /// <param name="effectId">效果唯一编号。</param>
         /// <param name="key">大小写敏感的参数名。</param>
         /// <param name="level">请求的效果等级；零级仅查询共用参数。</param>
         /// <param name="value">命中的数值；失败时为零，调用方必须检查返回值。</param>
-        /// <returns>精确等级或零级共用参数存在时返回 true。</returns>
+        /// <returns>找到共用值或对应等级的值时返回 true。</returns>
         public static bool TryGetParameter(int effectId, string key, int level, out float value)
         {
             value = 0f;
-            if (parameters == null || string.IsNullOrEmpty(key) || level < 0) return false;
-            return parameters.TryGetValue((effectId, key, level), out value)
-                || (level != 0 && parameters.TryGetValue((effectId, key, 0), out value));
+            if (parameters == null || string.IsNullOrEmpty(key) || level < 0
+                || !parameters.TryGetValue((effectId, key), out float[] values)) return false;
+            if (values.Length != 1 && (level == 0 || level > values.Length)) return false;
+            value = values[values.Length == 1 ? 0 : level - 1];
+            return true;
         }
 
         /// <summary>获取参数，缺失时抛出带效果、参数名和等级的配置错误。</summary>
         /// <param name="effectId">效果唯一编号。</param>
         /// <param name="key">大小写敏感的参数名。</param>
         /// <param name="level">请求的效果等级；零级仅查询共用参数。</param>
-        /// <returns>精确等级或零级共用的参数数值。</returns>
+        /// <returns>该等级的数值或各级共用值。</returns>
         public static float GetParameter(int effectId, string key, int level)
         {
             if (TryGetParameter(effectId, key, level, out float value)) return value;
-            throw new InvalidOperationException($"效果参数缺失或未加载：effectId={effectId}，key={key}，level={level}；只允许精确等级或 level=0 共用值。");
+            throw new InvalidOperationException($"效果参数未加载、缺失或等级越界：effectId={effectId}，key={key}，level={level}。");
         }
 
         #endregion
