@@ -1,0 +1,921 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4729dab1b065fe941aa6d4f9dd582add, type: 3}
+  m_Name: EX
+  m_EditorClassIdentifier: 
+  trackData:
+  - rid: 5985489549937606965
+  - rid: 5985489549937606966
+  - rid: 5985489549937606967
+  - rid: 5985489549937606968
+  - rid: 5985489549937606969
+  playbackSettings:
+    duration: 4.9333334
+    wrapMode: 1
+    speedMultiplier: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 5985489549937606965
+      type: {class: AnimationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        segments:
+        - authoringTrackName: Animation
+          clip: {fileID: -3538833696022911555, guid: fb3ee1246be6b86428ecfc36a1e6faf2,
+            type: 3}
+          crossFadeDuration: 0
+          layer: 0
+          startTime: 0
+        logPlayback: 0
+    - rid: 5985489549937606966
+      type: {class: EventTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 10
+        events:
+        - authoringTrackName: aim
+          time: 0.01
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: aim
+        logEvents: 0
+    - rid: 5985489549937606967
+      type: {class: ActivationTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: -100
+        tracks:
+        - trackName: FX_CH0167_Ex01_Muzzle_01
+          targetPath: FX_CH0167_Ex01_Muzzle_01
+          postPlaybackState: 1
+          intervals:
+          - {x: 0.46666667, y: 2.6266668}
+        - trackName: FX_CH0167_Ex01_Muzzle_02
+          targetPath: FX_CH0167_Ex01_Muzzle_02
+          postPlaybackState: 1
+          intervals:
+          - {x: 1.1, y: 3}
+        - trackName: FX_CH0167_Ex01_Muzzle_03
+          targetPath: FX_CH0167_Ex01_Muzzle_03
+          postPlaybackState: 1
+          intervals:
+          - {x: 2.2666667, y: 4.036667}
+        - trackName: FX_CH0167_Ex01_Shot_Particle
+          targetPath: FX_CH0167_Ex01_Shot_Particle
+          postPlaybackState: 1
+          intervals:
+          - {x: 0, y: 4.03}
+        - trackName: FX_CH0167_Ex01_Buff_Start
+          targetPath: FX_CH0167_Ex01_Buff_Start
+          postPlaybackState: 1
+          intervals:
+          - {x: 3.3333333, y: 4.9333334}
+    - rid: 5985489549937606968
+      type: {class: HitboxTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 20
+        hitboxes:
+        - authoringTrackName: exHit
+          name: exHit
+          startTime: 0.46666667
+          duration: 0.15
+          shape: 1
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 8.5, y: 8.5, z: 8.5}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: exHit
+        - authoringTrackName: exHit
+          name: exHit
+          startTime: 0.62666667
+          duration: 0.15
+          shape: 1
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 8.5, y: 8.5, z: 8.5}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: exHit
+        - authoringTrackName: exHit
+          name: exHit
+          startTime: 1.1
+          duration: 0.15
+          shape: 1
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 8.5, y: 8.5, z: 8.5}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: exHit
+        - authoringTrackName: exHit
+          name: exHit
+          startTime: 1.26
+          duration: 0.15
+          shape: 1
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 8.5, y: 8.5, z: 8.5}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: exHit
+        - authoringTrackName: exHit
+          name: exHit
+          startTime: 2.2666667
+          duration: 0.15
+          shape: 1
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 8.5, y: 8.5, z: 8.5}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: exHit
+        - authoringTrackName: exHit
+          name: exHit
+          startTime: 2.4266667
+          duration: 0.15
+          shape: 1
+          referenceBone: 
+          positionOffset: {x: 0, y: 0, z: 0}
+          rotationOffset: {x: 0, y: 0, z: 0}
+          scaleOffset: {x: 1, y: 1, z: 1}
+          size: {x: 8.5, y: 8.5, z: 8.5}
+          luaScript: {fileID: 4900000, guid: 81b85a9f550a4c24fab3dc898dd48962, type: 3}
+          luaEntry: exHit
+        targetLayerMask:
+          serializedVersion: 2
+          m_Bits: 4294967295
+        maxOverlapResults: 16
+        drawGizmos: 1
+        logHitResults: 0
+    - rid: 5985489549937606969
+      type: {class: AudioTrackData, ns: BehaviorEditor, asm: Assembly-CSharp}
+      data:
+        executionOrder: 0
+        tracks:
+        - trackName: SFX_Common_SG_01
+          targetPath: 
+          volume: 0.55
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 73555a68f07c7e640b75cbdd4397785b, type: 3}
+            start: 0.43333333333333335
+            duration: 0.6693423986434937
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Shot_EFX_Add
+          targetPath: 
+          volume: 0.35
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 92d0a43e510036541b9afa153be63d38, type: 3}
+            start: 0.4666666666666667
+            duration: 0.5360090732574463
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_Common_SG_02
+          targetPath: 
+          volume: 0.55
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 5399e81195c95c94ab17f09f53150122, type: 3}
+            start: 1.0666666666666667
+            duration: 0.6693423986434937
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Shot_EFX_Add (1)
+          targetPath: 
+          volume: 0.35
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 92d0a43e510036541b9afa153be63d38, type: 3}
+            start: 1.1
+            duration: 0.5360090732574463
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_Common_SG_03
+          targetPath: 
+          volume: 0.55
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 823ae98cbeff35e46bd8d40a55d77f96, type: 3}
+            start: 2.2333333333333334
+            duration: 0.6693423986434937
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Shot_EFX_Add (2)
+          targetPath: 
+          volume: 0.35
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 92d0a43e510036541b9afa153be63d38, type: 3}
+            start: 2.2666666666666666
+            duration: 0.5360090732574463
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Shot_Add
+          targetPath: 
+          volume: 0.7
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 1403343f3992e274c95c21e262a5a10c, type: 3}
+            start: 0.43333333333333335
+            duration: 0.7851247191429138
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+          - clip: {fileID: 8300000, guid: 1403343f3992e274c95c21e262a5a10c, type: 3}
+            start: 1.0666666666666667
+            duration: 0.7851247191429138
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Shot_Add_Last
+          targetPath: 
+          volume: 0.75
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: f7d1d19b89add994d9eb269ad8beffa2, type: 3}
+            start: 2.2333333333333334
+            duration: 0.9374603033065796
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_Common_SG_Delay_CH0167_02
+          targetPath: 
+          volume: 0.45
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 37e9665880ac966429855002d76bfa4e, type: 3}
+            start: 1.4666666666666666
+            duration: 0.6765533089637756
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Ex_Buff
+          targetPath: 
+          volume: 0.75
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: ef26dd39771736640ae7b1cb4ee283f2, type: 3}
+            start: 3.3
+            duration: 1.148435354232788
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+        - trackName: SFX_CH0167_Add
+          targetPath: 
+          volume: 0.45
+          stereoPan: 0
+          spatialBlend: 0
+          segments:
+          - clip: {fileID: 8300000, guid: 1c27288178405c94bb0c38175b11b408, type: 3}
+            start: 3.3
+            duration: 0.47092971205711365
+            clipIn: 0
+            timeScale: 1
+            loop: 0
+            volume: 1
+            mixInDuration: 0
+            mixOutDuration: 0
+            mixInCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4
+            mixOutCurve:
+              serializedVersion: 2
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 1
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              - serializedVersion: 3
+                time: 1
+                value: 0
+                inSlope: 0
+                outSlope: 0
+                tangentMode: 0
+                weightedMode: 0
+                inWeight: 0
+                outWeight: 0
+              m_PreInfinity: 2
+              m_PostInfinity: 2
+              m_RotationOrder: 4

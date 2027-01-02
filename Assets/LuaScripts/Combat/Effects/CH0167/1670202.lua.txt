@@ -1,0 +1,69 @@
+local api = CS.Business.Gameplay.Battle.LuaEffectApi
+local stat = CS.Business.Gameplay.GAS.Stat.StatType
+local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
+local module = {}
+
+-- 地面范围按水平距离计算，避免地形高度差缩小实际减防圈。
+local function distanceSq(a, b)
+    local dx, dz = a.x - b.x, a.z - b.z
+    return dx * dx + dz * dz
+end
+
+function module.activate(context)
+    context:Apply(context.Source)
+end
+
+function module.create()
+    local state = {}
+
+    function state:initialize(instance)
+        self.instance = instance
+        local source = api.Source(instance)
+        if not api.SameUnit(source, api.Target(instance)) then
+            api.AddModifier(instance, stat.Def, modifier.PercentAdd, -api.Parameter(instance, "defDown"))
+            return
+        end
+
+        -- 复制本次施法的落点。敌人离场、施法结束都不会改变已生成的标记区。
+        self.center = source.CastTargetPosition
+        self.children = {}
+        local radius = api.Parameter(instance, "radius")
+        self.radiusSq = radius * radius
+        if self.center then
+            api.PlayGroundEffect(instance, "Marked", self.center, radius)
+            self:tick()
+        end
+    end
+
+    function state:tick()
+        if not self.center then return end
+        local instance = self.instance
+        local source = api.Source(instance)
+        local function inside(unit)
+            return api.Alive(unit) and distanceSq(unit.Position, self.center) <= self.radiusSq
+        end
+        for unit, child in pairs(self.children) do
+            if not inside(unit) or not api.OwnedChild(instance, child) then
+                api.RemoveChild(instance, unit, child)
+                self.children[unit] = nil
+            end
+        end
+        for i = 0, api.UnitCount(instance) - 1 do
+            local unit = api.UnitAt(instance, i)
+            if not self.children[unit] and not api.SameCamp(source, unit) and inside(unit) then
+                self.children[unit] = api.RegisterOn(instance, unit)
+            end
+        end
+    end
+
+    function state:dispose()
+        if self.children then
+            for unit, child in pairs(self.children) do api.RemoveChild(self.instance, unit, child) end
+        end
+        self.children, self.instance = nil, nil
+    end
+
+    return state
+end
+
+return module

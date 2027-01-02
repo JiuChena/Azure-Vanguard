@@ -17,6 +17,14 @@ MonoBehaviour:
     m_SerializedData: []
   m_GUID: 85fbc84aba9d7cb4b96f9b2e97ff1582
   m_SerializeEntries:
+  - m_GUID: 1804080b96be02243a5bec62c38a7c87
+    m_Address: CH0167
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CombatSelect
+    - Non-Combat
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 816dbff05e46c7343891d2ea81b8c39e
     m_Address: CH0209
     m_ReadOnly: 0

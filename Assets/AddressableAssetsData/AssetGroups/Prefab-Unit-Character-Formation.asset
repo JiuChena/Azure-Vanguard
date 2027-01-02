@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
   m_Name: Prefab-Unit-Character-Formation
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   m_GroupName: Prefab-Unit-Character-Formation
   m_Data:
     m_SerializedData: []
@@ -27,6 +27,14 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 85a89295d1514a3dbd19e60bdde79898
     m_Address: CH0221
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Formation
+    - Non-Combat
+    - UI
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 92f387cf32bc98d428842bf2eb84e1ce
+    m_Address: CH0167
     m_ReadOnly: 0
     m_SerializedLabels:
     - Formation

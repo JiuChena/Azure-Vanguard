@@ -23,6 +23,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - CHAvatar_Small
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d01ac82c7f7b5e49aa1362e85f7e02f
+    m_Address: CHAvatar_Small_CH0167
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CHAvatar_Small
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cf8e4eec3a078dc46a1d5728b1d7db97
     m_Address: CHAvatar_Small_CH0221
     m_ReadOnly: 0

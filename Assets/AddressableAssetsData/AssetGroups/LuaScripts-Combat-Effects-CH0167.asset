@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: LuaScripts-Combat-Effects-CH0167
+  m_EditorClassIdentifier: 
+  m_GroupName: LuaScripts-Combat-Effects-CH0167
+  m_Data:
+    m_SerializedData: []
+  m_GUID: 415fe8cff773e7541984ed5a632037af
+  m_SerializeEntries:
+  - m_GUID: 35194cd299ca79b40b5d485b73154049
+    m_Address: Effects/CH0167/1670302
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 44cb3d18430fa7447ba458cd23adb25c
+    m_Address: Effects/CH0167/1670101
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 68c4ab5423e3d0847bc65d650e4ac094
+    m_Address: Effects/CH0167/1670201
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b9cab1c88a55243439c0dd6a8f217eec
+    m_Address: Effects/CH0167/1670202
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4bf734348e0cd64aa3db81f156df93f
+    m_Address: Effects/CH0167/1670401
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ca9b24376ec121c4892e6669f2cdbc2c
+    m_Address: Effects/CH0167/1670301
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 4c75e17a2b176954b9bb1f0ea432e643, type: 2}
+    - {fileID: 11400000, guid: 874f2bfa64d44af478a6fab3954efb8c, type: 2}

@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8d6db5bc16d0724cb13cd64a7e099f2, type: 3}
+  m_Name: CH0167
+  m_EditorClassIdentifier: 
+  unitId: CH0167
+  unitName: Reisa
+  normalAttackBulletPrefab: {fileID: 6446921699568542146, guid: 36ba956664d8c524483e29bd15b0527d,
+    type: 3}
+  normalAttackHitEffectId: 1670101
+  normalAttackHitSounds:
+  - {fileID: 8300000, guid: 7dcba3cfc7985be42b18a802560468ae, type: 3}
+  - {fileID: 8300000, guid: b6b0161be7fd3664e8bd5ef088291762, type: 3}
+  - {fileID: 8300000, guid: a136d3b54a78d9547a5f9a268725249b, type: 3}
+  normalAttackHitVolume: 0.38
+  skillPolicy: {fileID: 4900000, guid: 988425bc4a119314e80b35d02b99d5c4, type: 3}
+  behaviorClips:
+  - {fileID: 11400000, guid: f6f8ca518dfa56c43bcb9bb93f6041c3, type: 2}
+  - {fileID: 11400000, guid: f5f29c389dff8af4da61707d06b856fc, type: 2}
+  - {fileID: 11400000, guid: 4fc19132e51792c4882b9029f95e4087, type: 2}
+  - {fileID: 11400000, guid: 8893bf3734c386b4fa474f92db5614aa, type: 2}
+  - {fileID: 11400000, guid: 23aab3dc033eec44cbf1b9cdc1307472, type: 2}
+  - {fileID: 11400000, guid: 382e3e12b586de74189fe3e1783c2509, type: 2}
+  - {fileID: 11400000, guid: 894c8f9df35338642827f4072f6535c4, type: 2}
+  - {fileID: 11400000, guid: c4ce994840ec43641a0667ab95d215e3, type: 2}
+  - {fileID: 11400000, guid: 0596d985b33ebac45aa40b6b47b1b7e9, type: 2}
+  - {fileID: 11400000, guid: 55bb1a6e5be121f4ba75291b7be70738, type: 2}
+  - {fileID: 11400000, guid: e56db945e623ce841b41b05c621ad518, type: 2}

@@ -23,6 +23,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - PlayerAvatar
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e3a250afb3ccab14f9c86f843b2a8844
+    m_Address: CHAvatar_PlayerAvatar_CH0167
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - PlayerAvatar
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e88777316938d36408c5c37344e0097b
     m_Address: CHAvatar_PlayerAvatar_CH0221
     m_ReadOnly: 0

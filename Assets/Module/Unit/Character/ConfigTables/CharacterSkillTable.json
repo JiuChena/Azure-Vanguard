@@ -109,6 +109,54 @@
       "requiresTarget": true,
       "desc": "Deals {effect:9010101.multiplier:percent} ATK plus {effect:9010101.flatDamage} flat damage to the target hit.",
       "icon": "NormalAttack"
+    },
+    {
+      "skillId": 16701,
+      "name": "Double Tap",
+      "type": "normal",
+      "maxLevel": 10,
+      "cooldown": 0,
+      "energyCost": 0,
+      "energyGain": 1,
+      "requiresTarget": true,
+      "desc": "Fires twice. Each shot deals {effect:1670101.multiplier:percent} ATK plus {effect:1670101.flatDamage} damage.",
+      "icon": "NormalAttack"
+    },
+    {
+      "skillId": 16702,
+      "name": "Mark the Spot",
+      "type": "e",
+      "maxLevel": 10,
+      "cooldown": 30,
+      "energyCost": 0,
+      "energyGain": 10,
+      "requiresTarget": true,
+      "desc": "Creates a stationary field with a {effect:1670202.radius} m radius at the nearest enemy for {effect:1670202.duration}s. The blast deals {effect:1670201.multiplier:percent} ATK damage once. Enemies lose {effect:1670202.defDown:percent} DEF only while inside.",
+      "icon": "CH0209_Skill"
+    },
+    {
+      "skillId": 16703,
+      "name": "Star Barrage",
+      "type": "burst",
+      "maxLevel": 10,
+      "cooldown": 12,
+      "energyCost": 40,
+      "energyGain": 0,
+      "requiresTarget": true,
+      "desc": "Deals {effect:1670302.multiplier:percent} ATK damage over 6 hits in a 60-degree cone. Spends 1 full Star Gauge to reset cooldown if available. Each cast costs {skill:energyCost} Energy.",
+      "icon": "CH0209_EX"
+    },
+    {
+      "skillId": 16704,
+      "name": "Rising Star",
+      "type": "talent",
+      "maxLevel": 1,
+      "cooldown": 0,
+      "energyCost": 0,
+      "energyGain": 0,
+      "requiresTarget": false,
+      "desc": "Gains {effect:1670401.atkBonus:percent} ATK and {effect:1670401.critBonus:percent} Crit DMG. Each other ally's EX fills {effect:1670401.waterGain:percent} of a Star Gauge (max 2). Filling a gauge grants {effect:1670301.atkBonus:percent} ATK for {effect:1670301.duration}s.",
+      "icon": "CH0209_Talent"
     }
   ]
 }

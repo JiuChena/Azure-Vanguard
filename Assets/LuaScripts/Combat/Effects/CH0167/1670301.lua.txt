@@ -1,0 +1,12 @@
+local api = CS.Business.Gameplay.Battle.LuaEffectApi
+local stat = CS.Business.Gameplay.GAS.Stat.StatType
+local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
+
+return {
+    activate = function(context) context:Apply(context.Source) end,
+    create = function()
+        return { initialize = function(self, instance)
+            api.AddModifier(instance, stat.Atk, modifier.PercentAdd, api.Parameter(instance, "atkBonus"))
+        end }
+    end
+}

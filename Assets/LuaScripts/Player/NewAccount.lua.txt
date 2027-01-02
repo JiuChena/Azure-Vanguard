@@ -1,5 +1,5 @@
 return {
-    characters = { "CH0221", "CH0209" },
+    characters = { "CH0221", "CH0209", "CH0167" },
     currencyId = "Currency_CreditPoint",
     currencyCount = 50000,
     items = {}

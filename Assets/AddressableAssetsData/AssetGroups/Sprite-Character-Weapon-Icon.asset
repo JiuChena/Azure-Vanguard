@@ -23,6 +23,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - CHWeaponIcon
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d7aed1d5f20f31499db8c3ebb4bc5f6
+    m_Address: CHWeapon_CH0167
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CHWeaponIcon
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ce4b78c1a252bef4f838089261f97d3f
     m_Address: CHWeapon_CH0221
     m_ReadOnly: 0

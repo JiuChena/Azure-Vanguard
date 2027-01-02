@@ -1,0 +1,45 @@
+local api = CS.Business.Gameplay.Battle.LuaEffectApi
+local stat = CS.Business.Gameplay.GAS.Stat.StatType
+local modifier = CS.Business.Gameplay.GAS.Stat.StatModifier.ModifierType
+local module = {}
+
+function module.activate(context)
+    context:Apply(context.Source)
+end
+
+function module.create()
+    local state = { charge = 0 }
+
+    function state:initialize(instance)
+        self.instance = instance
+        self.gain = math.floor(api.Parameter(instance, "waterGain") * 100 + 0.5)
+        api.AddModifier(instance, stat.Atk, modifier.PercentAdd, api.Parameter(instance, "atkBonus"))
+        api.AddModifier(instance, stat.CritDmg, modifier.Flat, api.Parameter(instance, "critBonus"))
+    end
+
+    function state:burstStarted(unit)
+        local source = api.Source(self.instance)
+        if not api.Alive(source) or not api.SameCamp(source, unit) then return end
+        if api.SameUnit(source, unit) then
+            -- 本项目没有抽牌，消耗整槽刷新冷却，下一次仍要支付能量。
+            if self.charge >= 100 then
+                self.charge = self.charge - 100
+                self.instance.Battle.Cooldowns:StartCooldown(source, source.Stats.SkillQId, 0)
+            end
+            return
+        end
+        local before = self.charge
+        self.charge = math.min(200, before + self.gain)
+        if math.floor(self.charge / 100) > math.floor(before / 100) then
+            api.Register(self.instance, 1670301, api.Level(self.instance))
+        end
+    end
+
+    function state:dispose()
+        self.instance = nil
+    end
+
+    return state
+end
+
+return module

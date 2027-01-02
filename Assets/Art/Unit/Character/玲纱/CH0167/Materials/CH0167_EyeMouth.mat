@@ -8,27 +8,29 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: CH0167_EyeMouth
-  m_Shader: {fileID: 4800000, guid: 60e29b7951f20da47b11861d166b7036, type: 3}
+  m_Shader: {fileID: 4800000, guid: 2fc88291de16e5044b46632ece1dc908, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
-  - _OUTLINETYPE_NORMAL
-  - _RIMSPLITCOLOR_NOSPLIT
-  - _USEADDITIONALLIGHTSDIFFUSE_ON
-  - _USELIGHTRAMP_STEP
+  - _DEBUG_PARALLAX_ON
+  m_InvalidKeywords:
+  - _USEADDITIONALLIGHTSPECULAR_ON
   - _USEOUTLINE_ON
   - _USESPECULAR_ON
-  m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2000
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -49,16 +51,24 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _LightRampTexture:
-        m_Texture: {fileID: 0}
+    - _EyeMouthMask:
+        m_Texture: {fileID: 2800000, guid: 7dc2edf887cb0f348bb2cf25e3ac51ed, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EyeTexture:
+        m_Texture: {fileID: 2800000, guid: 8a12dfe050d6625489a156c4793fc603, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: c51073328ff3d95448e4dd3252b86150, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MouthTexture:
+        m_Texture: {fileID: 2800000, guid: 8021a6883c5464e4097a67a6b7fb8d42, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
@@ -73,77 +83,87 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - unity_Lightmaps:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_LightmapsInd:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_ShadowMasks:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AdaptiveThicnkess: 0.3
-    - _AdditionalLightsAmount: 1
-    - _AdditionalLightsFaloff: 1
-    - _AdditionalLightsIntesity: 1
-    - _AdditionalLightsSmoothnessMultiplier: 1
-    - _AlphaCutoff: 0.5
+    - _AlphaClip: 0
+    - _AlphaToMask: 0
+    - _Blend: 0
+    - _BlendDst: 0
+    - _BlendModePreserveSpecular: 1
+    - _BlendSrc: 1
     - _BumpScale: 1
-    - _Cutoff: 0.5
+    - _ClearCoatMask: 0
+    - _ClearCoatSmoothness: 0
+    - _Cull: 2
+    - _Cutoff: 0.4
+    - _DebugEyeLight: 0
+    - _DebugParallax: 1
+    - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
-    - _DiffuseLightScale: 0.5
-    - _DiffusePosterizeOffset: 0
-    - _DiffusePosterizePower: 1
-    - _DiffusePosterizeSteps: 3
+    - _DiffuseSmooth: 0.2
+    - _DiffuseSteps: 2
     - _DiffuseWrap: 0
     - _DstBlend: 0
-    - _Gloss: 5
-    - _GlossMapScale: 1
+    - _DstBlendAlpha: 0
+    - _EnvironmentReflections: 1
+    - _EyeBrightness: 1
+    - _EyeLightMax: 5
+    - _EyeLightScale: 1
+    - _GlossMapScale: 0
     - _Glossiness: 0
-    - _GlossyReflections: 1
-    - _IndirectLightStrength: 1
-    - _LightRampOffset: 0
-    - _MainLightIntesity: 1
+    - _GlossyReflections: 0
+    - _HairFaceAngleEnd: 80
+    - _HairFaceAngleStart: 30
+    - _HairFaceBlend: 0.5
+    - _HairFaceStencilRef: 0
+    - _HairFaceType: 0
+    - _IndirectlightScale: 0.4
+    - _MainLightDiffuseScale: 1
     - _Metallic: 0
     - _Mode: 0
-    - _NormalMapStrength: 1
-    - _OcclusionStrength: 0.3
-    - _OutlineTextureStrength: 0.6
-    - _OutlineType: 0
-    - _OutlineWidth: 0.005
-    - _Parallax: 0.02
-    - _RampDiffuseTextureLoaded: 1
-    - _RampSmooth: 0.01
-    - _RimPower: 0.03
-    - _RimSmoothness: 0
-    - _RimSplitColor: 0
-    - _RimThickness: 1
-    - _SmoothnessMultiplier: 1
+    - _MouthIndex: 4
+    - _OcclusionStrength: 1
+    - _Parallax: 0.005
+    - _ParallaxMaskEdge: 0.293
+    - _ParallaxMaskEdgeOffset: 0.1
+    - _ParallaxScale: 0.05
+    - _QueueOffset: 0
+    - _ReceiveShadows: 1
+    - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 0
-    - _SpecularFaloff: 0
     - _SpecularHighlights: 1
-    - _SpecularLightScale: 1
-    - _SpecularPosterizeSteps: 15
-    - _SpecularShadowMask: 0
     - _SrcBlend: 1
-    - _StepOffset: 0
-    - _Steps: 3
-    - _Strength: 0
-    - _Thicnkess: 0.005
-    - _ToonEffect: 0.5
+    - _SrcBlendAlpha: 1
+    - _StencilCompare: 0
+    - _StencilForwardComp: 8
+    - _StencilForwardOp: 0
+    - _StencilMode: 0
+    - _StencilRef: 10
+    - _Surface: 0
+    - _Transparency: 1
     - _UVSec: 0
-    - _UseAdditionalLightsDiffuse: 1
-    - _UseEmission: 0
-    - _UseEnvironmentRefletion: 0
-    - _UseLightRamp: 0
-    - _UseOutline: 1
-    - _UseRimLight: 0
-    - _UseSpecular: 1
-    - _XRayEnhancement: 1
+    - _WorkflowMode: 1
     - _ZWrite: 1
     m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _DiffuseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _HColor: {r: 1, g: 1, b: 1, a: 1}
-    - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
-    - _RimColor: {r: 1, g: 1, b: 1, a: 1}
-    - _RimShadowColor: {r: 0, g: 0.055514283, b: 0.9622641, a: 0}
-    - _ShadowColor: {r: 0, g: 0, b: 0, a: 0}
-    - _SpecColor: {r: 1, g: 1, b: 1, a: 0}
-    - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
-    - _XRayColor: {r: 1, g: 1, b: 1, a: 1}
+    - _MouthSize: {r: 8, g: 8, b: 4, a: 4}
+    - _ParallaxCenter: {r: 0.58, g: 0.5, b: 0, a: 0}
+    - _ParallaxEllipse: {r: 1.05, g: 1.1, b: 0, a: 0}
+    - _ShadowColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

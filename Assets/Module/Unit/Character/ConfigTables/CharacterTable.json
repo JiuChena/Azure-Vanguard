@@ -45,6 +45,28 @@
       "moveSpeed": 3,
       "range": 6.5,
       "effectIds": "2090101,2090201,2090202,2090301,2090302,2090401"
+    },
+    {
+      "id": "CH0167",
+      "name": "Reisa",
+      "rarity": 3,
+      "profession": "dealer",
+      "archetype": "DPS",
+      "camp": "student",
+      "cost": 8,
+      "rotateNode": "",
+      "targetingPolicy": "Nearest",
+      "normalAtkId": 16701,
+      "skillEId": 16702,
+      "skillQId": 16703,
+      "talentSkillId": 16704,
+      "tags": "MainDPS,Indoor[Feeling_1],Outdoor[Feeling_1],Street[Feeling_1]",
+      "bulletSpread": 0.1,
+      "headNode": "Bip001 Head",
+      "maxEnergy": 80,
+      "moveSpeed": 3,
+      "range": 6.5,
+      "effectIds": "1670101,1670201,1670202,1670301,1670302,1670401"
     }
   ]
 }

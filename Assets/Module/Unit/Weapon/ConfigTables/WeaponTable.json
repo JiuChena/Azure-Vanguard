@@ -25,6 +25,18 @@
       "specialEffectKey": "burst_pierce",
       "specialEffectValue": 0.15,
       "specialDesc": "Every 3rd shot deals 15% bonus damage. (placeholder)"
+    },
+    {
+      "unitId": "CH0167",
+      "name": "Starlight Shotgun",
+      "desc": "A shotgun tuned for short bursts.",
+      "baseStatType": "atk",
+      "baseStatValue": 52,
+      "mainStatType": "dmg_bonus",
+      "mainStatValue": 0.1,
+      "specialEffectKey": "burst_pierce",
+      "specialEffectValue": 0.15,
+      "specialDesc": "Every 3rd shot deals 15% bonus damage. (placeholder)"
     }
   ]
 }

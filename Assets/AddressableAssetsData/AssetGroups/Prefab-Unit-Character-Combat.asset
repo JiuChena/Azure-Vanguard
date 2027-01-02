@@ -17,14 +17,20 @@ MonoBehaviour:
     m_SerializedData: []
   m_GUID: 023919a8899a3b7408f75a13c1d5754f
   m_SerializeEntries:
-  - m_GUID: 923670a47b5398f4e9dedba849dd4fdf
-    m_Address: CH0221
+  - m_GUID: 34a49831bcd27f5fadb9fc5db679e8ff
+    m_Address: CH0209
     m_ReadOnly: 0
     m_SerializedLabels:
     - Combat
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 34a49831bcd27f5fadb9fc5db679e8ff
-    m_Address: CH0209
+  - m_GUID: 871742cf7e4efe14998ddd2e51aa85da
+    m_Address: CH0167
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Combat
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 923670a47b5398f4e9dedba849dd4fdf
+    m_Address: CH0221
     m_ReadOnly: 0
     m_SerializedLabels:
     - Combat

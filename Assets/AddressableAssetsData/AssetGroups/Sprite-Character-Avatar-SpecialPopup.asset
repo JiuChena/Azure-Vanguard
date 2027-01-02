@@ -29,6 +29,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - CHAvatar_SpecialPopup
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5c610e57de92df34389206bd0a88b798
+    m_Address: CHAvatar_SpecialPopup_CH0167
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CHAvatar_SpecialPopup
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 51b971490a143bd47a604a4a7ed16e61, type: 2}
   m_SchemaSet:

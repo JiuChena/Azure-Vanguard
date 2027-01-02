@@ -1,0 +1,72 @@
+local battle = CS.Business.Gameplay.Battle
+local activation = battle.LuaEffectActivation
+local skill = {}
+
+function skill:fire(ctx)
+    battle.SimpleBullet.FireNormalAttack(ctx.owner, ctx.ownerContext, ctx.position, ctx.rotation, ctx.scale)
+end
+
+-- 以实际支付能量时锁定的目标位置为准，起手即对齐表现与扇形判定。
+function skill:aim(ctx)
+    local ok, source = battle.CombatService.Instance:TryGetUnitByView(ctx.owner)
+    if not ok or not source.CastTargetPosition then return end
+    local dir = source.CastTargetPosition - source.Position
+    dir.y = 0
+    if dir.sqrMagnitude > 0.0001 then
+        ctx.ownerTransform.forward = dir
+        self.forward = ctx.ownerTransform.forward
+    end
+end
+
+function skill:talent(ctx)
+    battle.LuaEffectApi.TriggerFromBehavior(ctx.ownerContext, 1670401)
+end
+
+-- 落地时按施法起点选定的坐标生成标记区。命中框只负责初次伤害，后续减防由标记区管理。
+function skill:pool(ctx)
+    battle.LuaEffectApi.TriggerFromBehavior(ctx.ownerContext, 1670202)
+end
+
+local function hit(self, ctx, id, inArea)
+    local combat = battle.CombatService.Instance
+    local found, source = combat:TryGetUnitByView(ctx.owner)
+    if not found or not activation.Alive(source) then return end
+
+    -- 同一段可能连续采样多帧，同一单位也可能有多个碰撞体。
+    self.hits = self.hits or {}
+    local time = ctx.triggerTime
+    self.hits[time] = self.hits[time] or {}
+    local seen = self.hits[time]
+    for _, view in ipairs(ctx.targets) do
+        local ok, target = combat:TryGetUnitByView(view)
+        if ok and not seen[target] and activation.Alive(target)
+            and not activation.SameCamp(source, target) and inArea(source, target) then
+            seen[target] = true
+            combat.Effects:Execute(id, source, target, 0)
+        end
+    end
+end
+
+local function soaked(source, target)
+    local found, host = battle.CombatService.Instance.Effects:TryGet(target)
+    if not found then return false end
+    local active, effect = host:TryGet(1670202)
+    return active and activation.Same(effect.Source, source)
+end
+
+function skill:skillHit(ctx)
+    hit(self, ctx, 1670201, soaked)
+end
+
+-- 以施放方向为中线，六段弹幕分别在半角 30 度内结算。
+function skill:exHit(ctx)
+    self.forward = self.forward or ctx.ownerTransform.forward
+    hit(self, ctx, 1670302, function(source, target)
+        local delta = target.Position - source.Position
+        local dot = delta.x * self.forward.x + delta.z * self.forward.z
+        local distance = delta.x * delta.x + delta.z * delta.z
+        return distance <= ctx.size.x * ctx.size.x and dot >= 0 and dot * dot >= 0.75 * distance
+    end)
+end
+
+return skill
